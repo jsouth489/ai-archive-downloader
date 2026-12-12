@@ -148,6 +148,23 @@ def verify_item(item: dict, base_dir: str, fetch, token: str | None = None, comp
     return {"id": item.get("id"), "name": item.get("name"), "files": rows}
 
 
+def checksum_outcome(report: dict) -> dict:
+    """Classify a verify_item report. Only an upstream digest that disagrees fails."""
+    files = list((report or {}).get("files") or [])
+    mismatches = [row for row in files if row.get("status") == "mismatch"]
+    matches = [row for row in files if row.get("status") == "match"]
+    if mismatches:
+        status = "mismatch"
+        ok = False
+    elif matches:
+        status = "verified"
+        ok = True
+    else:
+        status = "skipped"
+        ok = True
+    return {"ok": ok, "status": status, "mismatches": mismatches, "matches": matches}
+
+
 class ChecksumCache:
     def __init__(self, path: Path):
         self.path = path

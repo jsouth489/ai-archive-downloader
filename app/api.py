@@ -71,6 +71,14 @@ class SettingsIn(BaseModel):
     http_engine: str | None = None
     updates_enabled: bool | None = None
     updates_interval_hours: int | None = None
+    auto_verify_checksums: bool | None = None
+    checksum_max_retries: int | None = None
+    desktop_notifications: bool | None = None
+    webhook_url: str | None = None
+    post_queue_hook: str | None = None
+    post_queue_command: str | None = None
+    post_queue_command_enabled: bool | None = None
+    shutdown_armed: bool | None = None
 
 
 class BaseDirIn(BaseModel):
@@ -110,6 +118,26 @@ class ApplyPresetIn(BaseModel):
 
 class InspectIn(BaseModel):
     query: str
+
+
+class PinIn(BaseModel):
+    revision: str = ""
+    pinned: bool = True
+
+
+class DriftIn(BaseModel):
+    item_ids: list[str] = Field(default_factory=list)
+
+
+class BatchTextIn(BaseModel):
+    text: str = ""
+    suite: int = 1
+    tier: str = "opt"
+    category: str = "custom"
+    pack_id: str | None = None
+    new_pack_title: str | None = None
+    queue: bool = False
+    confirm_space: bool = False
 
 
 class CustomIn(BaseModel):
@@ -209,6 +237,12 @@ def register_routes(app: FastAPI) -> None:
                     "status": item_status(item, record),
                     "bytes_done": int((record or {}).get("bytes_done") or 0),
                     "error": (record or {}).get("error"),
+                    "checksum_status": (record or {}).get("checksum_status") or "",
+                    "checksum_retries": int((record or {}).get("checksum_retries") or 0),
+                    "pinned_revision": (record or {}).get("pinned_revision") or item.get("pinned_revision") or "",
+                    "resolved_revision": (record or {}).get("resolved_revision") or "",
+                    "upstream_revision": (record or {}).get("upstream_revision") or "",
+                    "drift": bool((record or {}).get("drift")),
                 }
             )
         return {"items": rows, "count": len(rows)}
@@ -395,7 +429,10 @@ def register_routes(app: FastAPI) -> None:
 
     @app.get("/api/items/{item_id}/command")
     def command(item_id: str):
-        item = _require_item(app, item_id)
+        item = dict(_require_item(app, item_id))
+        record = app.state.state.snapshot()["items"].get(item_id) or {}
+        if record.get("pinned_revision"):
+            item["pinned_revision"] = record["pinned_revision"]
         return {"command": display_command(item, app.state.state.base_dir), "id": item_id}
 
     @app.get("/api/items/{item_id}/folder")
@@ -622,6 +659,220 @@ def register_routes(app: FastAPI) -> None:
         except SpaceRequired as exc:
             raise HTTPException(409, {"message": exc.preflight["message"], "preflight": exc.preflight}) from exc
 
+    @app.post("/api/items/{item_id}/pin-revision")
+    def pin_revision(item_id: str, body: PinIn):
+        from app.revisions import is_revision
+
+        _require_item(app, item_id)
+        record = app.state.state.snapshot()["items"].get(item_id) or {}
+        if body.pinned:
+            revision = (body.revision or "").strip() or (record.get("resolved_revision") or "").strip()
+            if not is_revision(revision):
+                raise HTTPException(400, "Provide a commit SHA or image digest to pin, or download the item first so a resolved SHA is recorded.")
+            app.state.state.update_record(item_id, pinned_revision=revision, drift=False)
+        else:
+            app.state.state.update_record(item_id, pinned_revision=None, drift=False)
+        app.state.state.save()
+        saved = app.state.state.snapshot()["items"].get(item_id) or {}
+        return {
+            "id": item_id,
+            "pinned_revision": saved.get("pinned_revision") or "",
+            "resolved_revision": saved.get("resolved_revision") or "",
+            "drift": bool(saved.get("drift")),
+        }
+
+    @app.post("/api/revisions/check-drift")
+    def check_drift(body: DriftIn):
+        from app.revisions import baseline_revision, upstream_head
+
+        catalog_items = app.state.catalog.all_items(app.state.custom.items())
+        records = app.state.state.snapshot()["items"]
+        if body.item_ids:
+            selected = []
+            for item_id in body.item_ids:
+                item = _require_item(app, item_id)
+                selected.append(item)
+        else:
+            selected = []
+            for item in catalog_items:
+                record = records.get(item["id"]) or {}
+                if baseline_revision(item, record):
+                    selected.append(item)
+        fetch = app.state.checksum_fetch
+        token = app.state.tokens.get()
+        rows = []
+        for item in selected:
+            record = app.state.state.snapshot()["items"].get(item["id"]) or {}
+            pinned = (record.get("pinned_revision") or item.get("pinned_revision") or "").strip()
+            resolved = (record.get("resolved_revision") or "").strip()
+            baseline = pinned or resolved
+            if not baseline:
+                rows.append(
+                    {
+                        "id": item["id"],
+                        "name": item.get("name"),
+                        "drift": False,
+                        "baseline": "",
+                        "upstream_revision": "",
+                        "message": "No pinned or archived revision yet.",
+                    }
+                )
+                continue
+            upstream = upstream_head(item, fetch, token)
+            upstream_sha = (upstream.get("sha") or "").strip()
+            if not upstream_sha:
+                rows.append(
+                    {
+                        "id": item["id"],
+                        "name": item.get("name"),
+                        "drift": False,
+                        "baseline": baseline,
+                        "pinned_revision": pinned,
+                        "resolved_revision": resolved,
+                        "upstream_revision": record.get("upstream_revision") or "",
+                        "message": upstream.get("error") or "Upstream revision could not be read.",
+                    }
+                )
+                continue
+            drifted = upstream_sha != baseline
+            app.state.state.update_record(item["id"], upstream_revision=upstream_sha, drift=drifted)
+            message = "Upstream moved." if drifted else "Upstream matches the archived revision."
+            rows.append(
+                {
+                    "id": item["id"],
+                    "name": item.get("name"),
+                    "drift": drifted,
+                    "baseline": baseline,
+                    "pinned_revision": pinned,
+                    "resolved_revision": resolved,
+                    "upstream_revision": upstream_sha,
+                    "message": message,
+                }
+            )
+        app.state.state.save()
+        return {"items": rows, "drifted": sum(1 for row in rows if row.get("drift"))}
+
+    @app.post("/api/manifest/export")
+    def manifest_export():
+        from app.manifest import export_manifest
+
+        items = app.state.catalog.all_items(app.state.custom.items())
+        records = app.state.state.snapshot()["items"]
+        try:
+            return export_manifest(app.state.state.base_dir, items, records)
+        except OSError as exc:
+            raise HTTPException(400, f"Could not write the archive manifest: {exc}") from exc
+
+    @app.post("/api/manifest/verify")
+    def manifest_verify():
+        from app.manifest import verify_manifest
+
+        try:
+            return verify_manifest(app.state.state.base_dir)
+        except FileNotFoundError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(400, f"Could not verify the archive manifest: {exc}") from exc
+
+    @app.post("/api/notifications/test")
+    def test_notification():
+        settings = app.state.state.settings()
+        result = app.state.notifications.dispatch(
+            settings,
+            "test",
+            {"message": "Test notification from Offline AI Archive."},
+            run_hook=False,
+        )
+        return result
+
+    @app.post("/api/custom/batch-inspect")
+    def batch_inspect(body: BatchTextIn):
+        from app.custom_items import inspect_batch_lines
+
+        rows = inspect_batch_lines(body.text, app.state.meta.inspect, app.state.catalog.all_items(app.state.custom.items()))
+        return {
+            "lines": rows,
+            "valid": sum(1 for row in rows if row["status"] == "valid"),
+            "duplicate": sum(1 for row in rows if row["status"] == "duplicate"),
+            "invalid": sum(1 for row in rows if row["status"] == "invalid"),
+        }
+
+    @app.post("/api/custom/batch")
+    def batch_save(body: BatchTextIn):
+        from app.custom_items import inspect_batch_lines
+
+        if body.suite < 1 or body.suite > 10:
+            raise HTTPException(400, "Suite must be 1 through 10.")
+        if body.tier not in ALLOWED_TIERS:
+            raise HTTPException(400, "Tier must be core, crown, or opt.")
+        from app.categories import CATEGORY_IDS
+
+        if body.category not in CATEGORY_IDS:
+            raise HTTPException(400, "Choose a category.")
+        rows = inspect_batch_lines(body.text, app.state.meta.inspect, app.state.catalog.all_items(app.state.custom.items()))
+        saved = []
+        for row in rows:
+            if row["status"] != "valid" or not row.get("preview"):
+                continue
+            preview = row["preview"]
+            method = preview.get("method") or "hf_snapshot"
+            include = []
+            if str(method).startswith("hf") and preview.get("preferred_file"):
+                include = [preview["preferred_file"]]
+                method = "hf_files"
+            elif method == "hf_files":
+                method = "hf_snapshot"
+            if method not in ALLOWED_METHODS:
+                row["status"] = "invalid"
+                row["message"] = "That source cannot be queued from batch import."
+                continue
+            payload = CustomIn(
+                name=str(preview.get("name") or "Custom repo"),
+                suite=body.suite,
+                tier=body.tier,
+                method=method,
+                src=str(preview.get("src") or ""),
+                license=str(preview.get("license") or "Unknown"),
+                note=str(preview.get("note") or "Added from batch import."),
+                include=include,
+                download_url=preview.get("download_url"),
+                gated=bool(preview.get("gated")),
+                estimated=bool(preview.get("estimated")),
+                pack_id=body.pack_id,
+                new_pack_title=body.new_pack_title if not saved else None,
+                files=list(preview.get("files") or []),
+                snapshot_bytes=preview.get("snapshot_bytes"),
+                page_url=preview.get("page_url"),
+                gb=preview.get("gb"),
+                kind=preview.get("kind"),
+                category=body.category,
+                queue=False,
+            )
+            item = _save_custom(app, payload, existing=None)
+            saved.append(item)
+            row["saved_id"] = item["id"]
+        queued = None
+        if body.queue and saved:
+            try:
+                queued = app.state.queue.enqueue([item["id"] for item in saved], confirm_space=body.confirm_space)
+            except SpaceRequired as exc:
+                raise HTTPException(
+                    409,
+                    {
+                        "message": exc.preflight["message"],
+                        "preflight": exc.preflight,
+                        "saved_ids": [item["id"] for item in saved],
+                    },
+                ) from exc
+        return {
+            "lines": rows,
+            "saved": saved,
+            "queued": queued,
+            "valid": sum(1 for row in rows if row["status"] == "valid"),
+            "duplicate": sum(1 for row in rows if row["status"] == "duplicate"),
+            "invalid": sum(1 for row in rows if row["status"] == "invalid"),
+        }
+
     @app.post("/api/custom/inspect")
     def inspect(body: InspectIn):
         try:
@@ -693,6 +944,20 @@ def _validate_settings(values: dict) -> None:
         raise HTTPException(400, "Retries must be from 0 to 20.")
     if "http_engine" in values and values["http_engine"] not in {"auto", "python", "curl"}:
         raise HTTPException(400, "HTTP engine must be auto, python, or curl.")
+    if "checksum_max_retries" in values and not 0 <= int(values["checksum_max_retries"]) <= 10:
+        raise HTTPException(400, "Checksum retries must be from 0 to 10.")
+    if "post_queue_hook" in values and values["post_queue_hook"] not in {"none", "webhook_only", "custom_command", "shutdown_when_done"}:
+        raise HTTPException(400, "Post-queue hook must be none, webhook_only, custom_command, or shutdown_when_done.")
+    if "webhook_url" in values and values["webhook_url"]:
+        from urllib.parse import urlparse
+
+        parsed = urlparse(str(values["webhook_url"]).strip())
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise HTTPException(400, "Webhook URL must be an http or https address.")
+    if "post_queue_command" in values and values["post_queue_command"]:
+        command = str(values["post_queue_command"])
+        if len(command) > 500 or "\n" in command or "\r" in command:
+            raise HTTPException(400, "Post-queue command must be a single line under 500 characters.")
 
 
 def _hash_folder(app: FastAPI, rel: str) -> str:

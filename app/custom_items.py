@@ -194,6 +194,68 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
     }
 
 
+def batch_identity(parsed) -> tuple[str, str, list[str]]:
+    """Map a parsed paste line to the method, src, and include used for duplicate checks."""
+    if parsed.kind == "hf":
+        include = [parsed.preferred_file] if parsed.preferred_file else []
+        method = "hf_files" if include else "hf_snapshot"
+        return method, parsed.src, include
+    if parsed.kind == "git":
+        return "git", parsed.src, []
+    return "http", parsed.download_url or parsed.src, []
+
+
+def inspect_batch_lines(text: str, inspect, existing: list[dict]) -> list[dict]:
+    """Classify pasted lines as valid, duplicate, or invalid. One repo or URL per line."""
+    from app.metadata import MetadataError, parse_repo_input
+
+    rows = []
+    seen: set[tuple] = set()
+    for index, raw in enumerate((text or "").splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            parsed = parse_repo_input(line)
+        except MetadataError as exc:
+            rows.append({"line": index, "raw": line, "status": "invalid", "message": exc.message, "preview": None})
+            continue
+        method, src, include = batch_identity(parsed)
+        key = (method, src, tuple(include))
+        duplicate = find_duplicate(existing, method, src, include)
+        if duplicate:
+            rows.append(
+                {
+                    "line": index,
+                    "raw": line,
+                    "status": "duplicate",
+                    "message": f"Already in the archive as {duplicate['name']}.",
+                    "preview": None,
+                    "duplicate_of": duplicate["id"],
+                }
+            )
+            continue
+        if key in seen:
+            rows.append(
+                {
+                    "line": index,
+                    "raw": line,
+                    "status": "duplicate",
+                    "message": "Repeated earlier in this batch.",
+                    "preview": None,
+                }
+            )
+            continue
+        try:
+            preview = inspect(line)
+        except MetadataError as exc:
+            rows.append({"line": index, "raw": line, "status": "invalid", "message": exc.message, "preview": None})
+            continue
+        seen.add(key)
+        rows.append({"line": index, "raw": line, "status": "valid", "message": "Ready to save.", "preview": preview})
+    return rows
+
+
 def find_duplicate(items: list[dict], method: str, src: str, include: list[str]) -> dict | None:
     wanted = sorted(include)
     for item in items:

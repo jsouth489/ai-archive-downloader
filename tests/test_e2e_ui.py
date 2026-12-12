@@ -45,7 +45,9 @@ def ui(tmp_path):
     def fake_checksum(url, token=None):
         if "tree" in url:
             return [{"type": "file", "path": "model.safetensors", "size": 4, "lfs": {"sha256": "abc123"}}]
-        return {"assets": [{"name": "file.bin", "size": 4, "digest": "sha256:abc123"}]}
+        if "/releases/" in url or "releases/tags" in url:
+            return {"assets": [{"name": "file.bin", "size": 4, "digest": "sha256:abc123"}]}
+        return {"sha": "b" * 40, "oid": "b" * 40}
 
     config = make_config(
         tmp_path,
@@ -237,3 +239,142 @@ def test_add_repo_inspect_save_queue_edit_delete(page):
     expect(tab.get_by_test_id("custom-item-list")).to_contain_text("No custom repos")
     items = tab.request.get(ui["base"] + "/api/items?q=Demo%20GGUF").json()
     assert items["count"] == 0
+
+
+def test_v4_settings_revisions_manifest_and_batch(page):
+    tab, _errors, _failed, ui = page
+    tab.get_by_test_id("tab-settings").click()
+    expect(tab.get_by_test_id("auto-verify-checksums")).to_be_checked()
+    tab.get_by_test_id("checksum-max-retries").fill("4")
+    tab.get_by_test_id("post-queue-hook").select_option("webhook_only")
+    tab.get_by_test_id("desktop-notifications").check()
+    tab.get_by_test_id("save-settings").click()
+    expect(tab.get_by_test_id("settings-status")).to_contain_text("Saved")
+    settings = tab.request.get(ui["base"] + "/api/snapshot").json()["settings"]
+    assert settings["auto_verify_checksums"] is True
+    assert settings["checksum_max_retries"] == 4
+    assert settings["post_queue_hook"] == "webhook_only"
+    tab.get_by_test_id("notify-test").click()
+    expect(tab.get_by_test_id("notify-status")).to_contain_text("Desktop", timeout=10000)
+    tab.get_by_test_id("tab-queue").click()
+    expect(tab.get_by_test_id("queue-verify-line")).to_contain_text("Auto-verify upstream checksums: on")
+    expect(tab.get_by_test_id("queue-verify-line")).to_contain_text("4")
+    tab.get_by_test_id("shutdown-armed").check()
+    expect(tab.get_by_test_id("shutdown-armed")).to_be_checked()
+    armed = tab.request.get(ui["base"] + "/api/snapshot").json()["settings"]["shutdown_armed"]
+    assert armed is True
+    tab.get_by_test_id("tab-packs").click()
+    catalog = {row["id"]: row for row in tab.request.get(ui["base"] + "/api/items").json()["items"]}
+    packs = tab.request.get(ui["base"] + "/api/packs").json()["packs"]
+    methods = {"hf_snapshot", "hf_files", "git", "docker"}
+    pack = next(row for row in packs if any(catalog.get(item_id, {}).get("method") in methods for item_id in row.get("item_ids") or []))
+    target = next(item_id for item_id in pack["item_ids"] if catalog.get(item_id, {}).get("method") in methods)
+    tab.get_by_test_id(f"inspect-pack-{pack['id']}").click()
+    expect(tab.get_by_test_id("pack-verify-status")).to_contain_text("Auto-verify")
+    pin = "a" * 40
+    tab.get_by_test_id(f"pack-revision-input-{target}").fill(pin)
+    tab.get_by_test_id(f"pack-pin-{target}").click()
+    expect(tab.get_by_test_id("flash")).to_contain_text("Revision pinned", timeout=10000)
+    tab.get_by_test_id(f"pack-drift-{target}").click()
+    expect(tab.get_by_test_id(f"pack-drift-badge-{target}")).to_contain_text("Upstream moved", timeout=15000)
+    tab.get_by_test_id("pack-modal-close").click()
+    folder = ui["nas"] / "01-llms" / "Qwen4-35B-A3B"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "weights.bin").write_bytes(b"qwen-weights")
+    tab.get_by_test_id("tab-integrity").click()
+    tab.get_by_test_id("export-manifest").click()
+    expect(tab.get_by_test_id("manifest-result")).to_contain_text("ARCHIVE-MANIFEST.json", timeout=15000)
+    tab.get_by_test_id("offline-verify").click()
+    expect(tab.get_by_test_id("manifest-result")).to_contain_text("Offline verify passed", timeout=15000)
+    tab.get_by_test_id("add-repo-open").click()
+    tab.get_by_test_id("add-mode-batch").click()
+    expect(tab.get_by_test_id("batch-panel")).to_be_visible()
+    tab.get_by_test_id("batch-text").fill("acme/demo-gguf\nnot a repo\nacme/demo-gguf\nhttps://github.com/acme/tool\n")
+    tab.get_by_test_id("batch-suite").select_option("1")
+    tab.get_by_test_id("batch-category").select_option("open_weight_model")
+    tab.get_by_test_id("batch-tier").select_option("opt")
+    tab.get_by_test_id("batch-inspect").click()
+    expect(tab.get_by_test_id("batch-line-1")).to_contain_text("valid", timeout=15000)
+    expect(tab.get_by_test_id("batch-line-2")).to_contain_text("invalid")
+    expect(tab.get_by_test_id("batch-line-3")).to_contain_text("duplicate")
+    expect(tab.get_by_test_id("batch-line-4")).to_contain_text("valid")
+    tab.get_by_test_id("batch-save").click()
+    expect(tab.get_by_test_id("batch-status")).to_contain_text("Saved 2", timeout=15000)
+    expect(tab.get_by_test_id("custom-item-list")).to_contain_text("Demo GGUF")
+
+
+def test_v4_checksum_mismatch_retry_in_the_queue(browser, tmp_path):
+    bad = "ab" * 32
+
+    def fetch(url, token=None):
+        return {"assets": [{"name": "payload.bin", "size": 20, "digest": "sha256:" + bad}]}
+
+    config = make_config(
+        tmp_path,
+        autostart=True,
+        fake_polls=1,
+        checksum_fetch=fetch,
+        settings={"checksum_max_retries": 1, "min_free_gb": 0, "max_concurrent": 1, "auto_verify_checksums": True},
+    )
+    app = create_app(config)
+    app.state.custom.add_item(
+        {
+            "id": "custom-checksum",
+            "name": "Checksum payload",
+            "suite": 10,
+            "tier": "opt",
+            "kind": "web",
+            "method": "http",
+            "src": "https://github.com/acme/tool/releases/download/v1/payload.bin",
+            "license": "Unknown",
+            "gb": 0.001,
+            "size_bytes_est": 20,
+            "note": "checksum e2e",
+            "include": [],
+            "exclude": [],
+            "relpath": "10-glue/custom/payload/payload.bin",
+            "download_url": "https://github.com/acme/tool/releases/download/v1/payload.bin",
+            "started": False,
+            "estimated": False,
+            "gated": False,
+            "custom": True,
+            "category": "custom",
+            "packages": [],
+            "docker_image": None,
+        }
+    )
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.time() + 15
+    while not getattr(server, "started", False) and time.time() < deadline:
+        time.sleep(0.05)
+    app.state.queue.enqueue(["custom-checksum"], confirm_space=True)
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        record = app.state.state.record("custom-checksum")
+        if record.get("status") == "failed" and record.get("checksum_status") == "mismatch":
+            break
+        time.sleep(0.1)
+    record = app.state.state.record("custom-checksum")
+    assert record["checksum_status"] == "mismatch"
+    assert record["checksum_retries"] == 1
+    assert len(record["checksum_mismatch_history"]) == 2
+    assert bad in record["error"]
+    tab = browser.new_page()
+    errors = []
+    failed = []
+    tab.on("pageerror", lambda exc: errors.append(str(exc)))
+    tab.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    tab.on("requestfailed", lambda req: failed.append(req.url))
+    tab.goto(f"http://127.0.0.1:{port}")
+    expect(tab.get_by_test_id("stats")).to_contain_text("downloadable", timeout=15000)
+    tab.get_by_test_id("tab-queue").click()
+    expect(tab.get_by_test_id("checksum-badge-custom-checksum")).to_contain_text("Checksum mismatch", timeout=10000)
+    expect(tab.get_by_test_id("queue-list")).to_contain_text("expected")
+    expect(tab.get_by_test_id("queue-list")).to_contain_text("actual")
+    assert errors == []
+    assert failed == []
+    tab.close()
+    server.should_exit = True

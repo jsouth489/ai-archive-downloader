@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=3">
+  <link rel="stylesheet" href="/static/styles.css?v=4">
 </head>
 <body>
   <header class="top">
@@ -29,6 +29,11 @@
       <button type="button" id="add-repo-close" data-testid="add-repo-close">Close</button>
     </div>
     <p>Paste a Hugging Face repo id or URL, a GitHub repo URL, or a direct file URL.</p>
+    <div class="row">
+      <button type="button" id="add-mode-single" class="on" data-testid="add-mode-single">Single</button>
+      <button type="button" id="add-mode-batch" data-testid="add-mode-batch">Batch Import</button>
+    </div>
+    <div id="single-add" data-testid="single-add">
     <div class="row">
       <input id="add-repo-query" data-testid="add-repo-query" type="text" placeholder="org/new-model or https://huggingface.co/org/new-model" autocomplete="off">
       <button type="button" id="add-repo-inspect" data-testid="add-repo-inspect">Inspect / Fetch Metadata</button>
@@ -70,6 +75,32 @@
         <button type="button" class="primary" id="add-repo-save-queue" data-testid="add-repo-save-queue">Save and queue</button>
         <button type="button" id="add-repo-anyway" data-testid="add-repo-anyway" hidden>Save anyway</button>
       </div>
+    </div>
+    </div>
+    <div id="batch-panel" data-testid="batch-panel" hidden>
+      <p>Paste Hugging Face repo ids, GitHub URLs, or direct file URLs. One per line, or paste a clipboard list.</p>
+      <textarea id="batch-text" data-testid="batch-text" placeholder="One repo id or URL per line"></textarea>
+      <div class="grid-3">
+        <label>Suite
+          <select id="batch-suite" data-testid="batch-suite"></select>
+        </label>
+        <label>Category
+          <select id="batch-category" data-testid="batch-category"></select>
+        </label>
+        <label>Tier
+          <select id="batch-tier" data-testid="batch-tier">
+            <option value="opt">Optional</option>
+            <option value="core">Core</option>
+            <option value="crown">Crown</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" id="batch-inspect" data-testid="batch-inspect">Inspect batch</button>
+        <button type="button" class="primary" id="batch-save" data-testid="batch-save">Save and queue all valid</button>
+      </div>
+      <div id="batch-lines" data-testid="batch-lines"></div>
+      <p id="batch-status" data-testid="batch-status"></p>
     </div>
     <h3>Saved custom repos</h3>
     <div id="custom-item-list" data-testid="custom-item-list"></div>
@@ -190,6 +221,8 @@
         <button type="button" id="pause-all" data-testid="pause-all">Pause all</button>
         <button type="button" id="resume-all" data-testid="resume-all">Resume all</button>
       </div>
+      <p id="queue-verify-line" data-testid="queue-verify-line"></p>
+      <label class="check"><input id="shutdown-armed" data-testid="shutdown-armed" type="checkbox"> Arm shutdown when the queue finishes</label>
       <p id="schedule-line" data-testid="schedule-line"></p>
       <div id="queue-list" data-testid="queue-list"></div>
       <pre id="log-view" data-testid="log-view" hidden></pre>
@@ -208,6 +241,13 @@
         <button type="button" id="hash-verify" data-testid="hash-verify">Verify</button>
       </div>
       <pre id="hash-result" data-testid="hash-result"></pre>
+      <h3>Air-gapped archive manifest</h3>
+      <p class="help">Export a self-contained ARCHIVE-MANIFEST.json and SHA256SUMS into the archive folder. Offline Verify Mode reads that file on disk and checks every listed SHA256 and size. It does not use the network.</p>
+      <div class="row">
+        <button type="button" id="export-manifest" data-testid="export-manifest">Export Archive Manifest</button>
+        <button type="button" id="offline-verify" data-testid="offline-verify">Offline Verify Mode</button>
+      </div>
+      <pre id="manifest-result" data-testid="manifest-result"></pre>
     </section>
 
     <section data-view="settings" hidden>
@@ -255,9 +295,36 @@
             <option value="curl">curl</option>
           </select>
         </label>
+        <label class="check"><input id="auto-verify-checksums" data-testid="auto-verify-checksums" type="checkbox" checked> Auto-verify upstream checksums after download</label>
+        <label>Max checksum mismatch retries
+          <input id="checksum-max-retries" data-testid="checksum-max-retries" type="number" min="0" max="10" value="2">
+        </label>
+        <label class="check"><input id="desktop-notifications" data-testid="desktop-notifications" type="checkbox" checked> Desktop notifications</label>
+        <label>Webhook URL
+          <input id="webhook-url" data-testid="webhook-url" type="url" placeholder="https://example.com/hooks/archive">
+        </label>
+        <label>Post-queue hook
+          <select id="post-queue-hook" data-testid="post-queue-hook">
+            <option value="none">none</option>
+            <option value="webhook_only">webhook_only</option>
+            <option value="custom_command">custom_command</option>
+            <option value="shutdown_when_done">shutdown_when_done</option>
+          </select>
+        </label>
+        <label>Custom command
+          <input id="post-queue-command" data-testid="post-queue-command" type="text" placeholder="optional command, one line">
+        </label>
+        <label class="check"><input id="post-queue-command-enabled" data-testid="post-queue-command-enabled" type="checkbox"> Enable custom command</label>
       </div>
       <button type="button" id="save-settings" data-testid="save-settings">Save settings</button>
       <p id="settings-status" data-testid="settings-status"></p>
+      <h3>Overnight alerts</h3>
+      <p class="help">Desktop notifications are best-effort (macOS, Windows, or Linux). A webhook receives queue completed, permanent failure, and NAS free-space pause events. Shutdown runs only when the hook is shutdown_when_done and the Queue tab arming checkbox is on.</p>
+      <div class="row">
+        <button type="button" id="notify-test" data-testid="notify-test">Send Test Notification</button>
+        <button type="button" id="export-manifest-settings" data-testid="export-manifest-settings">Export Archive Manifest</button>
+      </div>
+      <p id="notify-status" data-testid="notify-status"></p>
       <h3>Gated packages and access tokens</h3>
       <p class="help">Used for gated repos such as LTX-2.5. The token stays in memory only. It is not written to the NAS state file or to git.</p>
       <p><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="hf-token-link">Get a token on Hugging Face</a></p>
@@ -301,6 +368,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>
