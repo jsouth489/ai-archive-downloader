@@ -1,0 +1,15 @@
+[project]
+name = "offline-ai-archive"
+version = "1.0.0"
+description = "Local Windows download manager for Joe South's offline AI archive."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.6",
+  "uvicorn>=0.32.1",
+  "httpx>=0.27.2",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
