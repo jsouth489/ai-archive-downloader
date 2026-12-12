@@ -386,8 +386,8 @@ def test_filters_tabs_and_modals(page):
     tab, _errors, _failed, ui = page
     script = tab.locator("script[src*='app.js']").get_attribute("src")
     style = tab.locator("link[href*='styles.css']").get_attribute("href")
-    assert script and "v=5" in script
-    assert style and "v=5" in style
+    assert script and "v=6" in script
+    assert style and "v=6" in style
 
     tab.get_by_test_id("tab-catalog").click()
     expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 172 of 172")
@@ -485,3 +485,160 @@ def test_filters_tabs_and_modals(page):
     expect(tab.get_by_test_id("queue-list")).to_contain_text("The queue is empty")
     tab.get_by_test_id("tab-manual").click()
     expect(tab.get_by_test_id("manual-list")).to_contain_text("LM Studio")
+
+
+def _layout(tab, script, arg=None):
+    if arg is None:
+        return tab.evaluate(script)
+    return tab.evaluate(script, arg)
+
+
+def test_layout_bars_share_container_bounds(page):
+    """Filter rows, chrome, and the queue-anyway bar share one centered column."""
+    tab, _errors, _failed, _ui = page
+    problems = []
+
+    def check(ok, message):
+        if not ok:
+            problems.append(message)
+
+    def box(selector):
+        return _layout(
+            tab,
+            """(selector) => {
+                const el = document.querySelector(selector);
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                return {left: r.left, right: r.right, width: r.width, top: r.top};
+            }""",
+            selector,
+        )
+
+    def edges(selector):
+        return _layout(
+            tab,
+            """(selector) => {
+                const el = document.querySelector(selector);
+                const parent = el.getBoundingClientRect();
+                const kids = [...el.children].filter((kid) => kid.getBoundingClientRect().height > 0);
+                const first = kids[0].getBoundingClientRect();
+                const last = kids[kids.length - 1].getBoundingClientRect();
+                return {
+                    left: parent.left,
+                    right: parent.right,
+                    firstLeft: first.left,
+                    lastRight: last.right,
+                    kidCount: kids.length,
+                };
+            }""",
+            selector,
+        )
+
+    def same_column(name, target, header, width):
+        if not target:
+            check(False, f"{width}: missing {name}")
+            return
+        check(abs(target["left"] - header["left"]) <= 1.5, f"{width}: {name} left {target['left']} != header {header['left']}")
+        check(abs(target["right"] - header["right"]) <= 1.5, f"{width}: {name} right {target['right']} != header {header['right']}")
+
+    def fills_row(name, selector, width):
+        edge = edges(selector)
+        gap = edge["right"] - edge["lastRight"]
+        lead = edge["firstLeft"] - edge["left"]
+        check(abs(lead) <= 1.5, f"{width}: {name} starts {lead}px inside the row")
+        check(gap <= 2, f"{width}: {name} leaves {gap:.1f}px empty on the right ({edge['kidCount']} controls)")
+
+    def checkbox_hugs_label(element_id, width):
+        info = _layout(
+            tab,
+            """(elementId) => {
+                const input = document.getElementById(elementId);
+                const label = input.closest("label");
+                const text = [...label.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                const ir = input.getBoundingClientRect();
+                const tr = range.getBoundingClientRect();
+                return {inputWidth: ir.width, gap: tr.left - ir.right, sameLine: Math.abs((ir.top + ir.height / 2) - (tr.top + tr.height / 2)) < 14};
+            }""",
+            element_id,
+        )
+        check(info["inputWidth"] < 28, f"{width}: #{element_id} checkbox is {info['inputWidth']:.0f}px wide")
+        check(info["sameLine"] and 0 <= info["gap"] < 20, f"{width}: #{element_id} label gap is {info['gap']:.1f}px")
+
+    def actions_span_row(row_selector, width):
+        info = _layout(
+            tab,
+            """(selector) => {
+                const row = document.querySelector(selector);
+                const actions = row.querySelector(":scope > .actions");
+                const rowBox = row.getBoundingClientRect();
+                const actionBox = actions.getBoundingClientRect();
+                const style = getComputedStyle(row);
+                const inset = parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth);
+                return {slack: rowBox.right - actionBox.right - inset};
+            }""",
+            row_selector,
+        )
+        check(abs(info["slack"]) <= 2, f"{width}: {row_selector} actions stop {info['slack']:.1f}px before the row edge")
+
+    tab.get_by_test_id("tab-catalog").click()
+    tab.get_by_test_id("maker-filter").select_option("Qwen")
+    expect(tab.locator("article.item-row").first).to_be_visible()
+    tab.locator("[data-action='queue-item']").first.click()
+    tab.get_by_test_id("tab-queue").click()
+    expect(tab.locator("article.queue-row").first).to_be_visible(timeout=10000)
+
+    for width, height in ((1440, 900), (1280, 800), (900, 800)):
+        tab.set_viewport_size({"width": width, "height": height})
+        tab.get_by_test_id("tab-packs").click()
+        header = box("header.top")
+        same_column("tabs", box("nav.tabs"), header, width)
+        same_column("main", box("main"), header, width)
+        same_column("prereq bar", box("#prereq-bar"), header, width)
+        same_column("stats", box("#stats"), header, width)
+        same_column("packs filters", box("section[data-view='packs'] .filters"), header, width)
+        fills_row("packs filters", "section[data-view='packs'] .filters", width)
+
+        tab.get_by_test_id("tab-catalog").click()
+        bars = tab.locator("section[data-view='catalog'] .filters")
+        expect(bars).to_have_count(2)
+        same_column("catalog filters 1", box("section[data-view='catalog'] .filters"), header, width)
+        same_column("catalog filters 2", box("section[data-view='catalog'] .filters ~ .filters"), header, width)
+        fills_row("catalog maker row", "section[data-view='catalog'] .filters", width)
+        fills_row("catalog suite row", "section[data-view='catalog'] .filters ~ .filters", width)
+        actions_span_row("article.item-row", width)
+
+        for name in ("packs", "catalog", "queue", "manual", "integrity", "settings"):
+            tab.get_by_test_id(f"tab-{name}").click()
+            overflow = tab.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            check(overflow <= 1, f"{width}: {name} horizontal overflow {overflow}px")
+
+        tab.get_by_test_id("tab-queue").click()
+        actions_span_row("article.queue-row", width)
+        checkbox_hugs_label("shutdown-armed", width)
+        tab.evaluate("document.getElementById('queue-anyway-row').hidden = false")
+        same_column("queue anyway", box("#queue-anyway-row"), header, width)
+
+        tab.get_by_test_id("tab-settings").click()
+        checkbox_hugs_label("throttle-enabled", width)
+
+        tab.get_by_test_id("add-repo-open").click()
+        tab.evaluate("document.getElementById('inspect-fields').hidden = false")
+        suite_grid = _layout(
+            tab,
+            """() => {
+                const grid = document.getElementById("add-repo-suite").closest("div");
+                const parent = grid.getBoundingClientRect();
+                const kids = [...grid.children].filter((kid) => kid.getBoundingClientRect().height > 0);
+                const last = kids[kids.length - 1].getBoundingClientRect();
+                const first = kids[0].getBoundingClientRect();
+                return {left: parent.left, right: parent.right, firstLeft: first.left, lastRight: last.right, kidCount: kids.length};
+            }""",
+        )
+        check(suite_grid["kidCount"] == 4, f"{width}: add repo grid has {suite_grid['kidCount']} fields")
+        check(abs(suite_grid["firstLeft"] - suite_grid["left"]) <= 1.5, f"{width}: add repo grid is inset")
+        check(suite_grid["right"] - suite_grid["lastRight"] <= 2, f"{width}: add repo grid leaves {suite_grid['right'] - suite_grid['lastRight']:.1f}px empty")
+        tab.get_by_test_id("add-repo-close").click()
+
+    assert problems == [], "\n".join(problems)

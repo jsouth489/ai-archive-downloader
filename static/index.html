@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/styles.css?v=6">
 </head>
 <body>
   <header class="top">
@@ -51,7 +51,7 @@
         <legend>Snapshot or one file</legend>
         <div id="add-repo-files" data-testid="add-repo-files"></div>
       </fieldset>
-      <div class="grid-3">
+      <div class="grid-4">
         <label>Suite
           <select id="add-repo-suite" data-testid="add-repo-suite"></select>
         </label>
@@ -163,7 +163,7 @@
   <main>
     <section data-view="packs">
       <p class="help">Packs are numbered so you can pull a few at a time. Frontier weights each have their own pack. Companion encoders and VAEs stay in the same pack.</p>
-      <div class="filters">
+      <div class="filters filters-4">
         <label>Maker <select id="pack-maker" data-testid="pack-maker"></select></label>
         <label>Category <select id="pack-category" data-testid="pack-category"></select></label>
         <label>Suite <select id="pack-suite" data-testid="pack-suite"></select></label>
@@ -193,12 +193,12 @@
         <p id="filter-count" data-testid="filter-count" class="meta">Showing the catalog</p>
         <button type="button" id="clear-filters" data-testid="clear-filters">Clear filters</button>
       </div>
-      <div class="filters">
+      <div class="filters filters-3">
         <label>Project maker <select id="maker-filter" data-testid="maker-filter"></select></label>
         <label>Model <select id="model-filter" data-testid="model-filter"></select></label>
         <label>Type / section <select id="section-filter" data-testid="section-filter"></select></label>
       </div>
-      <div class="filters">
+      <div class="filters filters-5">
         <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
         <label>Tier <select id="tier-filter" data-testid="tier-filter">
           <option value="all">All tiers</option>
@@ -378,6 +378,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

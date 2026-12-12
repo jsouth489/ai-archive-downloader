@@ -154,7 +154,7 @@ function renderPrereqs() {
   const snap = state.snapshot;
   const bar = document.getElementById("prereq-bar");
   bar.textContent = "";
-  bar.className = "prereq-row";
+  bar.className = "prereqs prereq-row";
   if (!snap || !snap.prereqs) return;
   const tools = [
     ["hf", "hf CLI"],
