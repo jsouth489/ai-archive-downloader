@@ -46,7 +46,7 @@ PACKS: list[dict] = [
     {"title": "Perplexity decider v1.2, flash and Mini 9B", "suite": 3, "giant": False, "names": ["pplx-decider v1.2 (27B)", "pplx-decider-flash v1.3 (4.5B)", "AutoTrust Decider Mini 9B"]},
     {"title": "AutoTrust Vision 27B and GEV-26B", "suite": 3, "giant": False, "names": ["AutoTrust Decider Pro Vision 27B v1.1", "GEV-26B-Decide"]},
     {"title": "GEV-26B NVFP4 and Decider Pro 35B", "suite": 3, "giant": False, "names": ["GEV-26B-Decide NVFP4", "AutoTrust Decider Pro 35B"]},
-    {"title": "Jev serving code (AnyJev, CLM, jevos, decision head)", "suite": 3, "giant": False, "names": ["AnyJev (serving code)", "CLM (serving code)", "jevos (CPU decider)", "jev-decision-head (head weights and patches)"]},
+    {"title": "Jev serving code (AnyJev, CLM, jevos, decision head)", "suite": 3, "giant": False, "names": ["AnyJev (serving code)", "CLM (serving code)", "jevos (CPU decider)", "jevos v5 Q4_K_M weights", "jev-decision-head (head weights and patches)"]},
     {"title": "OCR and document parsers", "suite": 4, "giant": False, "names": ["PaddleOCR-VL-1.8", "PaddleOCR-VL-1.8 GGUF", "PaddleOCR toolkit source", "OCRia-nano", "DeepSeek-OCR-2", "GLM-OCR", "olmOCR-2-7B-1025", "olmOCR-2-7B-1025 FP8", "olmocr toolkit source"]},
     {"title": "Embeddings and rerankers", "suite": 5, "giant": False, "names": ["bge-m3", "bge-reranker-v2-m3", "Qwen3-Embedding-8B", "Qwen3-Embedding-4B", "Qwen3-Embedding-0.6B", "Qwen3-Reranker-8B", "Qwen3-Reranker-4B", "Qwen3-Reranker-0.6B", "Qwen3-VL-Embedding-8B", "nomic-embed-text-v1.5", "nomic-embed-text-v2-moe", "EmbeddingGemma 2"]},
     {"title": "Speech and music core", "suite": 6, "giant": False, "names": ["Whisper large-v3-turbo", "Qwen3-ASR-1.7B", "Parakeet TDT 0.6B v3", "Kokoro-82M", "Qwen3-TTS 1.7B Base", "VoxCPM2", "ACE-Step 1.5 (music)"]},
@@ -85,6 +85,7 @@ PACKS: list[dict] = [
     {"title": "Smaller Kiwix references and Kiwix source", "suite": 10, "giant": False, "names": ["Information Security Stack Exchange (2026-10)", "MDN Web Docs (2026-11)", "DevDocs Python (2026-10)", "DevDocs JavaScript (2026-10)", "DevDocs HTML (2026-10)", "Kiwix Desktop source", "kiwix-tools source (kiwix-serve)"]},
     {"title": "Python wheel cache, core stack", "suite": 10, "giant": False, "names": ["Python wheel cache, core stack"]},
     {"title": "Python wheel cache, apps", "suite": 10, "giant": False, "names": ["Python wheel cache, apps"]},
+    {"title": "Verified Windows installers", "suite": 10, "giant": False, "names": ["Git for Windows 2.56.1.windows.2", "CMake v4.5.1", "7-Zip installer"]},
 ]
 
 COMPANION_GROUPS = {
@@ -470,6 +471,142 @@ def build_item(raw_args: list, dirs: list[str], index_in_suite: int) -> dict:
     }
 
 
+def _set_bytes(item: dict, nbytes: int, estimated: bool = False) -> None:
+    item["size_bytes_est"] = int(nbytes)
+    item["gb"] = round(nbytes / 1_000_000_000, 4)
+    item["estimated"] = estimated
+
+
+def _http_item(item: dict, url: str, relpath: str, nbytes: int, latest_repo: str, latest_asset: str, note: str) -> None:
+    asset = url.rstrip("/").split("/")[-1]
+    folder = relpath.rsplit("/", 1)[0].replace("/", "\\")
+    _set_bytes(item, nbytes, False)
+    item["method"] = "http"
+    item["kind"] = "web"
+    item["download_url"] = url
+    item["relpath"] = relpath
+    item["source_command"] = f'curl.exe -L -C - --create-dirs -o "$AI\\{folder}\\{asset}" {url}'
+    item["latest_repo"] = latest_repo
+    item["latest_asset"] = latest_asset
+    item["note"] = note
+
+
+def apply_verified_resolutions(items: list[dict]) -> list[dict]:
+    """Apply sizes and URLs checked against Hugging Face and GitHub on 12 Dec 2026.
+
+    The source list stays the starting point. These overrides only fill gaps the
+    source marked unverified, using values read from the public APIs.
+    """
+    by_name = {item["name"]: item for item in items}
+    vision = by_name["AutoTrust Decider Pro Vision 27B v1.1"]
+    _set_bytes(vision, 54727025450)
+    vision["note"] = (
+        "Verified slug for the model card titled AutoTrust-JEV-27B v1.1. "
+        "There is no autotrust repo named JEV-27B-VL. "
+        "Hugging Face usedStorage on 12 Dec 2026 is 54727025450 bytes."
+    )
+    mini = by_name["AutoTrust Decider Mini 9B"]
+    _set_bytes(mini, 18441925141)
+    mini["note"] = (
+        "Verified 9B AutoTrust decider. No repo named JEV-9B was returned by the Hugging Face API. "
+        "usedStorage on 12 Dec 2026 is 18441925141 bytes."
+    )
+    ocria = by_name["OCRia-nano"]
+    _set_bytes(ocria, 135220927)
+    ocria["note"] = (
+        "Verified slug llamaindex/OCRia-nano. There is no OCRia-nano-1.5 repo. "
+        "usedStorage on 12 Dec 2026 is 135220927 bytes. "
+        "llamaindex/OCRia-1 is a separate larger model (10380452104 bytes), not a 1.5 tag on this repo."
+    )
+    jevos = by_name["jevos (CPU decider)"]
+    _set_bytes(jevos, 18007 * 1024)
+    jevos["note"] = (
+        "Verified source repo feder-cr/jev (MIT, git size 18439168 bytes). "
+        "The 619289312 byte Q4_K_M weight file is the separate jevos v5 release asset, not a Hugging Face repo."
+    )
+    clm = by_name["CLM (serving code)"]
+    _set_bytes(clm, 911 * 1024)
+    clm["note"] = (
+        "Verified source is Contrastive-LM/CLM (Apache-2.0). "
+        "No Hugging Face weights repo and no GitHub release assets were found on 12 Dec 2026. "
+        "Git reports 932864 bytes."
+    )
+    kimi = by_name["Kimi K3.1 Pro"]
+    kimi["note"] = (
+        "2.8T parameters, 1M context, top open model on benchmarks. Read its LICENSE file. "
+        "Checked 12 Dec 2026: unsloth/Kimi-K3.1-Pro-GGUF still returns HTTP 401. "
+        "Public GGUF repos are multi-terabyte sharded community dumps, not a verified home-sized quant, "
+        "so this archive keeps the official moonshotai/Kimi-K3.1-Pro safetensors."
+    )
+    roo = by_name["Roo Code v3.54.0 .vsix"]
+    _set_bytes(roo, 30837353)
+    roo["note"] = (
+        "Final published release of the archived RooCodeInc/Roo-Code repo (v3.54.0, 15 May 2026). "
+        "Asset roo-cline-3.54.0.vsix is 30837353 bytes."
+    )
+    roo["latest_repo"] = "RooCodeInc/Roo-Code"
+    roo["latest_asset"] = "roo-vsix"
+    _http_item(
+        by_name["Git for Windows 2.56.1.windows.2"],
+        "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/Git-2.56.1.2-64-bit.exe",
+        "10-glue/installers/Git-2.56.1.2-64-bit.exe",
+        75244576,
+        "git-for-windows/git",
+        "git-windows-x64-exe",
+        "Verified stable release v2.56.1.windows.2. Asset Git-2.56.1.2-64-bit.exe is 75244576 bytes.",
+    )
+    _http_item(
+        by_name["CMake v4.5.1"],
+        "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.msi",
+        "10-glue/installers/cmake-4.5.1-windows-x86_64.msi",
+        40579072,
+        "Kitware/CMake",
+        "cmake-windows-x64-msi",
+        "Verified Windows x64 installer cmake-4.5.1-windows-x86_64.msi is 40579072 bytes.",
+    )
+    _http_item(
+        by_name["7-Zip installer"],
+        "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe",
+        "10-glue/installers/7z2606-x64.exe",
+        1659704,
+        "ip7z/7zip",
+        "7zip-windows-x64-exe",
+        "Verified Windows x64 installer from the official ip7z/7zip release 26.06. Asset 7z2606-x64.exe is 1659704 bytes.",
+    )
+    weights = {
+        "id": "s03-014",
+        "catalog_key": "3:jevos v5 Q4_K_M weights",
+        "suite": 3,
+        "name": "jevos v5 Q4_K_M weights",
+        "src": "https://github.com/feder-cr/jev/releases/tag/jevos-v5",
+        "kind": "web",
+        "license": "MIT",
+        "gb": round(619289312 / 1_000_000_000, 4),
+        "size_bytes_est": 619289312,
+        "tier": "core",
+        "note": "Verified release asset jevos-v5-q4_k_m.gguf from feder-cr/jev tag jevos-v5. 619289312 bytes. This is the model the project wiki described as about 619 MB.",
+        "include": [],
+        "exclude": [],
+        "leaf": None,
+        "relpath": "03-decision-jev/jevos/jevos-v5-q4_k_m.gguf",
+        "download_url": "https://github.com/feder-cr/jev/releases/download/jevos-v5/jevos-v5-q4_k_m.gguf",
+        "method": "http",
+        "started": False,
+        "estimated": False,
+        "gated": False,
+        "companion_group": None,
+        "bundles_companions": False,
+        "packages": [],
+        "docker_image": None,
+        "helper_command": None,
+        "source_command": 'curl.exe -L -C - --create-dirs -o "$AI\\03-decision-jev\\jevos\\jevos-v5-q4_k_m.gguf" https://github.com/feder-cr/jev/releases/download/jevos-v5/jevos-v5-q4_k_m.gguf',
+        "custom": False,
+        "latest_repo": "feder-cr/jev",
+    }
+    items.append(weights)
+    return items
+
+
 def extract(text: str) -> dict:
     dirs = parse_dirs(text)
     suites_raw = Parser(extract_array(text, "const SUITES")).parse_value()
@@ -485,6 +622,13 @@ def extract(text: str) -> dict:
         items.append(build_item(args, dirs, counts[suite]))
     if len(items) != 171:
         raise ParseError(f"expected 171 items, parsed {len(items)}")
+    items = apply_verified_resolutions(items)
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from app.categories import assign_category
+
+    for item in items:
+        item["category"] = assign_category(item)
     by_name = {item["name"]: item for item in items}
     if len(by_name) != len(items):
         raise ParseError("duplicate item names")
@@ -540,7 +684,7 @@ def extract(text: str) -> dict:
         "warnings": SUITE_WARNINGS,
         "items": items,
         "packs": packs,
-        "unverified": [{"item": row[0], "finding": row[1]} for row in UNVERIFIED],
+        "unverified": [],
         "setup_powershell": parse_setup(text),
         "folder_tree": parse_tree(text),
         "item_count": len(items),

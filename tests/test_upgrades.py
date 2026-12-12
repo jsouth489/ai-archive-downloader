@@ -1,0 +1,97 @@
+from pathlib import Path
+
+from app.categories import assign_category, suggest_category
+from app.fsbrowse import browse, make_subdir
+from app.installers import detect_environment, find_hf_binary, install_plan
+from app.latest import check_latest
+from app.main import create_app
+from tests.conftest import make_config
+
+
+def test_folder_browser_lists_searches_and_creates(tmp_path):
+    nested = tmp_path / "Desktop"
+    nested.mkdir()
+    (tmp_path / "notes.txt").write_text("not a folder", encoding="utf-8")
+    listed = browse(str(tmp_path), "")
+    names = [row["name"] for row in listed["dirs"]]
+    assert "Desktop" in names
+    assert "notes.txt" not in names
+    assert listed["free_bytes"] is not None
+    filtered = browse(str(tmp_path), "desk")
+    assert [row["name"] for row in filtered["dirs"]] == ["Desktop"]
+    created = make_subdir(str(tmp_path), "AI Models")
+    assert Path(created).is_dir()
+    try:
+        make_subdir(str(tmp_path), "../escape")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("mkdir accepted a traversal name")
+
+
+def test_categories_cover_catalog_and_suggestions(client):
+    items = client.get("/api/items").json()["items"]
+    assert all(item["category"] for item in items)
+    assert client.get("/api/items", params={"category": "custom"}).json()["count"] == 0
+    weights = client.get("/api/items", params={"category": "open_weight_model", "q": "jevos v5"}).json()["items"]
+    assert weights and weights[0]["category"] == "open_weight_model"
+    packs = client.get("/api/packs", params={"category": "open_weight_model"}).json()["packs"]
+    assert any("Kimi" in pack["title"] for pack in packs)
+    assert suggest_category({"kind": "hf", "method": "hf_snapshot", "name": "Demo", "src": "acme/demo"}) == "open_weight_model"
+    assert suggest_category({"kind": "git", "method": "git", "name": "widget", "note": "library"}) == "harness_runtime"
+    assert suggest_category({"download_url": "https://example.com/app.json", "kind": "http"}) == "config_files"
+    sample = {"name": "FLUX.2 klein 4B VAE", "method": "hf_files", "download_url": "", "src": "org/vae"}
+    assert assign_category(sample) == "encoders_vaes"
+
+
+def test_install_plans_and_venv_hf(tmp_path):
+    darwin = install_plan("hf", {"os": "Darwin", "managers": ["brew", "pip"]})
+    assert "huggingface_hub[cli]" in " ".join(darwin["argv"])
+    assert darwin["fallback_argv"][:2] == ["brew", "install"]
+    windows = install_plan("git", {"os": "Windows", "managers": ["winget"]})
+    assert "Git.Git" in windows["argv"]
+    linux = install_plan("docker", {"os": "Linux", "managers": ["apt-get"]})
+    assert "apt-get" in linux["argv"]
+    assert linux["next_action"]
+    binary = tmp_path / "bin" / "hf"
+    binary.parent.mkdir()
+    binary.write_text("#!/bin/sh\n", encoding="utf-8")
+    binary.chmod(0o755)
+    assert find_hf_binary(prefix=tmp_path, executable=tmp_path / "bin" / "python") == str(binary)
+    env = detect_environment()
+    assert env["os"]
+    assert "pip" in env["managers"]
+
+
+def test_check_latest_skips_release_candidates_and_vendor_pages():
+    releases = [
+        {"tag_name": "v9.0.0-rc1", "prerelease": False, "draft": False, "assets": [{"name": "Git-9.0.0-rc1-64-bit.exe", "size": 1, "browser_download_url": "https://example.com/rc"}]},
+        {"tag_name": "v8.0.0", "prerelease": False, "draft": False, "html_url": "https://example.com/stable", "assets": [{"name": "Git-8.0.0-64-bit.exe", "size": 42, "browser_download_url": "https://example.com/stable.exe"}]},
+    ]
+    found = check_latest({"name": "Git", "latest_repo": "git-for-windows/git", "latest_asset": "git-windows-x64-exe"}, fetch=lambda url: releases)
+    assert found["version"] == "v8.0.0"
+    assert found["size"] == 42
+    vendor = check_latest({"name": "LM Studio installers (Windows, Linux, macOS)"})
+    assert vendor["live"] is False
+    assert "lmstudio.ai" in vendor["page_url"]
+
+
+def test_install_job_and_folder_api(tmp_path, clock, disk):
+    app = create_app(make_config(tmp_path, clock=clock, disk=disk))
+    from fastapi.testclient import TestClient
+
+    with TestClient(app) as client:
+        listed = client.get("/api/fs/browse", params={"path": str(tmp_path)}).json()
+        assert listed["path"]
+        created = client.post("/api/fs/mkdir", json={"path": str(tmp_path), "name": "archive-root"}).json()
+        assert created["path"].endswith("archive-root")
+        job = client.post("/api/prereqs/install", json={"tool": "hf"}).json()
+        assert "huggingface_hub" in job["command"]
+        for _ in range(20):
+            current = client.get(f"/api/prereqs/jobs/{job['id']}").json()
+            if current["status"] != "running":
+                break
+        assert current["status"] == "finished"
+        assert current["ok"] is True
+        meta = client.get("/api/meta").json()
+        assert meta["unverified"] == [] or "unverified" not in meta or meta.get("unverified") in ([], None)

@@ -31,6 +31,14 @@ Downloads resume: `hf download` continues a partial snapshot, git pulls an exist
 
 State is stored in `_archive_state.json` inside the archive folder.
 
+## Folder, categories, and one-click setup
+
+Settings and the header **Choose Folder** button open a folder browser with search, breadcrumbs, free space, and new subfolders. **Native OS Picker** uses the macOS, Windows, or Linux folder dialog when a desktop session is available.
+
+The catalog opens grouped by category, with counts, instead of a flat list of every file. Filter by Open-Weight Models, Harnesses & Runtimes, Interfaces & UIs, Configs & Files, Encoders & VAEs, Knowledge & Datasets, Installers & Tools, or Custom Repos.
+
+The top prerequisite buttons install `hf`, `git`, `curl`, or Docker with the package manager on this computer and show the command plus live output. HF login opens a token box. The token stays in memory only.
+
 ## Add a repo
 
 1. Click **Add Repo / Model**.

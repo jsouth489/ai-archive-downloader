@@ -95,12 +95,17 @@ class MetadataService:
         self.client = client
 
     def inspect(self, raw: str) -> dict:
+        from app.categories import suggest_category
+
         parsed = parse_repo_input(raw)
         if parsed.kind == "hf":
-            return self._inspect_hf(parsed)
-        if parsed.kind == "git":
-            return self._inspect_github(parsed)
-        return self._inspect_http(parsed)
+            result = self._inspect_hf(parsed)
+        elif parsed.kind == "git":
+            result = self._inspect_github(parsed)
+        else:
+            result = self._inspect_http(parsed)
+        result["suggested_category"] = suggest_category(result)
+        return result
 
     def _request(self, method: str, url: str, headers: dict) -> httpx.Response:
         owns = self.client is None
