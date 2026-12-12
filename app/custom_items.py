@@ -185,6 +185,7 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
         "helper_command": None,
         "source_command": None,
         "custom": True,
+        "category": payload.get("category") or "custom",
         "pack_id": payload.get("pack_id"),
         "page_url": payload.get("page_url"),
         "known_files": files[:2000],

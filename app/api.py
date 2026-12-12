@@ -14,6 +14,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.catalog import filter_items, item_status
+from app.categories import CATEGORIES, suggest_category
+from app.fsbrowse import browse, make_subdir, native_folder_dialog
+from app.latest import check_latest
 from app.commands import display_command
 from app.custom_items import build_custom_item, find_duplicate
 from app.hashing import generate_sums, verify_sums
@@ -76,6 +79,15 @@ class HashIn(BaseModel):
     path: str
 
 
+class BrowseQuery(BaseModel):
+    path: str = ""
+    name: str = ""
+
+
+class InstallIn(BaseModel):
+    tool: str
+
+
 class PresetIn(BaseModel):
     name: str
     item_ids: list[str] = Field(default_factory=list)
@@ -109,6 +121,7 @@ class CustomIn(BaseModel):
     page_url: str | None = None
     gb: float | None = None
     kind: str | None = None
+    category: str = "custom"
     confirm_duplicate: bool = False
     queue: bool = False
     confirm_space: bool = False
@@ -141,6 +154,7 @@ def register_routes(app: FastAPI) -> None:
             "folder_tree": catalog.data["folder_tree"],
             "default_base_dir": catalog.data["default_base_dir"],
             "license_groups": groups,
+            "categories": [{"id": key, "label": label, "pill": pill} for key, label, pill in CATEGORIES],
             "setup": catalog.data.get("setup_powershell"),
         }
 
@@ -157,6 +171,7 @@ def register_routes(app: FastAPI) -> None:
         tier: str | None = None,
         status: str | None = None,
         license_name: str | None = None,
+        category: str | None = None,
         q: str | None = None,
     ):
         catalog = app.state.catalog
@@ -170,6 +185,7 @@ def register_routes(app: FastAPI) -> None:
             tier=tier,
             status=status,
             license_name=license_name,
+            category=category,
             q=q,
         )
         rows = []
@@ -187,8 +203,24 @@ def register_routes(app: FastAPI) -> None:
         return {"items": rows, "count": len(rows)}
 
     @app.get("/api/packs")
-    def packs():
-        return {"packs": app.state.queue.snapshot()["packs"]}
+    def packs(category: str | None = None, suite: str | None = None, tier: str | None = None):
+        rows = app.state.queue.snapshot()["packs"]
+        items = {item["id"]: item for item in app.state.catalog.all_items(app.state.custom.items())}
+        selected = []
+        for pack in rows:
+            members = [items[item_id] for item_id in pack.get("item_ids") or [] if item_id in items]
+            if category and category not in {"all", ""}:
+                if category == "custom":
+                    if not any(item.get("custom") for item in members):
+                        continue
+                elif not any(item.get("category") == category for item in members):
+                    continue
+            if suite and suite not in {"all", ""} and str(pack.get("suite") or "") != str(suite):
+                continue
+            if tier and tier not in {"all", ""} and not any(item.get("tier") == tier for item in members):
+                continue
+            selected.append(pack)
+        return {"packs": selected}
 
     @app.post("/api/queue")
     def queue_items(body: QueueIn):
@@ -312,6 +344,55 @@ def register_routes(app: FastAPI) -> None:
     @app.post("/api/prereqs/install-hf")
     def install_hf():
         return app.state.prereqs.install_hf()
+
+    @app.get("/api/prereqs/environment")
+    def prereq_environment():
+        from app.installers import detect_environment
+
+        return detect_environment()
+
+    @app.post("/api/prereqs/install")
+    def install_tool(body: InstallIn):
+        if body.tool not in {"hf", "git", "curl", "docker"}:
+            raise HTTPException(400, "Choose hf, git, curl, or docker.")
+        job = app.state.installer.start(body.tool)
+        return job
+
+    @app.get("/api/prereqs/jobs/{job_id}")
+    def install_job(job_id: str):
+        job = app.state.installer.get(job_id)
+        if job is None:
+            raise HTTPException(404, "That install job was not found.")
+        if job.get("status") in {"finished", "failed", "needs_action"}:
+            app.state.prereqs.invalidate()
+        return job
+
+    @app.get("/api/fs/browse")
+    def fs_browse(path: str = "", q: str = ""):
+        try:
+            return browse(path, q, app.state.state.base_dir)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.post("/api/fs/mkdir")
+    def fs_mkdir(body: BrowseQuery):
+        try:
+            created = make_subdir(body.path, body.name)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"path": created}
+
+    @app.post("/api/fs/native-picker")
+    def fs_native():
+        return native_folder_dialog()
+
+    @app.post("/api/items/{item_id}/check-latest")
+    def check_item_latest(item_id: str):
+        item = _require_item(app, item_id)
+        try:
+            return check_latest(item, fetch=app.state.latest_fetch)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(502, f"Could not check the latest release: {exc}") from exc
 
     @app.get("/api/preflight")
     def preflight(pack_id: str | None = None, item_id: str | None = None):
@@ -517,6 +598,10 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
         raise HTTPException(400, "A repo id is required.")
     if body.method == "http" and not (body.download_url or src).startswith(("http://", "https://")):
         raise HTTPException(400, "A direct http(s) file URL is required.")
+    from app.categories import CATEGORY_IDS
+
+    if body.category not in CATEGORY_IDS:
+        raise HTTPException(400, "Choose a category.")
     pack_id = body.pack_id
     new_pack = (body.new_pack_title or "").strip()
     if not new_pack and pack_id:

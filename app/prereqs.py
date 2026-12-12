@@ -69,7 +69,12 @@ class PrereqChecker:
         return {"ok": code == 0, "command": " ".join(argv), "output": (out + "\n" + err).strip()}
 
     def _tool(self, name: str, fix: str) -> dict:
-        path = shutil.which(name) or shutil.which(name + ".exe")
+        if name == "hf":
+            from app.installers import find_hf_binary
+
+            path = find_hf_binary()
+        else:
+            path = shutil.which(name) or shutil.which(name + ".exe")
         return {"ok": bool(path), "path": path, "fix": fix, "optional": False}
 
     def _login(self, hf_installed: bool) -> dict:
@@ -108,7 +113,7 @@ class PrereqChecker:
             result = self.runner(argv)
             return int(result[0]), str(result[1]), str(result[2] if len(result) > 2 else "")
         try:
-            completed = subprocess.run(argv, capture_output=True, text=True, timeout=20)
+            completed = subprocess.run(argv, capture_output=True, text=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
             return 1, "", str(exc)
         return completed.returncode, completed.stdout or "", completed.stderr or ""

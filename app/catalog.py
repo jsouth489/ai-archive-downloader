@@ -70,11 +70,18 @@ def filter_items(
     tier: str | None = None,
     status: str | None = None,
     license_name: str | None = None,
+    category: str | None = None,
     q: str | None = None,
 ) -> list[dict]:
     query = (q or "").strip().lower()
     selected = []
     for item in items:
+        if category and category not in {"all", ""}:
+            if category == "custom":
+                if not item.get("custom"):
+                    continue
+            elif item.get("category") != category:
+                continue
         if suite and suite not in {"all", ""} and str(item["suite"]) != str(suite):
             continue
         if tier and tier not in {"all", ""} and item["tier"] != tier:
