@@ -1,0 +1,662 @@
+"""Background download queue: concurrency, pause, retry, schedule, disk, and throttle."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from datetime import datetime
+
+from app.catalog import DONE_STATUSES, item_status, queue_warnings
+from app.downloaders import DockerHandle, ProcDownloadHandle, build_spec, write_complete_marker
+from app.schedule import window_is_open, window_message
+from app.throttle import RateLimiter
+from app.util import backoff_seconds, is_transient_error
+
+logger = logging.getLogger("archive.queue")
+
+
+class SpaceRequired(Exception):
+    def __init__(self, preflight: dict):
+        super().__init__(preflight.get("message") or "Not enough free space")
+        self.preflight = preflight
+
+
+class QueueError(Exception):
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
+class SystemClock:
+    def now(self) -> datetime:
+        return datetime.now()
+
+    def monotonic(self) -> float:
+        return time.monotonic()
+
+
+class QueueManager:
+    def __init__(self, catalog, state, custom, downloader, clock, disk, token_getter):
+        self.catalog = catalog
+        self.state = state
+        self.custom = custom
+        self.downloader = downloader
+        self.clock = clock
+        self.disk = disk
+        self.token_getter = token_getter
+        self.limiter = RateLimiter(clock)
+        self._lock = threading.RLock()
+        self._handles: dict = {}
+        self._logs: dict[str, list[str]] = {}
+        self._samples: dict[str, tuple[float, int]] = {}
+        self._limit_sig = None
+        self.disk_hold = False
+        self.disk_message = ""
+        self.free_bytes: int | None = None
+        self._stop = False
+        self._thread: threading.Thread | None = None
+        self._configure_limiter()
+
+    def start_background(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop = False
+        self._thread = threading.Thread(target=self._loop, name="archive-queue", daemon=True)
+        self._thread.start()
+
+    def shutdown(self) -> None:
+        self._stop = True
+        with self._lock:
+            for handle in list(self._handles.values()):
+                try:
+                    handle.cancel()
+                except Exception:
+                    logger.exception("cancel during shutdown")
+            self._handles.clear()
+
+    def _loop(self) -> None:
+        while not self._stop:
+            try:
+                self.tick()
+            except Exception:
+                logger.exception("queue tick failed")
+            time.sleep(0.25)
+
+    def _configure_limiter(self) -> None:
+        settings = self.state.settings()
+        signature = (bool(settings.get("throttle_enabled")), float(settings.get("throttle_mbps") or 0))
+        if signature != self._limit_sig:
+            self._limit_sig = signature
+            self.limiter.configure(signature[0], signature[1])
+
+    def update_settings(self, values: dict) -> dict:
+        with self._lock:
+            current = self.state.update_settings(values)
+            self._configure_limiter()
+            return current
+
+    def tick(self) -> None:
+        with self._lock:
+            self._poll()
+            self._refresh_disk()
+            self._apply_window()
+            self._promote_retries()
+            if not self.disk_hold and self._window_open():
+                self._fill()
+            self.state.save()
+
+    def enqueue(self, item_ids: list[str], *, confirm_space: bool = False, force: bool = False) -> dict:
+        with self._lock:
+            accepted = []
+            skipped = []
+            for item_id in item_ids:
+                item = self._item(item_id)
+                if item is None:
+                    raise QueueError(f"Unknown item {item_id}")
+                if item.get("method") == "manual":
+                    skipped.append({"id": item_id, "reason": "manual"})
+                    continue
+                record = self.state.snapshot()["items"].get(item_id) or {}
+                status = item_status(item, record)
+                if status in DONE_STATUSES and not force:
+                    skipped.append({"id": item_id, "reason": status})
+                    continue
+                if status == "downloading":
+                    skipped.append({"id": item_id, "reason": "downloading"})
+                    continue
+                accepted.append(item_id)
+            preflight = self.preflight(accepted)
+            if accepted and not preflight["ok"] and not confirm_space:
+                raise SpaceRequired(preflight)
+            queue = self.state.queue()
+            for item_id in accepted:
+                if item_id not in queue:
+                    queue.append(item_id)
+                self.state.update_record(item_id, status="queued", error=None, auto_retry=False, on_nas=False)
+            self.state.set_queue(queue)
+            warnings = queue_warnings(self.catalog, self.custom.items(), accepted, self.state.snapshot()["items"])
+            self.state.save()
+            return {"queued": accepted, "skipped": skipped, "warnings": warnings, "preflight": preflight}
+
+    def preflight(self, item_ids: list[str]) -> dict:
+        need = 0
+        records = self.state.snapshot()["items"]
+        for item_id in item_ids:
+            item = self._item(item_id)
+            if not item or item.get("method") == "manual":
+                continue
+            status = item_status(item, records.get(item_id))
+            if status in DONE_STATUSES:
+                continue
+            need += int(item.get("size_bytes_est") or 0)
+        free = self.disk.free_bytes(self.state.base_dir)
+        if free is None:
+            return {
+                "ok": True,
+                "free_bytes": None,
+                "need_bytes": need,
+                "message": "Free space could not be measured. The NAS path may be offline. You can still queue the pack.",
+            }
+        ok = free >= need
+        if ok:
+            message = "Free space covers this selection."
+        else:
+            message = "Free space is lower than this selection's estimated size."
+        return {"ok": ok, "free_bytes": free, "need_bytes": need, "message": message}
+
+    def pause(self, item_id: str) -> None:
+        with self._lock:
+            self._pause(item_id, disk_paused=False, schedule_paused=False)
+            self.state.save()
+
+    def resume(self, item_id: str) -> None:
+        with self._lock:
+            self._resume(item_id)
+            self.state.save()
+
+    def cancel(self, item_id: str) -> None:
+        with self._lock:
+            handle = self._handles.pop(item_id, None)
+            if handle:
+                handle.cancel()
+            self.state.update_record(item_id, status="cancelled", auto_retry=False, error=None)
+            self.state.save()
+
+    def retry(self, item_id: str) -> None:
+        with self._lock:
+            self.state.update_record(item_id, status="queued", auto_retry=False, error=None)
+            queue = self.state.queue()
+            if item_id not in queue:
+                queue.append(item_id)
+                self.state.set_queue(queue)
+            self.state.save()
+
+    def pause_all(self) -> None:
+        with self._lock:
+            for item_id in list(self.state.queue()):
+                status = (self.state.snapshot()["items"].get(item_id) or {}).get("status")
+                if status in {"queued", "downloading"}:
+                    self._pause(item_id, disk_paused=False, schedule_paused=False)
+            self.state.save()
+
+    def resume_all(self) -> None:
+        with self._lock:
+            for item_id in list(self.state.queue()):
+                status = (self.state.snapshot()["items"].get(item_id) or {}).get("status")
+                if status == "paused":
+                    self._resume(item_id)
+            self.state.save()
+
+    def reorder(self, item_id: str, direction: str) -> list[str]:
+        with self._lock:
+            queue = self.state.queue()
+            if item_id not in queue:
+                raise QueueError("That item is not in the queue.")
+            index = queue.index(item_id)
+            if direction == "up" and index > 0:
+                queue[index - 1], queue[index] = queue[index], queue[index - 1]
+            elif direction == "down" and index < len(queue) - 1:
+                queue[index + 1], queue[index] = queue[index], queue[index + 1]
+            elif direction == "top":
+                queue.insert(0, queue.pop(index))
+            elif direction == "bottom":
+                queue.append(queue.pop(index))
+            else:
+                raise QueueError("direction must be up, down, top, or bottom")
+            self.state.set_queue(queue)
+            self.state.save()
+            return queue
+
+    def mark_on_nas(self, item_id: str, enabled: bool) -> None:
+        with self._lock:
+            item = self._item(item_id)
+            if item is None:
+                raise QueueError(f"Unknown item {item_id}")
+            if item.get("method") == "manual":
+                raise QueueError("Manual installers are tracked on the Manual tab.")
+            if enabled:
+                handle = self._handles.pop(item_id, None)
+                if handle:
+                    handle.cancel()
+                queue = [row for row in self.state.queue() if row != item_id]
+                self.state.set_queue(queue)
+                self.state.update_record(item_id, status="on_nas", on_nas=True, auto_retry=False, error=None)
+            else:
+                status = "started" if item.get("started") else "not_started"
+                self.state.update_record(item_id, status=status, on_nas=False)
+            self.state.save()
+
+    def forget(self, item_id: str) -> None:
+        with self._lock:
+            handle = self._handles.pop(item_id, None)
+            if handle:
+                handle.cancel()
+            self.state.set_queue([row for row in self.state.queue() if row != item_id])
+            self.state.delete_record(item_id)
+            self._logs.pop(item_id, None)
+            self.state.save()
+
+    def logs(self, item_id: str) -> list[str]:
+        with self._lock:
+            return list(self._logs.get(item_id) or [])
+
+    def resolve_pack(self, pack_id: str) -> list[str]:
+        custom_items = self.custom.items()
+        if pack_id in self.catalog.packs or pack_id == "unpacked":
+            if pack_id == "unpacked":
+                return [item["id"] for item in custom_items if not item.get("pack_id")]
+            return self.catalog.pack_item_ids(pack_id, custom_items)
+        ids = [item["id"] for item in custom_items if item.get("pack_id") == pack_id]
+        if not ids and pack_id not in {pack["id"] for pack in self.custom.packs()}:
+            raise QueueError(f"Unknown pack {pack_id}")
+        return ids
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            data = self.state.snapshot()
+            custom_items = self.custom.items()
+            items = self.catalog.all_items(custom_items)
+            records = data["items"]
+            statuses = {}
+            done = 0
+            downloadable = 0
+            bytes_downloaded = 0
+            bytes_catalog = 0
+            bytes_selected = 0
+            speed = 0.0
+            for item in items:
+                record = records.get(item["id"]) or {}
+                status = item_status(item, record)
+                statuses[item["id"]] = {
+                    "status": status,
+                    "bytes_done": int(record.get("bytes_done") or 0),
+                    "bytes_total": int(record.get("bytes_total") or item.get("size_bytes_est") or 0),
+                    "error": record.get("error"),
+                    "attempts": int(record.get("attempts") or 0),
+                    "speed_bps": record.get("speed_bps") or 0,
+                    "eta_seconds": record.get("eta_seconds"),
+                }
+                if item.get("method") == "manual":
+                    continue
+                downloadable += 1
+                estimate = int(item.get("size_bytes_est") or 0)
+                bytes_catalog += estimate
+                transferred = int(record.get("bytes_done") or 0)
+                bytes_downloaded += transferred
+                if status in DONE_STATUSES and transferred == 0:
+                    bytes_downloaded += estimate
+                if status in {"queued", "downloading", "paused"}:
+                    remaining = estimate - transferred
+                    if remaining > 0:
+                        bytes_selected += remaining
+                if status == "downloading":
+                    speed += float(record.get("speed_bps") or 0)
+                if status in DONE_STATUSES:
+                    done += 1
+            eta = (bytes_selected / speed) if speed > 0 and bytes_selected else None
+            hour = self.clock.now().hour
+            settings = data["settings"]
+            open_now = self._window_open(settings)
+            packs = self._pack_rows(items, statuses)
+            queue_rows = []
+            for position, item_id in enumerate(data["queue"]):
+                item = self._item(item_id)
+                info = statuses.get(item_id) or {}
+                queue_rows.append(
+                    {
+                        "id": item_id,
+                        "position": position,
+                        "name": item["name"] if item else item_id,
+                        "method": item.get("method") if item else "",
+                        "suite": item.get("suite") if item else None,
+                        **info,
+                    }
+                )
+            return {
+                "base_dir": self.state.base_dir,
+                "settings": settings,
+                "totals": {
+                    "catalog_items": len(items),
+                    "builtin_items": len(self.catalog.items),
+                    "downloadable": downloadable,
+                    "done": done,
+                    "bytes_downloaded": bytes_downloaded,
+                    "bytes_selected": bytes_selected,
+                    "bytes_catalog": bytes_catalog,
+                    "speed_bps": speed,
+                    "eta_seconds": eta,
+                },
+                "item_status": statuses,
+                "packs": packs,
+                "queue": queue_rows,
+                "disk": {"free_bytes": self.free_bytes, "hold": self.disk_hold, "message": self.disk_message},
+                "schedule": {
+                    "open": open_now,
+                    "message": window_message(
+                        hour,
+                        int(settings["schedule_start_hour"]),
+                        int(settings["schedule_end_hour"]),
+                        bool(settings["schedule_enabled"]),
+                        bool(settings["schedule_override"]),
+                    ),
+                },
+                "state_warning": self.state.warning,
+                "custom_warning": self.custom.warning,
+                "manual_checks": data["manual_checks"],
+                "presets": data["presets"],
+            }
+
+    def _pack_rows(self, items: list[dict], statuses: dict) -> list[dict]:
+        custom_items = [item for item in items if item.get("custom")]
+        rows = []
+        pack_list = list(self.catalog.data["packs"]) + [
+            {
+                "id": pack["id"],
+                "number": None,
+                "title": pack["title"],
+                "suite": pack.get("suite"),
+                "giant": False,
+                "custom": True,
+                "item_ids": [item["id"] for item in custom_items if item.get("pack_id") == pack["id"]],
+            }
+            for pack in self.custom.packs()
+        ]
+        unpacked = [item["id"] for item in custom_items if not item.get("pack_id")]
+        if unpacked:
+            pack_list.append(
+                {
+                    "id": "unpacked",
+                    "number": None,
+                    "title": "Custom items not in a pack",
+                    "suite": None,
+                    "giant": False,
+                    "custom": True,
+                    "item_ids": unpacked,
+                }
+            )
+        by_id = {item["id"]: item for item in items}
+        for pack in pack_list:
+            ids = list(pack.get("item_ids") or [])
+            if pack["id"] in self.catalog.packs:
+                ids = self.catalog.pack_item_ids(pack["id"], custom_items)
+            gb = 0.0
+            gb_done = 0.0
+            done = 0
+            for item_id in ids:
+                item = by_id.get(item_id)
+                if not item:
+                    continue
+                gb += float(item.get("gb") or 0)
+                status = (statuses.get(item_id) or {}).get("status")
+                if status in DONE_STATUSES:
+                    done += 1
+                    gb_done += float(item.get("gb") or 0)
+            rows.append(
+                {
+                    "id": pack["id"],
+                    "number": pack.get("number"),
+                    "title": pack["title"],
+                    "suite": pack.get("suite"),
+                    "giant": bool(pack.get("giant")),
+                    "custom": bool(pack.get("custom")),
+                    "item_ids": ids,
+                    "items_total": len(ids),
+                    "items_done": done,
+                    "gb": round(gb, 4),
+                    "gb_done": round(gb_done, 4),
+                }
+            )
+        return rows
+
+    def _poll(self) -> None:
+        settings = self.state.settings()
+        share = 0.0
+        if settings.get("throttle_enabled"):
+            share = float(settings.get("throttle_mbps") or 0) * 1_000_000 / max(1, int(settings.get("max_concurrent") or 1))
+        for item_id, handle in list(self._handles.items()):
+            progress = handle.poll()
+            self._append_logs(item_id, progress.logs)
+            speed, eta = self._measure_speed(item_id, progress.bytes_done, progress.bytes_total)
+            self.state.update_record(
+                item_id,
+                bytes_done=progress.bytes_done,
+                bytes_total=progress.bytes_total or 0,
+                speed_bps=speed,
+                eta_seconds=eta,
+            )
+            if progress.paused or progress.cancelled:
+                continue
+            if progress.finished:
+                spec = self._handles[item_id].spec if hasattr(handle, "spec") else None
+                if spec is not None:
+                    try:
+                        write_complete_marker(spec, progress.bytes_done)
+                    except OSError as exc:
+                        logger.warning("could not write completion marker: %s", exc)
+                self.state.update_record(item_id, status="completed", error=None, auto_retry=False, speed_bps=0, eta_seconds=0)
+                self._drop_from_queue(item_id)
+                self._handles.pop(item_id, None)
+                continue
+            if progress.failed:
+                record = self.state.snapshot()["items"].get(item_id) or {}
+                attempts = int(record.get("attempts") or 1)
+                transient = progress.transient if progress.transient is not None else is_transient_error(progress.error or "")
+                auto = bool(transient) and attempts < int(settings.get("max_retries") or 0)
+                delay = backoff_seconds(attempts, float(settings.get("retry_base_seconds") or 5), float(settings.get("retry_cap_seconds") or 300))
+                self.state.update_record(
+                    item_id,
+                    status="failed",
+                    error=progress.error,
+                    auto_retry=auto,
+                    next_retry_at=(self.clock.monotonic() + delay) if auto else None,
+                    speed_bps=0,
+                )
+                self._append_logs(item_id, [progress.error or "failed"])
+                self._handles.pop(item_id, None)
+                continue
+            if (
+                share
+                and speed > share * 1.5
+                and isinstance(handle, (ProcDownloadHandle, DockerHandle))
+            ):
+                self._pause(item_id, disk_paused=False, schedule_paused=False)
+                record = self.state.snapshot()["items"].get(item_id) or {}
+                self.state.update_record(
+                    item_id,
+                    status="queued",
+                    attempts=max(0, int(record.get("attempts") or 1) - 1),
+                    error="Paused briefly to stay under the speed cap.",
+                    throttle_until=self.clock.monotonic() + 1,
+                )
+                self._append_logs(item_id, ["throttled"])
+
+    def _refresh_disk(self) -> None:
+        settings = self.state.settings()
+        free = self.disk.free_bytes(self.state.base_dir)
+        self.free_bytes = free
+        threshold = float(settings.get("min_free_gb") or 0) * 1_000_000_000
+        if free is None:
+            self.disk_hold = False
+            self.disk_message = "Free space could not be measured."
+            return
+        if threshold > 0 and free < threshold:
+            self.disk_hold = True
+            self.disk_message = f"Auto-paused because free space is below {settings.get('min_free_gb')} GB."
+            for item_id in list(self.state.queue()):
+                status = (self.state.snapshot()["items"].get(item_id) or {}).get("status")
+                if status == "downloading":
+                    self._pause(item_id, disk_paused=True, schedule_paused=False)
+                    self.state.update_record(item_id, error=self.disk_message, disk_paused=True)
+        else:
+            was = self.disk_hold
+            self.disk_hold = False
+            self.disk_message = "Free space is above the pause threshold."
+            if was:
+                self._release_flag("disk_paused")
+
+    def _apply_window(self) -> None:
+        settings = self.state.settings()
+        if self._window_open(settings):
+            self._release_flag("schedule_paused")
+            return
+        if not settings.get("schedule_enabled"):
+            return
+        message = "Paused because the download window is closed."
+        for item_id in list(self.state.queue()):
+            status = (self.state.snapshot()["items"].get(item_id) or {}).get("status")
+            if status == "downloading":
+                self._pause(item_id, disk_paused=False, schedule_paused=True)
+                self.state.update_record(item_id, error=message, schedule_paused=True)
+
+    def _release_flag(self, flag: str) -> None:
+        for item_id in list(self.state.queue()):
+            record = self.state.snapshot()["items"].get(item_id) or {}
+            if record.get(flag) and record.get("status") == "paused":
+                self._resume(item_id)
+                self.state.update_record(item_id, **{flag: False, "error": None})
+
+    def _promote_retries(self) -> None:
+        now = self.clock.monotonic()
+        for item_id in list(self.state.queue()):
+            record = self.state.snapshot()["items"].get(item_id) or {}
+            if record.get("status") == "failed" and record.get("auto_retry"):
+                if now >= float(record.get("next_retry_at") or 0):
+                    self.state.update_record(item_id, status="queued", auto_retry=False)
+
+    def _fill(self) -> None:
+        settings = self.state.settings()
+        limit = max(1, int(settings.get("max_concurrent") or 1))
+        running = 0
+        for item_id in self.state.queue():
+            if (self.state.snapshot()["items"].get(item_id) or {}).get("status") == "downloading":
+                running += 1
+        now = self.clock.monotonic()
+        for item_id in list(self.state.queue()):
+            if running >= limit:
+                return
+            record = self.state.snapshot()["items"].get(item_id) or {}
+            if record.get("status") != "queued":
+                continue
+            if float(record.get("throttle_until") or 0) > now:
+                continue
+            if self._start(item_id):
+                running += 1
+
+    def _start(self, item_id: str) -> bool:
+        item = self._item(item_id)
+        if item is None:
+            return False
+        settings = self.state.settings()
+        try:
+            spec = build_spec(item, self.state.base_dir, settings)
+            token = self.token_getter() if self.token_getter else None
+            handle = self.downloader.start(spec, self.limiter, token)
+        except Exception as exc:  # noqa: BLE001
+            record = self.state.snapshot()["items"].get(item_id) or {}
+            self.state.update_record(
+                item_id,
+                status="failed",
+                error=str(exc),
+                attempts=int(record.get("attempts") or 0) + 1,
+                auto_retry=False,
+            )
+            return False
+        self._handles[item_id] = handle
+        record = self.state.snapshot()["items"].get(item_id) or {}
+        self.state.update_record(
+            item_id,
+            status="downloading",
+            attempts=int(record.get("attempts") or 0) + 1,
+            error=None,
+            auto_retry=False,
+            throttle_until=None,
+        )
+        self._append_logs(item_id, [f"started {item.get('name')}"])
+        return True
+
+    def _pause(self, item_id: str, *, disk_paused: bool, schedule_paused: bool) -> None:
+        handle = self._handles.pop(item_id, None)
+        if handle:
+            try:
+                handle.pause()
+            except Exception:
+                logger.exception("pause failed")
+        self.state.update_record(
+            item_id,
+            status="paused",
+            speed_bps=0,
+            disk_paused=disk_paused,
+            schedule_paused=schedule_paused,
+        )
+
+    def _resume(self, item_id: str) -> None:
+        self.state.update_record(item_id, status="queued", disk_paused=False, schedule_paused=False, error=None)
+        queue = self.state.queue()
+        if item_id not in queue:
+            queue.append(item_id)
+            self.state.set_queue(queue)
+
+    def _drop_from_queue(self, item_id: str) -> None:
+        self.state.set_queue([row for row in self.state.queue() if row != item_id])
+
+    def _window_open(self, settings: dict | None = None) -> bool:
+        settings = settings or self.state.settings()
+        return window_is_open(
+            self.clock.now().hour,
+            int(settings.get("schedule_start_hour") or 0),
+            int(settings.get("schedule_end_hour") or 0),
+            bool(settings.get("schedule_enabled")),
+            bool(settings.get("schedule_override")),
+        )
+
+    def _measure_speed(self, item_id: str, done: int, total: int | None) -> tuple[float, float | None]:
+        now = self.clock.monotonic()
+        previous = self._samples.get(item_id)
+        self._samples[item_id] = (now, done)
+        if not previous:
+            return 0.0, None
+        elapsed = now - previous[0]
+        if elapsed <= 0:
+            return 0.0, None
+        speed = max(0.0, (done - previous[1]) / elapsed)
+        if not total or speed <= 0:
+            return speed, None
+        remaining = max(0, int(total) - int(done))
+        return speed, remaining / speed if remaining else 0
+
+    def _append_logs(self, item_id: str, lines: list[str]) -> None:
+        if not lines:
+            return
+        bucket = self._logs.setdefault(item_id, [])
+        for line in lines:
+            if not line:
+                continue
+            if bucket and bucket[-1] == line:
+                continue
+            bucket.append(line)
+        if len(bucket) > 300:
+            self._logs[item_id] = bucket[-300:]
+
+    def _item(self, item_id: str) -> dict | None:
+        return self.catalog.get(item_id, self.custom.items())

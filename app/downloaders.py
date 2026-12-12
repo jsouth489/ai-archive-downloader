@@ -1,0 +1,551 @@
+"""Download backends: Hugging Face, git, HTTP (range resume), pip, and Docker.
+
+Tests inject a process runner or the fake downloader. Nothing here enables a shell.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import threading
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from app.commands import git_clone_url
+from app.paths import looks_like_file
+from app.throttle import RateLimiter
+from app.util import is_transient_error, redact
+
+
+@dataclass
+class DownloadSpec:
+    item_id: str
+    method: str
+    dest: str
+    is_file: bool
+    label: str
+    bytes_total: int = 0
+    repo_id: str | None = None
+    url: str | None = None
+    include: list[str] = field(default_factory=list)
+    exclude: list[str] = field(default_factory=list)
+    git_url: str | None = None
+    packages: list[str] = field(default_factory=list)
+    docker_image: str | None = None
+    http_engine: str = "python"
+
+
+@dataclass
+class Progress:
+    bytes_done: int = 0
+    bytes_total: int | None = None
+    finished: bool = False
+    failed: bool = False
+    cancelled: bool = False
+    paused: bool = False
+    transient: bool | None = None
+    error: str | None = None
+    logs: list[str] = field(default_factory=list)
+
+
+class Control:
+    def __init__(self) -> None:
+        self.pause = threading.Event()
+        self.cancel = threading.Event()
+
+
+def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
+    from app.paths import join_path
+
+    rel = item.get("relpath") or item["id"]
+    dest = join_path(base_dir, rel)
+    method = item["method"]
+    engine = settings.get("http_engine") or "auto"
+    if engine == "auto":
+        engine = "curl" if os.name == "nt" and shutil.which("curl") else "python"
+    return DownloadSpec(
+        item_id=item["id"],
+        method=method,
+        dest=dest,
+        is_file=method in {"http", "docker"} or looks_like_file(rel) and method == "http",
+        label=item.get("name") or item["id"],
+        bytes_total=int(item.get("size_bytes_est") or 0),
+        repo_id=item.get("src") if method in {"hf_snapshot", "hf_files"} else None,
+        url=item.get("download_url") or (item.get("src") if method == "http" else None),
+        include=list(item.get("include") or []),
+        exclude=list(item.get("exclude") or []),
+        git_url=git_clone_url(item["src"]) if method == "git" else None,
+        packages=list(item.get("packages") or []),
+        docker_image=item.get("docker_image"),
+        http_engine=engine,
+    )
+
+
+def hf_argv(spec: DownloadSpec) -> list[str]:
+    argv = ["hf", "download", spec.repo_id or ""]
+    for pattern in spec.include:
+        argv.extend(["--include", pattern])
+    for pattern in spec.exclude:
+        argv.extend(["--exclude", pattern])
+    argv.extend(["--local-dir", spec.dest])
+    return argv
+
+
+def git_argv(spec: DownloadSpec) -> list[str]:
+    git_dir = Path(spec.dest) / ".git"
+    if git_dir.exists():
+        return ["git", "-C", spec.dest, "pull", "--ff-only"]
+    return ["git", "clone", spec.git_url or "", spec.dest]
+
+
+def curl_argv(spec: DownloadSpec, limit_bps: float) -> list[str]:
+    binary = "curl.exe" if os.name == "nt" else "curl"
+    argv = [binary, "-L", "--fail", "--retry", "3", "-C", "-", "--create-dirs", "-o", spec.dest]
+    if limit_bps and limit_bps > 0:
+        kilobytes = max(1, int(limit_bps / 1024))
+        argv.extend(["--limit-rate", f"{kilobytes}K"])
+    argv.append(spec.url or "")
+    return argv
+
+
+def pip_argv(spec: DownloadSpec) -> list[str]:
+    import sys
+
+    return [sys.executable, "-m", "pip", "download", *spec.packages, "-d", spec.dest]
+
+
+class SubprocessRunner:
+    def start(self, argv: list[str], env: dict, cwd: str | None = None) -> "ProcHandle":
+        process = subprocess.Popen(
+            argv,
+            cwd=cwd,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        return ProcHandle(process)
+
+
+class ProcHandle:
+    def __init__(self, process: subprocess.Popen):
+        self.process = process
+        self.logs: list[str] = []
+        self._thread = threading.Thread(target=self._read, daemon=True)
+        self._thread.start()
+
+    def _read(self) -> None:
+        if not self.process.stdout:
+            return
+        for line in self.process.stdout:
+            self.logs.append(line.rstrip("\n"))
+            if len(self.logs) > 400:
+                self.logs = self.logs[-400:]
+
+    def running(self) -> bool:
+        return self.process.poll() is None
+
+    def returncode(self) -> int | None:
+        return self.process.poll()
+
+    def stop(self) -> None:
+        if self.process.poll() is None:
+            self.process.terminate()
+
+
+class RecordingRunner:
+    """Test double. Optionally finishes immediately with scripted logs."""
+
+    def __init__(self, code: int = 0, logs: list[str] | None = None):
+        self.code = code
+        self.logs = list(logs or ["done"])
+        self.calls: list[dict] = []
+
+    def start(self, argv: list[str], env: dict, cwd: str | None = None):
+        self.calls.append({"argv": list(argv), "env": dict(env), "cwd": cwd})
+        return ImmediateProc(self.code, list(self.logs))
+
+
+class ImmediateProc:
+    def __init__(self, code: int, logs: list[str]):
+        self._code = code
+        self.logs = logs
+
+    def running(self) -> bool:
+        return False
+
+    def returncode(self) -> int:
+        return self._code
+
+    def stop(self) -> None:
+        return None
+
+
+class RealDownloader:
+    def __init__(self, runner=None):
+        self.runner = runner or SubprocessRunner()
+
+    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> "Handle":
+        if spec.method == "http" and spec.http_engine == "python":
+            return PythonHttpHandle(spec, limiter, token)
+        if spec.method == "docker":
+            env = os.environ.copy()
+            return DockerHandle(spec, self.runner, env)
+        argv = self._argv(spec, limiter)
+        env = os.environ.copy()
+        if token:
+            env["HF_TOKEN"] = token
+            env["HUGGING_FACE_HUB_TOKEN"] = token
+        parent = str(Path(spec.dest).parent)
+        try:
+            Path(parent).mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        proc = self.runner.start(argv, env, cwd=None)
+        return ProcDownloadHandle(spec, proc, token)
+
+    def _argv(self, spec: DownloadSpec, limiter: RateLimiter) -> list[str]:
+        if spec.method in {"hf_snapshot", "hf_files"}:
+            return hf_argv(spec)
+        if spec.method == "git":
+            return git_argv(spec)
+        if spec.method == "http":
+            share = limiter.bytes_per_sec if limiter.enabled else 0
+            return curl_argv(spec, share)
+        if spec.method == "pip":
+            Path(spec.dest).mkdir(parents=True, exist_ok=True)
+            return pip_argv(spec)
+        raise ValueError(f"cannot download method {spec.method}")
+
+
+class Handle:
+    def poll(self) -> Progress:
+        raise NotImplementedError
+
+    def pause(self) -> None:
+        raise NotImplementedError
+
+    def cancel(self) -> None:
+        raise NotImplementedError
+
+
+class ProcDownloadHandle(Handle):
+    def __init__(self, spec: DownloadSpec, proc, token: str | None):
+        self.spec = spec
+        self.proc = proc
+        self.token = token
+        self.control = Control()
+        self._saw_stop = False
+
+    def pause(self) -> None:
+        self.control.pause.set()
+        self.proc.stop()
+
+    def cancel(self) -> None:
+        self.control.cancel.set()
+        self.proc.stop()
+
+    def poll(self) -> Progress:
+        logs = [redact(line, self.token) for line in list(getattr(self.proc, "logs", []))]
+        done = _measure_bytes(self.spec.dest)
+        if self.control.cancel.is_set():
+            return Progress(bytes_done=done, bytes_total=self.spec.bytes_total or None, cancelled=True, logs=logs)
+        if self.control.pause.is_set():
+            return Progress(bytes_done=done, bytes_total=self.spec.bytes_total or None, paused=True, logs=logs)
+        if self.proc.running():
+            return Progress(bytes_done=done, bytes_total=self.spec.bytes_total or None, logs=logs)
+        code = self.proc.returncode()
+        if code == 0:
+            _touch_dest_if_needed(self.spec)
+            return Progress(finished=True, bytes_done=max(done, 1), bytes_total=self.spec.bytes_total or done or 1, logs=logs + ["finished"])
+        error = "\n".join(logs[-12:]) or f"process exited {code}"
+        return Progress(
+            failed=True,
+            transient=is_transient_error(error),
+            error=error,
+            logs=logs,
+            bytes_done=done,
+            bytes_total=self.spec.bytes_total or None,
+        )
+
+
+class PythonHttpHandle(Handle):
+    def __init__(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None):
+        self.spec = spec
+        self.limiter = limiter
+        self.token = token
+        self.control = Control()
+        self.progress = Progress(bytes_total=spec.bytes_total or None, logs=[f"GET {spec.url}"])
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def pause(self) -> None:
+        self.control.pause.set()
+
+    def cancel(self) -> None:
+        self.control.cancel.set()
+
+    def poll(self) -> Progress:
+        current = self.progress
+        current.logs = [redact(line, self.token) for line in current.logs]
+        return current
+
+    def _run(self) -> None:
+        try:
+            download_http(self.spec, self.limiter, self.control, self.progress)
+        except Exception as exc:  # noqa: BLE001 - surface any socket error to the queue
+            if self.control.cancel.is_set():
+                self.progress.cancelled = True
+            elif self.control.pause.is_set():
+                self.progress.paused = True
+            else:
+                self.progress.failed = True
+                self.progress.error = redact(str(exc), self.token)
+                self.progress.transient = is_transient_error(str(exc))
+            self.progress.logs.append(redact(str(exc), self.token))
+
+
+def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, progress: Progress) -> None:
+    dest = Path(spec.dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    partial = Path(str(dest) + ".partial")
+    done = partial.stat().st_size if partial.exists() else 0
+    headers = {"User-Agent": "offline-ai-archive/1.0"}
+    if done:
+        headers["Range"] = f"bytes={done}-"
+    request = Request(spec.url or "", headers=headers)
+    try:
+        response = urlopen(request, timeout=60)  # noqa: S310 - user supplied http(s) only
+    except HTTPError as exc:
+        progress.failed = True
+        progress.error = f"HTTP {exc.code}"
+        progress.transient = exc.code in {408, 429, 500, 502, 503, 504}
+        progress.logs.append(progress.error)
+        return
+    except URLError as exc:
+        progress.failed = True
+        progress.error = f"connection error: {exc.reason}"
+        progress.transient = True
+        progress.logs.append(progress.error)
+        return
+    status = getattr(response, "status", 200)
+    if done and status == 200:
+        done = 0
+    mode = "ab" if done and status == 206 else "wb"
+    if mode == "wb":
+        done = 0
+    total = _total_from_headers(response, done)
+    progress.bytes_total = total or spec.bytes_total or None
+    progress.logs.append(f"HTTP {status}, resuming at {done} bytes" if done else f"HTTP {status}")
+    with partial.open(mode) as handle:
+        while True:
+            if control.cancel.is_set():
+                progress.cancelled = True
+                progress.bytes_done = done
+                progress.logs.append("cancelled")
+                return
+            if control.pause.is_set():
+                progress.paused = True
+                progress.bytes_done = done
+                progress.logs.append("paused")
+                return
+            allowed = limiter.allow(64 * 1024)
+            if allowed <= 0:
+                import time
+
+                time.sleep(0.05)
+                continue
+            chunk = response.read(allowed)
+            if not chunk:
+                break
+            handle.write(chunk)
+            done += len(chunk)
+            progress.bytes_done = done
+    os.replace(partial, dest)
+    progress.bytes_done = dest.stat().st_size
+    progress.finished = True
+    progress.logs.append("finished")
+
+
+def _total_from_headers(response, done: int) -> int | None:
+    content_range = response.headers.get("Content-Range")
+    if content_range and "/" in content_range:
+        total = content_range.rsplit("/", 1)[-1]
+        if total.isdigit():
+            return int(total)
+    length = response.headers.get("Content-Length")
+    if length and str(length).isdigit():
+        return done + int(length)
+    return None
+
+
+def _measure_bytes(dest: str) -> int:
+    path = Path(dest)
+    partial = Path(str(dest) + ".partial")
+    total = 0
+    if path.is_file():
+        total += path.stat().st_size
+    elif path.is_dir():
+        for child in path.rglob("*"):
+            if child.is_file() and child.name not in {".download-complete.json", "SHA256SUMS"}:
+                try:
+                    total += child.stat().st_size
+                except OSError:
+                    continue
+    if partial.is_file():
+        total += partial.stat().st_size
+    return total
+
+
+def _touch_dest_if_needed(spec: DownloadSpec) -> None:
+    path = Path(spec.dest)
+    if spec.is_file:
+        return
+    path.mkdir(parents=True, exist_ok=True)
+
+
+class FakeDownloader:
+    """In-memory downloader for tests and the UI regression server."""
+
+    def __init__(self, scripts: dict[str, list[str]] | None = None, polls: int = 4):
+        self.scripts = {key: list(value) for key, value in (scripts or {}).items()}
+        self.polls = polls
+
+    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> "FakeHandle":
+        script = self.scripts.get(spec.item_id, ["ok"])
+        return FakeHandle(spec, script, self.polls, limiter, token)
+
+
+class FakeHandle(Handle):
+    def __init__(self, spec: DownloadSpec, script: list[str], polls: int, limiter: RateLimiter, token: str | None):
+        self.spec = spec
+        self.script = script
+        self.polls_left = max(1, polls)
+        self.limiter = limiter
+        self.token = token
+        self.done = 0
+        self.total = spec.bytes_total or 1000
+        self.paused = False
+        self.cancelled = False
+        self.logs = [f"starting {spec.method} {spec.label}"]
+        if token:
+            self.logs.append(f"token {token}")
+
+    def pause(self) -> None:
+        self.paused = True
+        self.logs.append("paused")
+
+    def cancel(self) -> None:
+        self.cancelled = True
+        self.logs.append("cancelled")
+
+    def poll(self) -> Progress:
+        logs = [redact(line, self.token) for line in self.logs]
+        if self.cancelled:
+            return Progress(bytes_done=self.done, bytes_total=self.total, cancelled=True, logs=logs)
+        if self.paused:
+            return Progress(bytes_done=self.done, bytes_total=self.total, paused=True, logs=logs)
+        allowed = self.limiter.allow(max(1, self.total // self.polls_left))
+        if allowed <= 0:
+            return Progress(bytes_done=self.done, bytes_total=self.total, logs=logs + ["throttled"])
+        self.done = min(self.total, self.done + allowed)
+        self.polls_left -= 1
+        if self.polls_left > 0 and self.done < self.total:
+            return Progress(bytes_done=self.done, bytes_total=self.total, logs=logs)
+        action = self.script.pop(0) if self.script else "ok"
+        if action == "transient":
+            self.done = min(self.done, self.total // 2)
+            return Progress(
+                bytes_done=self.done,
+                bytes_total=self.total,
+                failed=True,
+                transient=True,
+                error="connection reset by peer",
+                logs=logs + ["connection reset by peer"],
+            )
+        if action == "permanent":
+            return Progress(
+                bytes_done=self.done,
+                bytes_total=self.total,
+                failed=True,
+                transient=False,
+                error="401 gated",
+                logs=logs + ["401 gated"],
+            )
+        self.done = self.total
+        self._write_stub()
+        return Progress(finished=True, bytes_done=self.total, bytes_total=self.total, logs=logs + ["finished"])
+
+    def _write_stub(self) -> None:
+        path = Path(self.spec.dest)
+        if self.spec.is_file:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if not path.exists():
+                path.write_bytes(b"offline-ai-archive\n")
+        else:
+            path.mkdir(parents=True, exist_ok=True)
+            marker = path / "README.txt"
+            if not marker.exists():
+                marker.write_text("offline ai archive placeholder\n", encoding="utf-8")
+
+
+class DockerHandle(Handle):
+    """docker pull, then docker save, using the injected runner."""
+
+    def __init__(self, spec: DownloadSpec, runner, env: dict):
+        self.spec = spec
+        self.runner = runner
+        self.env = env
+        self.control = Control()
+        self.phase = "pull"
+        self.logs = [f"docker pull {spec.docker_image}"]
+        self.proc = runner.start(["docker", "pull", spec.docker_image or ""], env)
+
+    def pause(self) -> None:
+        self.control.pause.set()
+        self.proc.stop()
+
+    def cancel(self) -> None:
+        self.control.cancel.set()
+        self.proc.stop()
+
+    def poll(self) -> Progress:
+        logs = list(self.logs) + list(getattr(self.proc, "logs", []))
+        if self.control.cancel.is_set():
+            return Progress(cancelled=True, logs=logs, bytes_total=self.spec.bytes_total or None)
+        if self.control.pause.is_set():
+            return Progress(paused=True, logs=logs, bytes_total=self.spec.bytes_total or None)
+        if self.proc.running():
+            return Progress(bytes_total=self.spec.bytes_total or None, logs=logs)
+        if self.proc.returncode() != 0:
+            error = "\n".join(logs[-8:]) or "docker failed"
+            return Progress(failed=True, transient=is_transient_error(error), error=error, logs=logs)
+        if self.phase == "pull":
+            self.phase = "save"
+            Path(self.spec.dest).parent.mkdir(parents=True, exist_ok=True)
+            self.logs.append(f"docker save -o {self.spec.dest}")
+            self.proc = self.runner.start(
+                ["docker", "save", "-o", self.spec.dest, self.spec.docker_image or ""],
+                self.env,
+            )
+            return Progress(bytes_total=self.spec.bytes_total or None, logs=self.logs)
+        return Progress(finished=True, bytes_done=self.spec.bytes_total or 1, bytes_total=self.spec.bytes_total or 1, logs=logs + ["finished"])
+
+
+def write_complete_marker(spec: DownloadSpec, byte_count: int) -> None:
+    import json
+
+    payload = {"item_id": spec.item_id, "bytes": byte_count}
+    if spec.is_file:
+        path = Path(str(spec.dest) + ".download-complete.json")
+        path.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        folder = Path(spec.dest)
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / ".download-complete.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
