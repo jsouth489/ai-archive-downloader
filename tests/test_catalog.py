@@ -1,0 +1,133 @@
+import importlib.util
+import json
+import re
+from pathlib import Path
+
+from app.main import ROOT
+
+CATALOG_PATH = ROOT / "data" / "catalog.json"
+HF_OR_GH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
+HTTP_URL = re.compile(r"^https://[^\s]+$")
+EXPECTED_COUNTS = {1: 23, 2: 24, 3: 13, 4: 9, 5: 12, 6: 13, 7: 20, 8: 14, 9: 24, 10: 19}
+SOLO_SRCS = {
+    "Qwen/Qwen4-35B-A3B",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "deepseek-ai/DeepSeek-V4-Flash-0731",
+    "deepseek-ai/DeepSeek-V4-Pro-0813",
+    "deepseek-ai/DeepSeek-V4-Pro",
+    "moonshotai/Kimi-K3.1-Pro",
+    "zai-org/GLM-5.3",
+    "zai-org/GLM-5.3-Flash",
+    "XiaomiMiMo/MiMo-V2.6-Pro-RL",
+    "MiniMaxAI/MiniMax-H3",
+    "tencent/HunyuanVideo-1.5",
+    "Lightricks/LTX-2.5",
+    "Wan-AI/Wan2.2-T2V-A14B",
+    "Wan-AI/Wan2.2-I2V-A14B",
+}
+
+
+def catalog():
+    return json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+
+
+def test_catalog_has_every_verified_item():
+    data = catalog()
+    items = data["items"]
+    assert len(items) == 171
+    assert data["item_count"] == 171
+    assert len({item["id"] for item in items}) == 171
+    assert len({item["catalog_key"] for item in items}) == 171
+    counts = {}
+    for item in items:
+        counts[item["suite"]] = counts.get(item["suite"], 0) + 1
+    assert counts == EXPECTED_COUNTS
+    assert "\u2014" not in json.dumps(data)
+    assert "\u2013" not in json.dumps(data)
+
+
+def test_sources_and_urls_are_well_formed():
+    items = catalog()["items"]
+    for item in items:
+        assert item["kind"] in {"hf", "gh", "web"}
+        assert item["tier"] in {"core", "crown", "opt"}
+        assert item["method"] in {"hf_snapshot", "hf_files", "git", "http", "docker", "pip", "manual"}
+        assert item["gb"] >= 0
+        if item["kind"] in {"hf", "gh"}:
+            assert HF_OR_GH.fullmatch(item["src"]), item["src"]
+        if item["method"] == "http":
+            assert HTTP_URL.fullmatch(item["download_url"]), item
+            assert item["relpath"] and ".." not in item["relpath"]
+        if item["method"] in {"hf_snapshot", "hf_files", "git", "pip", "docker"}:
+            assert item["relpath"] and ".." not in item["relpath"]
+            assert not item["relpath"].startswith("/")
+        if item["suite"] == 3 and item["method"].startswith("hf"):
+            assert item["include"] == []
+    urls = [item["download_url"] for item in items if item["method"] == "http"]
+    assert len(urls) == 27
+    assert len(set(urls)) == 27
+    hosts = {url.split("/")[2] for url in urls}
+    assert hosts <= {"github.com", "download.kiwix.org"}
+
+
+def test_started_gated_manual_and_solo_packs():
+    data = catalog()
+    items = data["items"]
+    started = [item for item in items if item["started"]]
+    assert [item["src"] for item in started] == ["Qwen/Qwen4-35B-A3B"]
+    assert {item["src"] for item in items if item["gated"]} == {"Lightricks/LTX-2.5"}
+    manual = [item["name"] for item in items if item["method"] == "manual"]
+    assert len(manual) == 8
+    assert any(name.startswith("7-Zip") for name in manual)
+    assert any(name.startswith("LM Studio") for name in manual)
+    by_id = {item["id"]: item for item in items}
+    packs_for = {}
+    for pack in data["packs"]:
+        for item_id in pack["item_ids"]:
+            packs_for.setdefault(item_id, []).append(pack)
+    downloadable = [item for item in items if item["method"] != "manual"]
+    assert all(len(packs_for[item["id"]]) == 1 for item in downloadable)
+    for src in SOLO_SRCS:
+        matches = [item for item in items if item["src"] == src]
+        assert matches, src
+        for item in matches:
+            pack = packs_for[item["id"]][0]
+            assert pack["item_ids"] == [item["id"]], item["name"]
+    numbers = [pack["number"] for pack in data["packs"]]
+    assert numbers == list(range(1, len(numbers) + 1))
+    groups = {}
+    for item in items:
+        if item["companion_group"]:
+            groups.setdefault(item["companion_group"], []).append(item["id"])
+    assert set(groups) == {"flux2-klein-4b", "z-image-turbo", "qwen-image-edit-2511"}
+    for ids in groups.values():
+        assert len(ids) == 3
+        pack_ids = {packs_for[item_id][0]["id"] for item_id in ids}
+        assert len(pack_ids) == 1
+
+
+def test_known_urls_were_not_rewritten():
+    items = {item["name"]: item for item in catalog()["items"]}
+    opencode = items["OpenCode v2.5.1 Windows x64"]
+    assert opencode["download_url"] == "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-windows-x64.zip"
+    wiki = items["Wikipedia English, all, with pictures (2026-08)"]
+    assert wiki["download_url"] == "https://download.kiwix.org/zim/wikipedia/wikipedia_en_all_maxi_2026-08.zim"
+    qwen = items["Qwen4-35B-A3B Q4_K_M GGUF + vision projector"]
+    assert qwen["src"] == "ggml-org/Qwen4-35B-A3B-GGUF"
+    assert qwen["include"] == ["*Q4_K_M*", "mmproj*"]
+    assert items["LTX-2.5 (video with synced audio)"]["src"] == "Lightricks/LTX-2.5"
+    docker = items["vLLM Docker image (vllm/vllm-openai)"]
+    assert docker["docker_image"] == "vllm/vllm-openai:latest"
+
+
+def test_catalog_matches_source_extract_when_present():
+    source = Path("/agent/uploads/ai-archive-catalog_8039.txt")
+    if not source.exists():
+        import pytest
+
+        pytest.skip("verified source catalog is not on this machine")
+    spec = importlib.util.spec_from_file_location("extract_catalog", ROOT / "tools" / "extract_catalog.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    generated = module.extract(source.read_text(encoding="utf-8"))
+    assert generated == catalog()

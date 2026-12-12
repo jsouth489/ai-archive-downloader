@@ -1,0 +1,178 @@
+import socket
+import threading
+import time
+
+import pytest
+import uvicorn
+
+from app.main import create_app
+from tests.conftest import make_config
+from tests.hub import Hub
+
+pytest.importorskip("playwright.sync_api")
+from playwright.sync_api import expect, sync_playwright
+
+
+def _free_port() -> int:
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    return port
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as playwright:
+        chromium = playwright.chromium.launch(headless=True)
+        yield chromium
+        chromium.close()
+
+
+@pytest.fixture
+def ui(tmp_path):
+    hub = Hub()
+    folder_base = tmp_path / "nas"
+    (folder_base / "01-llms").mkdir(parents=True)
+    (folder_base / "01-llms" / "note.txt").write_text("hello archive\n", encoding="utf-8")
+    config = make_config(
+        tmp_path,
+        autostart=True,
+        fake_polls=100000,
+        hf_api_base=hub.origin,
+        github_api_base=hub.origin,
+        settings={"min_free_gb": 0, "max_concurrent": 1},
+    )
+    app = create_app(config)
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.time() + 15
+    while not getattr(server, "started", False) and time.time() < deadline:
+        time.sleep(0.05)
+    base = f"http://127.0.0.1:{port}"
+    yield {"base": base, "nas": folder_base}
+    server.should_exit = True
+    hub.close()
+
+
+@pytest.fixture
+def page(browser, ui):
+    tab = browser.new_page()
+    errors = []
+    failed = []
+    tab.on("pageerror", lambda exc: errors.append(str(exc)))
+    tab.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    tab.on("requestfailed", lambda req: failed.append(req.url))
+    tab.goto(ui["base"])
+    expect(tab.get_by_test_id("stats")).to_contain_text("downloadable", timeout=15000)
+    yield tab, errors, failed, ui
+    assert errors == []
+    assert failed == []
+    tab.close()
+
+
+def test_filters_packs_queue_and_prereqs(page):
+    tab, _errors, _failed, ui = page
+    expect(tab.get_by_test_id("prereq-git")).to_be_visible()
+    expect(tab.get_by_test_id("prereq-curl")).to_be_visible()
+    expect(tab.get_by_test_id("add-repo-open")).to_be_visible()
+    tab.get_by_test_id("tab-catalog").click()
+    tab.get_by_test_id("suite-filter").select_option("3")
+    expect(tab.get_by_test_id("gguf-trap")).to_contain_text("decision head")
+    tab.get_by_test_id("search").fill("Qwen4-35B-A3B (BF16")
+    tab.get_by_test_id("suite-filter").select_option("all")
+    expect(tab.get_by_test_id("item-list").get_by_text("Started", exact=True).first).to_be_visible()
+    tab.get_by_test_id("search").fill("")
+    tab.get_by_test_id("license-filter").select_option("Apache-2.0")
+    expect(tab.get_by_text("ComfyUI source")).to_have_count(0)
+    expect(tab.get_by_text("bge-m3")).to_have_count(0)
+    expect(tab.get_by_test_id("item-list").get_by_text("Qwen3.8-27B", exact=True)).to_be_visible()
+    tab.get_by_test_id("tab-packs").click()
+    packs = tab.request.get(ui["base"] + "/api/packs").json()["packs"]
+    pack = next(row for row in packs if "serving code" in row["title"].lower())
+    tab.get_by_test_id(f"space-pack-{pack['id']}").click()
+    expect(tab.get_by_test_id("space-result")).to_contain_text("Free space")
+    tab.get_by_test_id(f"queue-pack-{pack['id']}").click()
+    tab.get_by_test_id("tab-queue").click()
+    expect(tab.get_by_test_id("queue-list")).to_contain_text("AnyJev", timeout=10000)
+    tab.get_by_test_id("pause-all").click()
+    expect(tab.get_by_test_id("queue-list")).to_contain_text("Paused")
+    tab.get_by_test_id("resume-all").click()
+    expect(tab.get_by_test_id("queue-list")).to_contain_text("Downloading", timeout=10000)
+    snap = tab.request.get(ui["base"] + "/api/snapshot").json()
+    last = snap["queue"][-1]["id"]
+    tab.locator(f'[data-action="top"][data-id="{last}"]').click()
+    moved = tab.request.get(ui["base"] + "/api/snapshot").json()
+    assert moved["queue"][0]["id"] == last
+    tab.locator("[data-action='cancel']").first.click()
+    expect(tab.get_by_test_id("queue-list")).to_contain_text("Cancelled")
+
+
+def test_settings_manual_and_hashes(page):
+    tab, _errors, _failed, ui = page
+    tab.get_by_test_id("tab-settings").click()
+    tab.get_by_test_id("concurrency").fill("3")
+    tab.get_by_test_id("throttle-enabled").check()
+    tab.get_by_test_id("throttle-mbps").fill("12")
+    tab.get_by_test_id("schedule-enabled").check()
+    tab.get_by_test_id("schedule-start").fill("22")
+    tab.get_by_test_id("schedule-end").fill("7")
+    tab.get_by_test_id("save-settings").click()
+    expect(tab.get_by_test_id("settings-status")).to_contain_text("Saved")
+    settings = tab.request.get(ui["base"] + "/api/snapshot").json()["settings"]
+    assert settings["max_concurrent"] == 3
+    assert settings["throttle_enabled"] is True
+    assert settings["schedule_start_hour"] == 22
+    tab.get_by_test_id("preset-name").fill("night")
+    tab.get_by_test_id("preset-save").click()
+    expect(tab.get_by_test_id("export-status")).to_contain_text("Preset saved")
+    tab.get_by_test_id("export-state").click()
+    expect(tab.get_by_test_id("export-status")).to_contain_text("Export ready")
+    tab.get_by_test_id("tab-manual").click()
+    manual = tab.request.get(ui["base"] + "/api/manual").json()["items"]
+    seven = next(item for item in manual if item["name"].startswith("7-Zip"))
+    with tab.expect_response(lambda response: "/api/manual/" in response.url and response.request.method == "POST") as manual_response:
+        tab.get_by_test_id(f"manual-{seven['id']}").check()
+    assert manual_response.value.ok
+    tab.reload()
+    expect(tab.get_by_test_id("stats")).to_contain_text("downloadable")
+    tab.get_by_test_id("tab-manual").click()
+    expect(tab.get_by_test_id(f"manual-{seven['id']}")).to_be_checked()
+    tab.get_by_test_id("tab-integrity").click()
+    tab.get_by_test_id("hash-path").fill("01-llms")
+    tab.get_by_test_id("hash-generate").click()
+    expect(tab.get_by_test_id("hash-result")).to_contain_text("Generated")
+    tab.get_by_test_id("hash-verify").click()
+    expect(tab.get_by_test_id("hash-result")).to_contain_text("Verified")
+
+
+def test_add_repo_inspect_save_queue_edit_delete(page):
+    tab, _errors, _failed, ui = page
+    tab.get_by_test_id("add-repo-open").click()
+    expect(tab.get_by_test_id("add-repo-panel")).to_be_visible()
+    tab.get_by_test_id("add-repo-query").fill("acme/demo-gguf")
+    tab.get_by_test_id("add-repo-inspect").click()
+    expect(tab.get_by_test_id("add-repo-name")).to_have_value("Demo GGUF", timeout=15000)
+    expect(tab.get_by_test_id("add-repo-license")).to_have_value("apache-2.0")
+    expect(tab.get_by_test_id("add-repo-gated")).to_be_checked()
+    tab.locator("input[name=filepick][value='model-Q4_K_M.gguf']").check()
+    tab.get_by_test_id("add-repo-suite").select_option("1")
+    tab.get_by_test_id("add-repo-pack").select_option("__new__")
+    expect(tab.get_by_test_id("add-repo-new-pack")).to_be_visible()
+    tab.get_by_test_id("add-repo-new-pack").fill("Nightly experiments")
+    tab.get_by_test_id("add-repo-save-queue").click()
+    expect(tab.get_by_test_id("custom-item-list")).to_contain_text("Demo GGUF", timeout=10000)
+    tab.get_by_test_id("tab-queue").click()
+    expect(tab.get_by_test_id("queue-list")).to_contain_text("Demo GGUF")
+    tab.get_by_test_id("add-repo-open").click()
+    tab.locator("[data-testid^=custom-edit-]").click()
+    tab.get_by_test_id("add-repo-name").fill("Demo GGUF Q4 edited")
+    tab.get_by_test_id("add-repo-save").click()
+    expect(tab.get_by_test_id("custom-item-list")).to_contain_text("Demo GGUF Q4 edited")
+    tab.locator("[data-testid^=custom-delete-]").first.click()
+    tab.locator("[data-testid^=custom-delete-confirm-]").click()
+    expect(tab.get_by_test_id("custom-item-list")).to_contain_text("No custom repos")
+    items = tab.request.get(ui["base"] + "/api/items?q=Demo%20GGUF").json()
+    assert items["count"] == 0
