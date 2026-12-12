@@ -98,8 +98,12 @@ def test_relational_qwen_and_checksums_and_updates(tmp_path, clock, disk):
         assert qwen[0]["maker"] == "Qwen"
         assert qwen[0]["section"] == "open_weight_models"
         related = client.get("/api/items").json()["items"]
-        assert any(item["name"].startswith("llama.cpp source") and "Qwen" in (item.get("related_makers") or []) for item in related)
+        llama = next(item for item in related if item["name"].startswith("llama.cpp source"))
+        assert "Qwen" not in (llama.get("related_makers") or [])
         assert any("qwen_3_4b" in item["name"] and "Qwen" in (item.get("related_makers") or []) for item in related)
+        qwen = client.get("/api/items", params={"maker": "Qwen"}).json()["items"]
+        assert any(item["name"].startswith("Qwen4-35B-A3B (BF16") for item in qwen)
+        assert all(not item["name"].startswith("llama.cpp") for item in qwen)
         folder = tmp_path / "nas" / "01-llms" / "Qwen4-35B-A3B"
         folder.mkdir(parents=True)
         (folder / "weights.safetensors").write_bytes(b"data")

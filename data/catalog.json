@@ -138,9 +138,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -177,9 +175,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -214,25 +210,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "llama.cpp",
+      "maker": "Qwen",
       "model_family": "Qwen4",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Qwen"
       ],
-      "related_models": [
-        "Qwen4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -267,15 +250,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "SC117",
+      "maker": "Qwen",
       "model_family": "Qwen4",
       "related_makers": [
-        "SC117",
         "Qwen"
       ],
-      "related_models": [
-        "Qwen4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -312,9 +292,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -351,9 +329,7 @@
       "related_makers": [
         "Google Gemma"
       ],
-      "related_models": [
-        "Gemma 4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -388,25 +364,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "Unsloth",
+      "maker": "Google Gemma",
       "model_family": "Gemma 4",
       "related_makers": [
-        "Unsloth",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Google Gemma"
       ],
-      "related_models": [
-        "Gemma 4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -443,9 +406,7 @@
       "related_makers": [
         "Google Gemma"
       ],
-      "related_models": [
-        "Gemma 4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -482,9 +443,7 @@
       "related_makers": [
         "Google Gemma"
       ],
-      "related_models": [
-        "Gemma 4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -521,9 +480,7 @@
       "related_makers": [
         "Google Gemma"
       ],
-      "related_models": [
-        "Gemma 4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -560,9 +517,7 @@
       "related_makers": [
         "Google Gemma"
       ],
-      "related_models": [
-        "Gemma 4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -602,9 +557,7 @@
       "related_makers": [
         "OpenAI"
       ],
-      "related_models": [
-        "gpt-oss"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -644,9 +597,7 @@
       "related_makers": [
         "OpenAI"
       ],
-      "related_models": [
-        "gpt-oss"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -678,25 +629,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "llama.cpp",
+      "maker": "OpenAI",
       "model_family": "gpt-oss",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "OpenAI"
       ],
-      "related_models": [
-        "gpt-oss"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -728,25 +666,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "llama.cpp",
+      "maker": "OpenAI",
       "model_family": "gpt-oss",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "OpenAI"
       ],
-      "related_models": [
-        "gpt-oss"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -783,9 +708,7 @@
       "related_makers": [
         "DeepSeek"
       ],
-      "related_models": [
-        "DeepSeek V4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -822,9 +745,7 @@
       "related_makers": [
         "DeepSeek"
       ],
-      "related_models": [
-        "DeepSeek V4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -861,9 +782,7 @@
       "related_makers": [
         "DeepSeek"
       ],
-      "related_models": [
-        "DeepSeek V4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -900,9 +819,7 @@
       "related_makers": [
         "DeepSeek"
       ],
-      "related_models": [
-        "DeepSeek V4"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -939,9 +856,7 @@
       "related_makers": [
         "Moonshot Kimi"
       ],
-      "related_models": [
-        "Kimi K3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -978,9 +893,7 @@
       "related_makers": [
         "Z.ai"
       ],
-      "related_models": [
-        "GLM-5"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1017,9 +930,7 @@
       "related_makers": [
         "Z.ai"
       ],
-      "related_models": [
-        "GLM-5"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1053,25 +964,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "Unsloth",
+      "maker": "Z.ai",
       "model_family": "GLM-5",
       "related_makers": [
-        "Unsloth",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Z.ai"
       ],
-      "related_models": [
-        "GLM-5"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1108,9 +1006,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1144,25 +1040,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "Unsloth",
+      "maker": "Qwen",
       "model_family": "Qwen3",
       "related_makers": [
-        "Unsloth",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1199,9 +1082,7 @@
       "related_makers": [
         "Mistral"
       ],
-      "related_models": [
-        "Devstral"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1238,9 +1119,7 @@
       "related_makers": [
         "Mistral"
       ],
-      "related_models": [
-        "Devstral"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1311,14 +1190,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "bartowski",
+      "maker": "Nanbeige",
       "model_family": "Nanbeige",
       "related_makers": [
-        "bartowski"
-      ],
-      "related_models": [
         "Nanbeige"
       ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1355,9 +1232,7 @@
       "related_makers": [
         "Xiaomi MiMo"
       ],
-      "related_models": [
-        "MiMo"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1394,9 +1269,7 @@
       "related_makers": [
         "Xiaomi MiMo"
       ],
-      "related_models": [
-        "MiMo"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -1433,10 +1306,8 @@
       "related_makers": [
         "Foundation Sec"
       ],
-      "related_models": [
-        "Foundation-Sec"
-      ],
-      "section": "decision_models"
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-010",
@@ -1472,10 +1343,8 @@
       "related_makers": [
         "Foundation Sec"
       ],
-      "related_models": [
-        "Foundation-Sec"
-      ],
-      "section": "decision_models"
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-011",
@@ -1509,18 +1378,7 @@
       "maker": "OpenCode",
       "model_family": "OpenCode",
       "related_makers": [
-        "OpenCode",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "OpenCode"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -1631,18 +1489,7 @@
       "maker": "Aider",
       "model_family": "Aider",
       "related_makers": [
-        "Aider",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Aider"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -1679,18 +1526,7 @@
       "maker": "Cline",
       "model_family": "Cline",
       "related_makers": [
-        "Cline",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Cline"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -1764,18 +1600,7 @@
       "maker": "Roo Code",
       "model_family": "Roo Code",
       "related_makers": [
-        "Roo Code",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Roo Code"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -1851,18 +1676,7 @@
       "maker": "Continue",
       "model_family": "Continue",
       "related_makers": [
-        "Continue",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Continue"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -1936,18 +1750,7 @@
       "maker": "Kilo Code",
       "model_family": "Kilo Code",
       "related_makers": [
-        "Kilo Code",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Kilo Code"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -1984,18 +1787,7 @@
       "maker": "OpenHands",
       "model_family": "OpenHands",
       "related_makers": [
-        "OpenHands",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "OpenHands"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -2032,18 +1824,7 @@
       "maker": "goose",
       "model_family": "goose",
       "related_makers": [
-        "goose",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "goose"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -2078,19 +1859,9 @@
       "custom": false,
       "category": "harness_runtime",
       "maker": "Qwen",
-      "model_family": "Qwen",
+      "model_family": "Qwen Code",
       "related_makers": [
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Qwen"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -2129,9 +1900,7 @@
       "related_makers": [
         "Perplexity"
       ],
-      "related_models": [
-        "pplx-decider"
-      ],
+      "related_models": [],
       "section": "decision_models"
     },
     {
@@ -2168,9 +1937,7 @@
       "related_makers": [
         "Perplexity"
       ],
-      "related_models": [
-        "pplx-decider"
-      ],
+      "related_models": [],
       "section": "decision_models"
     },
     {
@@ -2207,9 +1974,7 @@
       "related_makers": [
         "Perplexity"
       ],
-      "related_models": [
-        "pplx-decider"
-      ],
+      "related_models": [],
       "section": "decision_models"
     },
     {
@@ -2246,9 +2011,7 @@
       "related_makers": [
         "Perplexity"
       ],
-      "related_models": [
-        "pplx-decider"
-      ],
+      "related_models": [],
       "section": "decision_models"
     },
     {
@@ -2285,9 +2048,7 @@
       "related_makers": [
         "AutoTrust"
       ],
-      "related_models": [
-        "AutoTrust Decider"
-      ],
+      "related_models": [],
       "section": "decision_models"
     },
     {
@@ -2324,9 +2085,7 @@
       "related_makers": [
         "AutoTrust"
       ],
-      "related_models": [
-        "AutoTrust Decider"
-      ],
+      "related_models": [],
       "section": "decision_models"
     },
     {
@@ -2363,9 +2122,7 @@
       "related_makers": [
         "AutoTrust"
       ],
-      "related_models": [
-        "GEV-26B"
-      ],
+      "related_models": [],
       "section": "decision_models"
     },
     {
@@ -2402,9 +2159,7 @@
       "related_makers": [
         "AutoTrust"
       ],
-      "related_models": [
-        "GEV-26B"
-      ],
+      "related_models": [],
       "section": "decision_models"
     },
     {
@@ -2441,9 +2196,7 @@
       "related_makers": [
         "AutoTrust"
       ],
-      "related_models": [
-        "AutoTrust Decider"
-      ],
+      "related_models": [],
       "section": "decision_models"
     },
     {
@@ -2476,7 +2229,7 @@
       "custom": false,
       "category": "harness_runtime",
       "maker": "Nokia",
-      "model_family": "Nokia",
+      "model_family": "AnyJev",
       "related_makers": [
         "Nokia"
       ],
@@ -2586,10 +2339,10 @@
       "source_command": null,
       "custom": false,
       "category": "harness_runtime",
-      "maker": "Other",
-      "model_family": "Other",
+      "maker": "jevos",
+      "model_family": "jevos",
       "related_makers": [
-        "Other"
+        "jevos"
       ],
       "related_models": [],
       "section": "decision_models"
@@ -2628,9 +2381,7 @@
       "related_makers": [
         "PaddlePaddle"
       ],
-      "related_models": [
-        "PaddleOCR"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -2667,9 +2418,7 @@
       "related_makers": [
         "PaddlePaddle"
       ],
-      "related_models": [
-        "PaddleOCR"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -2702,13 +2451,11 @@
       "custom": false,
       "category": "harness_runtime",
       "maker": "PaddlePaddle",
-      "model_family": "PaddleOCR",
+      "model_family": "PaddleOCR toolkit",
       "related_makers": [
         "PaddlePaddle"
       ],
-      "related_models": [
-        "PaddleOCR"
-      ],
+      "related_models": [],
       "section": "projects_harnesses"
     },
     {
@@ -2745,9 +2492,7 @@
       "related_makers": [
         "LlamaIndex"
       ],
-      "related_models": [
-        "OCRia"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -2780,7 +2525,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "DeepSeek",
-      "model_family": "DeepSeek",
+      "model_family": "DeepSeek-OCR",
       "related_makers": [
         "DeepSeek"
       ],
@@ -2817,7 +2562,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "Z.ai",
-      "model_family": "Z.ai",
+      "model_family": "GLM-OCR",
       "related_makers": [
         "Z.ai"
       ],
@@ -2858,9 +2603,7 @@
       "related_makers": [
         "Allen AI"
       ],
-      "related_models": [
-        "olmOCR"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -2897,9 +2640,7 @@
       "related_makers": [
         "Allen AI"
       ],
-      "related_models": [
-        "olmOCR"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -2932,13 +2673,11 @@
       "custom": false,
       "category": "harness_runtime",
       "maker": "Allen AI",
-      "model_family": "olmOCR",
+      "model_family": "olmOCR toolkit",
       "related_makers": [
         "Allen AI"
       ],
-      "related_models": [
-        "olmOCR"
-      ],
+      "related_models": [],
       "section": "projects_harnesses"
     },
     {
@@ -2975,9 +2714,7 @@
       "related_makers": [
         "BAAI"
       ],
-      "related_models": [
-        "bge"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3014,9 +2751,7 @@
       "related_makers": [
         "BAAI"
       ],
-      "related_models": [
-        "bge"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3053,9 +2788,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3092,9 +2825,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3131,9 +2862,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3170,9 +2899,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3209,9 +2936,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3248,9 +2973,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3287,9 +3010,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3322,7 +3043,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "Nomic",
-      "model_family": "Nomic",
+      "model_family": "nomic-embed",
       "related_makers": [
         "Nomic"
       ],
@@ -3359,7 +3080,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "Nomic",
-      "model_family": "Nomic",
+      "model_family": "nomic-embed",
       "related_makers": [
         "Nomic"
       ],
@@ -3396,7 +3117,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "Google Gemma",
-      "model_family": "Google Gemma",
+      "model_family": "EmbeddingGemma",
       "related_makers": [
         "Google Gemma"
       ],
@@ -3437,9 +3158,7 @@
       "related_makers": [
         "OpenAI"
       ],
-      "related_models": [
-        "Whisper"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3476,9 +3195,7 @@
       "related_makers": [
         "OpenAI"
       ],
-      "related_models": [
-        "Whisper"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3510,25 +3227,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "llama.cpp",
+      "maker": "OpenAI",
       "model_family": "Whisper",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "OpenAI"
       ],
-      "related_models": [
-        "Whisper"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3565,9 +3269,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3600,7 +3302,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "NVIDIA",
-      "model_family": "NVIDIA",
+      "model_family": "Parakeet",
       "related_makers": [
         "NVIDIA"
       ],
@@ -3637,7 +3339,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "hexgrad",
-      "model_family": "hexgrad",
+      "model_family": "Kokoro",
       "related_makers": [
         "hexgrad"
       ],
@@ -3678,9 +3380,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3717,9 +3417,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3756,9 +3454,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -3791,7 +3487,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "OpenBMB",
-      "model_family": "OpenBMB",
+      "model_family": "VoxCPM",
       "related_makers": [
         "OpenBMB"
       ],
@@ -3828,7 +3524,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "ACE Music",
-      "model_family": "ACE Music",
+      "model_family": "ACE-Step",
       "related_makers": [
         "ACE Music"
       ],
@@ -3901,18 +3597,9 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
-      "model_family": "ComfyUI",
+      "maker": "ACE Music",
+      "model_family": "ACE-Step",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
         "ACE Music"
       ],
       "related_models": [],
@@ -3950,16 +3637,7 @@
       "maker": "ComfyUI",
       "model_family": "ComfyUI",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "ComfyUI"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -3996,16 +3674,7 @@
       "maker": "ComfyUI",
       "model_family": "ComfyUI",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "ComfyUI"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -4042,16 +3711,7 @@
       "maker": "ComfyUI",
       "model_family": "ComfyUI",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "ComfyUI"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -4088,16 +3748,7 @@
       "maker": "ComfyUI",
       "model_family": "ComfyUI",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "ComfyUI"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -4131,23 +3782,12 @@
       "source_command": null,
       "custom": false,
       "category": "harness_runtime",
-      "maker": "city96",
+      "maker": "ComfyUI",
       "model_family": "ComfyUI",
       "related_makers": [
-        "city96",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
-      ],
-      "related_models": [
         "ComfyUI"
       ],
+      "related_models": [],
       "section": "projects_harnesses"
     },
     {
@@ -4179,23 +3819,12 @@
       "source_command": null,
       "custom": false,
       "category": "harness_runtime",
-      "maker": "kijai",
+      "maker": "ComfyUI",
       "model_family": "ComfyUI",
       "related_makers": [
-        "kijai",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
-      ],
-      "related_models": [
         "ComfyUI"
       ],
+      "related_models": [],
       "section": "projects_harnesses"
     },
     {
@@ -4229,23 +3858,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
+      "maker": "Black Forest Labs",
       "model_family": "FLUX.2",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Black Forest Labs"
       ],
-      "related_models": [
-        "FLUX.2"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -4279,22 +3897,14 @@
       "source_command": null,
       "custom": false,
       "category": "encoders_vaes",
-      "maker": "ComfyUI",
+      "maker": "Black Forest Labs",
       "model_family": "FLUX.2",
       "related_makers": [
-        "ComfyUI",
-        "Qwen",
         "Black Forest Labs",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Qwen"
       ],
       "related_models": [
-        "FLUX.2"
+        "Qwen3"
       ],
       "section": "configs_companions"
     },
@@ -4329,23 +3939,12 @@
       "source_command": null,
       "custom": false,
       "category": "encoders_vaes",
-      "maker": "ComfyUI",
+      "maker": "Black Forest Labs",
       "model_family": "FLUX.2",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Black Forest Labs"
       ],
-      "related_models": [
-        "FLUX.2"
-      ],
+      "related_models": [],
       "section": "configs_companions"
     },
     {
@@ -4382,9 +3981,7 @@
       "related_makers": [
         "Black Forest Labs"
       ],
-      "related_models": [
-        "FLUX.2"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -4418,23 +4015,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
+      "maker": "Alibaba Wan",
       "model_family": "Z-Image",
       "related_makers": [
-        "ComfyUI",
-        "Alibaba Wan",
-        "Black Forest Labs",
-        "Qwen",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Alibaba Wan"
       ],
-      "related_models": [
-        "Z-Image"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -4468,22 +4054,14 @@
       "source_command": null,
       "custom": false,
       "category": "encoders_vaes",
-      "maker": "ComfyUI",
+      "maker": "Alibaba Wan",
       "model_family": "Z-Image",
       "related_makers": [
-        "ComfyUI",
-        "Qwen",
         "Alibaba Wan",
-        "Black Forest Labs",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Qwen"
       ],
       "related_models": [
-        "Z-Image"
+        "Qwen3"
       ],
       "section": "configs_companions"
     },
@@ -4518,23 +4096,12 @@
       "source_command": null,
       "custom": false,
       "category": "encoders_vaes",
-      "maker": "ComfyUI",
+      "maker": "Alibaba Wan",
       "model_family": "Z-Image",
       "related_makers": [
-        "ComfyUI",
-        "Alibaba Wan",
-        "Black Forest Labs",
-        "Qwen",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Alibaba Wan"
       ],
-      "related_models": [
-        "Z-Image"
-      ],
+      "related_models": [],
       "section": "configs_companions"
     },
     {
@@ -4571,9 +4138,7 @@
       "related_makers": [
         "Alibaba Wan"
       ],
-      "related_models": [
-        "Z-Image"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -4607,23 +4172,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
+      "maker": "Qwen",
       "model_family": "Qwen-Image",
       "related_makers": [
-        "ComfyUI",
-        "Qwen",
-        "Black Forest Labs",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Qwen"
       ],
-      "related_models": [
-        "Qwen-Image"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -4657,22 +4211,13 @@
       "source_command": null,
       "custom": false,
       "category": "encoders_vaes",
-      "maker": "ComfyUI",
+      "maker": "Qwen",
       "model_family": "Qwen-Image",
       "related_makers": [
-        "ComfyUI",
-        "Qwen",
-        "Black Forest Labs",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Qwen"
       ],
       "related_models": [
-        "Qwen-Image"
+        "Qwen2.5"
       ],
       "section": "configs_companions"
     },
@@ -4707,23 +4252,12 @@
       "source_command": null,
       "custom": false,
       "category": "encoders_vaes",
-      "maker": "ComfyUI",
+      "maker": "Qwen",
       "model_family": "Qwen-Image",
       "related_makers": [
-        "ComfyUI",
-        "Qwen",
-        "Black Forest Labs",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Qwen"
       ],
-      "related_models": [
-        "Qwen-Image"
-      ],
+      "related_models": [],
       "section": "configs_companions"
     },
     {
@@ -4760,9 +4294,7 @@
       "related_makers": [
         "Qwen"
       ],
-      "related_models": [
-        "Qwen-Image"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -4794,19 +4326,10 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
-      "model_family": "ComfyUI",
+      "maker": "OpenMOSS",
+      "model_family": "MOSS-Image",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "OpenMOSS"
       ],
       "related_models": [],
       "section": "open_weight_models"
@@ -4841,7 +4364,7 @@
       "custom": false,
       "category": "open_weight_model",
       "maker": "OpenMOSS",
-      "model_family": "OpenMOSS",
+      "model_family": "MOSS-Image",
       "related_makers": [
         "OpenMOSS"
       ],
@@ -4882,9 +4405,7 @@
       "related_makers": [
         "Alibaba Wan"
       ],
-      "related_models": [
-        "Wan 2.2"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -4921,9 +4442,7 @@
       "related_makers": [
         "Alibaba Wan"
       ],
-      "related_models": [
-        "Wan 2.2"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -4960,9 +4479,7 @@
       "related_makers": [
         "Alibaba Wan"
       ],
-      "related_models": [
-        "Wan 2.2"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -4999,23 +4516,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
+      "maker": "Alibaba Wan",
       "model_family": "Wan 2.2",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Alibaba Wan"
       ],
-      "related_models": [
-        "Wan 2.2"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -5051,23 +4557,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
+      "maker": "Alibaba Wan",
       "model_family": "Wan 2.2",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Alibaba Wan"
       ],
-      "related_models": [
-        "Wan 2.2"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -5101,23 +4596,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
+      "maker": "Alibaba Wan",
       "model_family": "Wan 2.2",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Alibaba Wan"
       ],
-      "related_models": [
-        "Wan 2.2"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -5152,19 +4636,9 @@
       "maker": "Lightricks",
       "model_family": "LTX-2.5",
       "related_makers": [
-        "Lightricks",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Lightricks"
       ],
-      "related_models": [
-        "LTX-2.5"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -5201,9 +4675,7 @@
       "related_makers": [
         "MiniMax"
       ],
-      "related_models": [
-        "MiniMax H3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -5239,23 +4711,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
+      "maker": "MiniMax",
       "model_family": "MiniMax H3",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "MiniMax"
       ],
-      "related_models": [
-        "MiniMax H3"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -5292,9 +4753,7 @@
       "related_makers": [
         "Tencent"
       ],
-      "related_models": [
-        "HunyuanVideo"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -5333,23 +4792,12 @@
       "source_command": null,
       "custom": false,
       "category": "open_weight_model",
-      "maker": "ComfyUI",
+      "maker": "Tencent",
       "model_family": "HunyuanVideo",
       "related_makers": [
-        "ComfyUI",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Tencent"
       ],
-      "related_models": [
-        "HunyuanVideo"
-      ],
+      "related_models": [],
       "section": "open_weight_models"
     },
     {
@@ -5381,23 +4829,12 @@
       "source_command": null,
       "custom": false,
       "category": "harness_runtime",
-      "maker": "kijai",
-      "model_family": "ComfyUI",
+      "maker": "Alibaba Wan",
+      "model_family": "Wan 2.2",
       "related_makers": [
-        "kijai",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Alibaba Wan"
       ],
-      "related_models": [
-        "ComfyUI"
-      ],
+      "related_models": [],
       "section": "projects_harnesses"
     },
     {
@@ -5432,20 +4869,9 @@
       "maker": "Video Helper Suite",
       "model_family": "ComfyUI",
       "related_makers": [
-        "Video Helper Suite",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "Lightricks",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Video Helper Suite"
       ],
-      "related_models": [
-        "ComfyUI"
-      ],
+      "related_models": [],
       "section": "projects_harnesses"
     },
     {
@@ -5478,21 +4904,11 @@
       "custom": false,
       "category": "harness_runtime",
       "maker": "Lightricks",
-      "model_family": "ComfyUI",
+      "model_family": "LTX-2.5",
       "related_makers": [
-        "Lightricks",
-        "Black Forest Labs",
-        "Qwen",
-        "Alibaba Wan",
-        "NVIDIA",
-        "MiniMax",
-        "Tencent",
-        "OpenMOSS",
-        "ACE Music"
+        "Lightricks"
       ],
-      "related_models": [
-        "ComfyUI"
-      ],
+      "related_models": [],
       "section": "projects_harnesses"
     },
     {
@@ -5527,18 +4943,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -5575,18 +4980,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "installers"
@@ -5623,18 +5017,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "installers"
@@ -5671,18 +5054,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "installers"
@@ -5719,18 +5091,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "installers"
@@ -5767,18 +5128,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "installers"
@@ -5815,18 +5165,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "installers"
@@ -5863,18 +5202,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "installers"
@@ -5911,18 +5239,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "installers"
@@ -5959,18 +5276,7 @@
       "maker": "llama.cpp",
       "model_family": "llama.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
       "related_models": [],
       "section": "installers"
@@ -6007,18 +5313,7 @@
       "maker": "Ollama",
       "model_family": "Ollama",
       "related_makers": [
-        "Ollama",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Ollama"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -6055,18 +5350,7 @@
       "maker": "Ollama",
       "model_family": "Ollama",
       "related_makers": [
-        "Ollama",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Ollama"
       ],
       "related_models": [],
       "section": "installers"
@@ -6103,18 +5387,7 @@
       "maker": "Ollama",
       "model_family": "Ollama",
       "related_makers": [
-        "Ollama",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Ollama"
       ],
       "related_models": [],
       "section": "installers"
@@ -6151,18 +5424,7 @@
       "maker": "vLLM",
       "model_family": "vLLM",
       "related_makers": [
-        "vLLM",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "vLLM"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -6196,14 +5458,12 @@
       "source_command": "docker pull vllm/vllm-openai:latest\ndocker save -o \"$AI\\09-runtimes\\vllm\\vllm-openai.tar\" vllm/vllm-openai:latest",
       "custom": false,
       "category": "harness_runtime",
-      "maker": "Other",
+      "maker": "vLLM",
       "model_family": "vLLM",
       "related_makers": [
-        "Other"
-      ],
-      "related_models": [
         "vLLM"
       ],
+      "related_models": [],
       "section": "projects_harnesses"
     },
     {
@@ -6238,18 +5498,7 @@
       "maker": "SGLang",
       "model_family": "SGLang",
       "related_makers": [
-        "SGLang",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "SGLang"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -6286,18 +5535,7 @@
       "maker": "SGLang",
       "model_family": "SGLang",
       "related_makers": [
-        "SGLang",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "SGLang"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -6332,24 +5570,11 @@
       "custom": false,
       "category": "harness_runtime",
       "maker": "llama.cpp",
-      "model_family": "Whisper",
+      "model_family": "whisper.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
-      "related_models": [
-        "Whisper"
-      ],
+      "related_models": [],
       "section": "projects_harnesses"
     },
     {
@@ -6382,24 +5607,11 @@
       "custom": false,
       "category": "installers_tools",
       "maker": "llama.cpp",
-      "model_family": "Whisper",
+      "model_family": "whisper.cpp",
       "related_makers": [
-        "llama.cpp",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "llama.cpp"
       ],
-      "related_models": [
-        "Whisper"
-      ],
+      "related_models": [],
       "section": "installers"
     },
     {
@@ -6434,18 +5646,7 @@
       "maker": "LM Studio",
       "model_family": "LM Studio",
       "related_makers": [
-        "LM Studio",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "LM Studio"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -6482,18 +5683,7 @@
       "maker": "Open WebUI",
       "model_family": "Open WebUI",
       "related_makers": [
-        "Open WebUI",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Open WebUI"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -6527,10 +5717,10 @@
       "source_command": "docker pull ghcr.io/open-webui/open-webui:main\ndocker save -o \"$AI\\09-runtimes\\open-webui\\open-webui-main.tar\" ghcr.io/open-webui/open-webui:main",
       "custom": false,
       "category": "interface_ui",
-      "maker": "Other",
-      "model_family": "Other",
+      "maker": "Open WebUI",
+      "model_family": "Open WebUI",
       "related_makers": [
-        "Other"
+        "Open WebUI"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -6567,18 +5757,7 @@
       "maker": "Unsloth",
       "model_family": "Unsloth",
       "related_makers": [
-        "Unsloth",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "Unsloth"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -6615,18 +5794,7 @@
       "maker": "LLaMA-Factory",
       "model_family": "LLaMA-Factory",
       "related_makers": [
-        "LLaMA-Factory",
-        "Qwen",
-        "DeepSeek",
-        "Google Gemma",
-        "Mistral",
-        "Moonshot Kimi",
-        "OpenAI",
-        "Z.ai",
-        "Microsoft",
-        "Meta Llama",
-        "Xiaomi MiMo",
-        "Nanbeige"
+        "LLaMA-Factory"
       ],
       "related_models": [],
       "section": "projects_harnesses"
@@ -6661,7 +5829,7 @@
       "custom": false,
       "category": "installers_tools",
       "maker": "NVIDIA",
-      "model_family": "NVIDIA",
+      "model_family": "CUDA",
       "related_makers": [
         "NVIDIA"
       ],
@@ -6698,7 +5866,7 @@
       "custom": false,
       "category": "installers_tools",
       "maker": "NVIDIA",
-      "model_family": "NVIDIA",
+      "model_family": "NVIDIA driver",
       "related_makers": [
         "NVIDIA"
       ],
@@ -6850,7 +6018,7 @@
       "custom": false,
       "category": "installers_tools",
       "maker": "Microsoft",
-      "model_family": "Microsoft",
+      "model_family": "Visual Studio",
       "related_makers": [
         "Microsoft"
       ],
@@ -6888,10 +6056,10 @@
       "latest_repo": "ip7z/7zip",
       "latest_asset": "7zip-windows-x64-exe",
       "category": "installers_tools",
-      "maker": "Other",
-      "model_family": "Other",
+      "maker": "7-Zip",
+      "model_family": "7-Zip",
       "related_makers": [
-        "Other"
+        "7-Zip"
       ],
       "related_models": [],
       "section": "installers"
@@ -7091,7 +6259,7 @@
       "custom": false,
       "category": "knowledge_datasets",
       "maker": "Kiwix",
-      "model_family": "Kiwix",
+      "model_family": "Wikipedia",
       "related_makers": [
         "Kiwix"
       ],
@@ -7128,7 +6296,7 @@
       "custom": false,
       "category": "knowledge_datasets",
       "maker": "Kiwix",
-      "model_family": "Kiwix",
+      "model_family": "Wikipedia",
       "related_makers": [
         "Kiwix"
       ],
@@ -7165,7 +6333,7 @@
       "custom": false,
       "category": "knowledge_datasets",
       "maker": "Kiwix",
-      "model_family": "Kiwix",
+      "model_family": "Stack Overflow",
       "related_makers": [
         "Kiwix"
       ],
@@ -7202,7 +6370,7 @@
       "custom": false,
       "category": "knowledge_datasets",
       "maker": "Kiwix",
-      "model_family": "Kiwix",
+      "model_family": "Stack Exchange",
       "related_makers": [
         "Kiwix"
       ],
@@ -7239,7 +6407,7 @@
       "custom": false,
       "category": "knowledge_datasets",
       "maker": "Kiwix",
-      "model_family": "Kiwix",
+      "model_family": "MDN",
       "related_makers": [
         "Kiwix"
       ],
@@ -7276,7 +6444,7 @@
       "custom": false,
       "category": "knowledge_datasets",
       "maker": "Kiwix",
-      "model_family": "Kiwix",
+      "model_family": "DevDocs",
       "related_makers": [
         "Kiwix"
       ],
@@ -7313,7 +6481,7 @@
       "custom": false,
       "category": "knowledge_datasets",
       "maker": "Kiwix",
-      "model_family": "Kiwix",
+      "model_family": "DevDocs",
       "related_makers": [
         "Kiwix"
       ],
@@ -7350,7 +6518,7 @@
       "custom": false,
       "category": "knowledge_datasets",
       "maker": "Kiwix",
-      "model_family": "Kiwix",
+      "model_family": "DevDocs",
       "related_makers": [
         "Kiwix"
       ],

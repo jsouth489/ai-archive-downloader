@@ -377,15 +377,16 @@ def test_readme_matches_catalog_count_and_assets_are_versioned():
     assert "Batch Import" in readme
     assert "\u2014" not in readme and "\u2013" not in readme
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert "styles.css?v=4" in html
-    assert "app.js?v=4" in html
+    assert "styles.css?v=5" in html
+    assert "app.js?v=5" in html
+    assert "?v=4" not in html
     assert "?v=3" not in html
     script = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     assert "\u2014" not in script and "\u2013" not in script
 
 
 def test_static_cache_is_not_stored(client):
-    response = client.get("/static/app.js?v=4")
+    response = client.get("/static/app.js?v=5")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
 
