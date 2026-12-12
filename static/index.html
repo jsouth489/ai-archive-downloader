@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline AI Archive</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">Joe South</p>
+      <h1>Offline AI Archive</h1>
+      <p class="sub" id="base-line">Local download manager for the NAS archive.</p>
+    </div>
+    <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open">Add Repo / Model</button>
+  </header>
+
+  <section id="add-repo-panel" class="panel add-panel" data-testid="add-repo-panel" hidden>
+    <div class="panel-head">
+      <h2 id="add-repo-title">Add Repo / Model</h2>
+      <button type="button" id="add-repo-close" data-testid="add-repo-close">Close</button>
+    </div>
+    <p>Paste a Hugging Face repo id or URL, a GitHub repo URL, or a direct file URL.</p>
+    <div class="row">
+      <input id="add-repo-query" data-testid="add-repo-query" type="text" placeholder="org/new-model or https://huggingface.co/org/new-model" autocomplete="off">
+      <button type="button" id="add-repo-inspect" data-testid="add-repo-inspect">Inspect / Fetch Metadata</button>
+    </div>
+    <p id="add-repo-error" data-testid="add-repo-error" class="warn" hidden></p>
+    <div id="inspect-fields" data-testid="inspect-fields" hidden>
+      <div class="grid-3">
+        <label>Name <input id="add-repo-name" data-testid="add-repo-name" type="text"></label>
+        <label>License <input id="add-repo-license" data-testid="add-repo-license" type="text"></label>
+        <label>Size (GB) <input id="add-repo-size" data-testid="add-repo-size" type="number" min="0" step="0.001"></label>
+      </div>
+      <label class="check"><input id="add-repo-gated" data-testid="add-repo-gated" type="checkbox"> Gated repo</label>
+      <p id="add-repo-warnings" data-testid="add-repo-warnings"></p>
+      <fieldset>
+        <legend>Snapshot or one file</legend>
+        <div id="add-repo-files" data-testid="add-repo-files"></div>
+      </fieldset>
+      <div class="grid-3">
+        <label>Suite
+          <select id="add-repo-suite" data-testid="add-repo-suite"></select>
+        </label>
+        <label>Tier
+          <select id="add-repo-tier" data-testid="add-repo-tier">
+            <option value="opt">Optional</option>
+            <option value="core">Core</option>
+            <option value="crown">Crown</option>
+          </select>
+        </label>
+        <label>Pack
+          <select id="add-repo-pack" data-testid="add-repo-pack"></select>
+        </label>
+      </div>
+      <label>New pack name <input id="add-repo-new-pack" data-testid="add-repo-new-pack" type="text" hidden></label>
+      <div class="row">
+        <button type="button" id="add-repo-save" data-testid="add-repo-save">Save</button>
+        <button type="button" class="primary" id="add-repo-save-queue" data-testid="add-repo-save-queue">Save and queue</button>
+        <button type="button" id="add-repo-anyway" data-testid="add-repo-anyway" hidden>Save anyway</button>
+      </div>
+    </div>
+    <h3>Saved custom repos</h3>
+    <div id="custom-item-list" data-testid="custom-item-list"></div>
+  </section>
+
+  <section id="prereq-bar" class="prereqs" data-testid="prereq-bar"></section>
+  <section id="stats" class="stats" data-testid="stats"></section>
+  <p id="flash" data-testid="flash" class="flash" hidden></p>
+  <p id="space-result" data-testid="space-result" class="flash" hidden></p>
+  <p id="queue-anyway-row" hidden><button type="button" id="queue-anyway" data-testid="queue-anyway">Queue anyway</button></p>
+
+  <nav class="tabs">
+    <button type="button" data-tab="packs" data-testid="tab-packs" class="on">Packs</button>
+    <button type="button" data-tab="catalog" data-testid="tab-catalog">Catalog</button>
+    <button type="button" data-tab="queue" data-testid="tab-queue">Queue</button>
+    <button type="button" data-tab="manual" data-testid="tab-manual">Manual</button>
+    <button type="button" data-tab="integrity" data-testid="tab-integrity">Integrity</button>
+    <button type="button" data-tab="settings" data-testid="tab-settings">Settings</button>
+  </nav>
+
+  <main>
+    <section data-view="packs">
+      <p class="help">Packs are numbered so you can pull a few at a time. Frontier weights each have their own pack. Companion encoders and VAEs stay in the same pack.</p>
+      <div id="pack-list" data-testid="pack-list" class="pack-grid"></div>
+      <details>
+        <summary>Folder layout and unverified notes</summary>
+        <pre id="folder-tree" data-testid="folder-tree"></pre>
+        <div id="unverified" data-testid="unverified"></div>
+      </details>
+    </section>
+
+    <section data-view="catalog" hidden>
+      <div id="gguf-banner" class="banner" data-testid="gguf-trap" hidden></div>
+      <div id="companion-banner" class="banner" data-testid="companion-warning" hidden></div>
+      <div class="filters">
+        <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
+        <label>Tier <select id="tier-filter" data-testid="tier-filter">
+          <option value="all">All tiers</option>
+          <option value="core">Core</option>
+          <option value="crown">Crown</option>
+          <option value="opt">Optional</option>
+        </select></label>
+        <label>Status <select id="status-filter" data-testid="status-filter">
+          <option value="all">All statuses</option>
+          <option value="not_started">Not started</option>
+          <option value="started">Started</option>
+          <option value="queued">Queued</option>
+          <option value="downloading">Downloading</option>
+          <option value="paused">Paused</option>
+          <option value="completed">Completed</option>
+          <option value="failed">Failed</option>
+          <option value="on_nas">On NAS</option>
+          <option value="manual">Manual</option>
+        </select></label>
+        <label>License <select id="license-filter" data-testid="license-filter"></select></label>
+        <label class="grow">Search <input id="search" data-testid="search" type="search" placeholder="name, repo, license, note"></label>
+      </div>
+      <pre id="command-output" data-testid="command-output" hidden></pre>
+      <div id="item-list" data-testid="item-list"></div>
+    </section>
+
+    <section data-view="queue" hidden>
+      <div class="row">
+        <button type="button" id="pause-all" data-testid="pause-all">Pause all</button>
+        <button type="button" id="resume-all" data-testid="resume-all">Resume all</button>
+      </div>
+      <p id="schedule-line" data-testid="schedule-line"></p>
+      <div id="queue-list" data-testid="queue-list"></div>
+      <pre id="log-view" data-testid="log-view" hidden></pre>
+    </section>
+
+    <section data-view="manual" hidden>
+      <p class="help">These installers have no stable file URL in the catalog. Download them from the official page and check them off when the copy is on the NAS.</p>
+      <div id="manual-list" data-testid="manual-list"></div>
+    </section>
+
+    <section data-view="integrity" hidden>
+      <p class="help">Write SHA256SUMS inside a suite folder, then verify it later. The archive root also gets SHA256SUMS-INDEX.txt.</p>
+      <div class="row">
+        <label>Folder <input id="hash-path" data-testid="hash-path" type="text" value="01-llms"></label>
+        <button type="button" id="hash-generate" data-testid="hash-generate">Generate SHA256SUMS</button>
+        <button type="button" id="hash-verify" data-testid="hash-verify">Verify</button>
+      </div>
+      <pre id="hash-result" data-testid="hash-result"></pre>
+    </section>
+
+    <section data-view="settings" hidden>
+      <div class="grid-2">
+        <label>Archive folder
+          <input id="base-dir" data-testid="base-dir" type="text">
+        </label>
+        <div class="row end">
+          <button type="button" id="save-base" data-testid="save-base">Save folder</button>
+        </div>
+        <label>Max simultaneous downloads
+          <input id="concurrency" data-testid="concurrency" type="number" min="1" max="8" value="2">
+        </label>
+        <label class="check"><input id="throttle-enabled" data-testid="throttle-enabled" type="checkbox"> Limit bandwidth</label>
+        <label>Speed cap (MB/s)
+          <input id="throttle-mbps" data-testid="throttle-mbps" type="number" min="0" step="0.1" value="10">
+        </label>
+        <label>Pause when free space is below (GB)
+          <input id="min-free" data-testid="min-free" type="number" min="0" step="1" value="20">
+        </label>
+        <label class="check"><input id="schedule-enabled" data-testid="schedule-enabled" type="checkbox"> Only download during a window</label>
+        <label>Window start hour
+          <input id="schedule-start" data-testid="schedule-start" type="number" min="0" max="23" value="22">
+        </label>
+        <label>Window end hour
+          <input id="schedule-end" data-testid="schedule-end" type="number" min="0" max="23" value="7">
+        </label>
+        <label class="check"><input id="schedule-override" data-testid="schedule-override" type="checkbox"> Download outside the window</label>
+        <label>Max attempts
+          <input id="max-retries" data-testid="max-retries" type="number" min="0" max="20" value="5">
+        </label>
+        <label>Retry base seconds
+          <input id="retry-base" data-testid="retry-base" type="number" min="1" step="1" value="5">
+        </label>
+        <label>HTTP engine
+          <select id="http-engine" data-testid="http-engine">
+            <option value="auto">auto</option>
+            <option value="python">python</option>
+            <option value="curl">curl</option>
+          </select>
+        </label>
+      </div>
+      <button type="button" id="save-settings" data-testid="save-settings">Save settings</button>
+      <p id="settings-status" data-testid="settings-status"></p>
+      <h3>Hugging Face token</h3>
+      <p class="help">Used for gated repos such as LTX-2.5. Kept in memory only. It is not written to the NAS state file or to git.</p>
+      <div class="row">
+        <input id="hf-token" data-testid="hf-token" type="password" autocomplete="off" placeholder="hf_...">
+        <button type="button" id="save-token" data-testid="save-token">Use token</button>
+        <button type="button" id="clear-token" data-testid="clear-token">Forget token</button>
+      </div>
+      <p id="token-status" data-testid="token-status"></p>
+      <h3>Presets, export, import</h3>
+      <div class="row">
+        <input id="preset-name" data-testid="preset-name" type="text" placeholder="Preset name">
+        <button type="button" id="preset-save" data-testid="preset-save">Save queue as preset</button>
+        <button type="button" id="preset-apply" data-testid="preset-apply">Apply preset</button>
+      </div>
+      <div class="row">
+        <button type="button" id="export-state" data-testid="export-state">Export state</button>
+        <label class="file-btn">Import state <input id="import-state" data-testid="import-state" type="file" accept="application/json"></label>
+      </div>
+      <p id="export-status" data-testid="export-status"></p>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
