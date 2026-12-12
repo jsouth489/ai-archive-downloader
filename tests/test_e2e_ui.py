@@ -35,6 +35,18 @@ def ui(tmp_path):
     folder_base = tmp_path / "nas"
     (folder_base / "01-llms").mkdir(parents=True)
     (folder_base / "01-llms" / "note.txt").write_text("hello archive\n", encoding="utf-8")
+    def fake_update(url):
+        if "catalog.json" in url:
+            return {"items": [{"name": "Brand New Model", "src": "acme/brand-new", "method": "hf_snapshot", "kind": "hf", "suite": 1, "tier": "opt", "category": "open_weight_model", "gb": 1, "license": "Apache-2.0"}]}
+        if "huggingface.co/api/models" in url:
+            return []
+        return {"tag_name": "v0.0.0-test", "assets": []}
+
+    def fake_checksum(url, token=None):
+        if "tree" in url:
+            return [{"type": "file", "path": "model.safetensors", "size": 4, "lfs": {"sha256": "abc123"}}]
+        return {"assets": [{"name": "file.bin", "size": 4, "digest": "sha256:abc123"}]}
+
     config = make_config(
         tmp_path,
         autostart=True,
@@ -42,6 +54,8 @@ def ui(tmp_path):
         hf_api_base=hub.origin,
         github_api_base=hub.origin,
         settings={"min_free_gb": 0, "max_concurrent": 1},
+        update_fetch=fake_update,
+        checksum_fetch=fake_checksum,
     )
     app = create_app(config)
     port = _free_port()
@@ -78,12 +92,16 @@ def test_filters_packs_queue_and_prereqs(page):
     expect(tab.get_by_test_id("prereq-git")).to_be_visible()
     expect(tab.get_by_test_id("prereq-curl")).to_be_visible()
     expect(tab.get_by_test_id("add-repo-open")).to_be_visible()
+    expect(tab.get_by_text("Copy fix")).to_have_count(0)
+    expect(tab.get_by_test_id("install-now-hf")).to_be_visible()
+    expect(tab.get_by_test_id("set-token")).to_be_visible()
     tab.get_by_test_id("tab-catalog").click()
-    expect(tab.get_by_test_id("category-section-open_weight_model")).to_be_visible()
+    expect(tab.get_by_test_id("section-open_weight_models")).to_be_visible()
     expect(tab.locator("#item-list article.item-row")).to_have_count(0)
-    tab.get_by_test_id("category-pill-open_weight_model").click()
+    tab.get_by_test_id("maker-filter").select_option("Qwen")
     expect(tab.get_by_test_id("item-list").get_by_text("Qwen4-35B-A3B (BF16 safetensors)")).to_be_visible()
-    tab.get_by_test_id("category-pill-all").click()
+    expect(tab.get_by_test_id("item-list").get_by_text("llama.cpp source")).to_be_visible()
+    tab.get_by_test_id("maker-filter").select_option("all")
     tab.get_by_test_id("suite-filter").select_option("3")
     expect(tab.get_by_test_id("gguf-trap")).to_contain_text("decision head")
     tab.get_by_test_id("search").fill("Qwen4-35B-A3B (BF16")
@@ -152,7 +170,7 @@ def test_settings_manual_and_hashes(page):
     expect(tab.get_by_test_id(f"manual-{studio['id']}")).to_be_checked()
     tab.locator("[data-testid=manual-list] article", has_text="LM Studio").get_by_role("button", name="Check Latest Version & Size").click()
     expect(tab.get_by_test_id("flash")).to_contain_text("LM Studio")
-    tab.get_by_test_id("prereq-hf").click()
+    tab.get_by_test_id("install-now-hf").click()
     expect(tab.get_by_test_id("installer-status")).to_contain_text("finished", timeout=10000)
     expect(tab.get_by_test_id("installer-status")).to_contain_text("huggingface_hub")
     tab.get_by_test_id("prereq-hf_login").click()
@@ -169,6 +187,17 @@ def test_settings_manual_and_hashes(page):
     expect(tab.get_by_test_id("hash-result")).to_contain_text("Generated")
     tab.get_by_test_id("hash-verify").click()
     expect(tab.get_by_test_id("hash-result")).to_contain_text("Verified")
+    tab.get_by_test_id("tab-settings").click()
+    expect(tab.get_by_test_id("hf-token-link")).to_have_attribute("href", "https://huggingface.co/settings/tokens")
+    expect(tab.get_by_test_id("gated-list")).to_contain_text("LTX-2.5")
+    tab.get_by_test_id("tab-packs").click()
+    kimi = next(row for row in tab.request.get(ui["base"] + "/api/packs").json()["packs"] if "Kimi" in row["title"])
+    tab.get_by_test_id(f"inspect-pack-{kimi['id']}").click()
+    expect(tab.get_by_test_id("pack-modal")).to_be_visible()
+    expect(tab.get_by_test_id("pack-modal-body")).to_contain_text("Kimi")
+    tab.get_by_test_id("pack-modal-close").click()
+    tab.get_by_test_id("check-updates").click()
+    expect(tab.get_by_test_id("updates-drawer")).to_contain_text("Brand New Model", timeout=10000)
 
 
 def test_add_repo_inspect_save_queue_edit_delete(page):
@@ -189,10 +218,12 @@ def test_add_repo_inspect_save_queue_edit_delete(page):
     tab.get_by_test_id("add-repo-save-queue").click()
     expect(tab.get_by_test_id("custom-item-list")).to_contain_text("Demo GGUF", timeout=10000)
     tab.get_by_test_id("tab-catalog").click()
-    tab.get_by_test_id("category-pill-custom").click()
+    tab.get_by_test_id("section-custom").click()
+    tab.get_by_test_id("maker-custom-Other").click()
     expect(tab.get_by_test_id("item-list").get_by_text("Demo GGUF")).to_be_visible()
-    tab.get_by_test_id("category-pill-open_weight_model").click()
-    expect(tab.get_by_test_id("item-list").get_by_text("Demo GGUF")).to_be_visible()
+    tab.get_by_test_id("section-open_weight_models").click()
+    tab.get_by_test_id("maker-open_weight_models-Other").click()
+    expect(tab.get_by_test_id("item-list").get_by_text("Demo GGUF").first).to_be_visible()
     tab.get_by_test_id("add-repo-open").click()
     tab.get_by_test_id("tab-queue").click()
     expect(tab.get_by_test_id("queue-list")).to_contain_text("Demo GGUF")

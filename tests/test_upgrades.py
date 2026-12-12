@@ -76,6 +76,43 @@ def test_check_latest_skips_release_candidates_and_vendor_pages():
     assert "lmstudio.ai" in vendor["page_url"]
 
 
+def test_relational_qwen_and_checksums_and_updates(tmp_path, clock, disk):
+    import hashlib
+    from fastapi.testclient import TestClient
+
+    digest = hashlib.sha256(b"data").hexdigest()
+
+    def fetch_checksum(url, token=None):
+        return [{"type": "file", "path": "weights.safetensors", "size": 4, "lfs": {"sha256": digest}}]
+
+    def fetch_updates(url):
+        if "catalog.json" in url:
+            return {"items": [{"name": "Feed Model", "src": "acme/feed-model", "method": "hf_snapshot", "kind": "hf", "suite": 1, "tier": "opt", "category": "open_weight_model", "gb": 1, "license": "Apache-2.0"}]}
+        if "api/models" in url:
+            return [{"id": "Qwen/brand-new-flagship"}]
+        return {"tag_name": "v9", "assets": []}
+
+    app = create_app(make_config(tmp_path, clock=clock, disk=disk, checksum_fetch=fetch_checksum, update_fetch=fetch_updates))
+    with TestClient(app) as client:
+        qwen = client.get("/api/items", params={"q": "Qwen4-35B-A3B (BF16"}).json()["items"]
+        assert qwen[0]["maker"] == "Qwen"
+        assert qwen[0]["section"] == "open_weight_models"
+        related = client.get("/api/items").json()["items"]
+        assert any(item["name"].startswith("llama.cpp source") and "Qwen" in (item.get("related_makers") or []) for item in related)
+        assert any("qwen_3_4b" in item["name"] and "Qwen" in (item.get("related_makers") or []) for item in related)
+        folder = tmp_path / "nas" / "01-llms" / "Qwen4-35B-A3B"
+        folder.mkdir(parents=True)
+        (folder / "weights.safetensors").write_bytes(b"data")
+        checked = client.post(f"/api/items/{qwen[0]['id']}/checksum?compute_local=true").json()
+        assert checked["files"][0]["status"] == "match"
+        status = client.post("/api/updates/check").json()
+        assert status["feed_count"] >= 1
+        applied = client.post("/api/updates/apply", json={"items": status["feed_new"][:1]}).json()
+        assert applied["added"]
+        found = client.get("/api/items", params={"q": "Feed Model"}).json()["count"]
+        assert found == 1
+
+
 def test_install_job_and_folder_api(tmp_path, clock, disk):
     app = create_app(make_config(tmp_path, clock=clock, disk=disk))
     from fastapi.testclient import TestClient
