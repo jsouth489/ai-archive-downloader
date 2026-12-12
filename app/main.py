@@ -15,6 +15,9 @@ from app.config import ROOT, AppConfig
 from app.custom_items import CustomStore
 from app.disk import SystemDisk
 from app.downloaders import FakeDownloader, RealDownloader
+from app.catalog_updater import CatalogUpdater
+from app.checksums import ChecksumCache, default_fetch as checksum_fetch
+from app.installers import InstallerJobs
 from app.metadata import MetadataService
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
@@ -60,6 +63,12 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.custom = custom
     app.state.queue = queue
     app.state.prereqs = prereqs
+    app.state.installer = InstallerJobs(config.prereq_runner)
+    app.state.latest_fetch = config.latest_fetch
+    app.state.checksums = ChecksumCache(config.data_dir / "checksum_cache.json")
+    app.state.checksum_fetch = config.checksum_fetch or checksum_fetch
+    app.state.updater = config.updater or CatalogUpdater(fetch=config.update_fetch)
+    app.state.hf_whoami = config.hf_whoami
     app.state.meta = meta
     register_routes(app)
     return app

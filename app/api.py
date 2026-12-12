@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -11,10 +12,17 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+
+
+class NoStoreStatic(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-store"
+        return response
 from pydantic import BaseModel, Field
 
 from app.catalog import filter_items, item_status
-from app.categories import CATEGORIES, suggest_category
+from app.categories import CATEGORIES, SECTIONS, suggest_category
 from app.fsbrowse import browse, make_subdir, native_folder_dialog
 from app.latest import check_latest
 from app.commands import display_command
@@ -61,6 +69,8 @@ class SettingsIn(BaseModel):
     retry_base_seconds: float | None = None
     retry_cap_seconds: float | None = None
     http_engine: str | None = None
+    updates_enabled: bool | None = None
+    updates_interval_hours: int | None = None
 
 
 class BaseDirIn(BaseModel):
@@ -128,7 +138,7 @@ class CustomIn(BaseModel):
 
 
 def register_routes(app: FastAPI) -> None:
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", NoStoreStatic(directory=STATIC), name="static")
 
     @app.get("/")
     def index():
@@ -155,6 +165,7 @@ def register_routes(app: FastAPI) -> None:
             "default_base_dir": catalog.data["default_base_dir"],
             "license_groups": groups,
             "categories": [{"id": key, "label": label, "pill": pill} for key, label, pill in CATEGORIES],
+            "sections": [{"id": key, "label": label} for key, label in SECTIONS],
             "setup": catalog.data.get("setup_powershell"),
         }
 
@@ -221,6 +232,103 @@ def register_routes(app: FastAPI) -> None:
                 continue
             selected.append(pack)
         return {"packs": selected}
+
+    @app.post("/api/packs/{pack_id}/checksums")
+    def pack_checksums(pack_id: str, compute_local: bool = False):
+        try:
+            ids = app.state.queue.resolve_pack(pack_id)
+        except QueueError as exc:
+            raise HTTPException(404, exc.message) from exc
+        rows = []
+        for item_id in ids:
+            item = _require_item(app, item_id)
+            rows.append(_checksum(app, item, compute_local))
+        return {"pack_id": pack_id, "items": rows}
+
+    @app.post("/api/items/{item_id}/checksum")
+    def item_checksum(item_id: str, compute_local: bool = False):
+        item = _require_item(app, item_id)
+        return _checksum(app, item, compute_local)
+
+    @app.get("/api/gated")
+    def gated_items():
+        rows = []
+        for item in app.state.catalog.all_items(app.state.custom.items()):
+            if not item.get("gated"):
+                continue
+            src = item.get("src") or ""
+            page = src if src.startswith("http") else (f"https://huggingface.co/{src}" if "/" in src else "")
+            rows.append({
+                "id": item["id"],
+                "name": item.get("name"),
+                "src": src,
+                "pack_id": item.get("pack_id"),
+                "category": item.get("category"),
+                "section": item.get("section"),
+                "maker": item.get("maker"),
+                "status": item_status(item, app.state.state.snapshot()["items"].get(item["id"])),
+                "page_url": page,
+            })
+        return {
+            "items": rows,
+            "token_url": "https://huggingface.co/settings/tokens",
+            "token_set": app.state.tokens.is_set(),
+        }
+
+    @app.post("/api/auth/verify")
+    def verify_token():
+        token = app.state.tokens.get()
+        if not token:
+            return {"ok": False, "message": "No token is set in this session."}
+        fetch = getattr(app.state, "hf_whoami", None)
+        try:
+            if fetch:
+                payload = fetch(token)
+            else:
+                from urllib.request import Request, urlopen
+                request = Request("https://huggingface.co/api/whoami-v2", headers={"Authorization": f"Bearer {token}", "User-Agent": "offline-ai-archive/1.0"})
+                with urlopen(request, timeout=20) as response:  # noqa: S310
+                    payload = json.loads(response.read().decode())
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "message": f"Hugging Face did not accept the token ({exc.__class__.__name__})."}
+        name = payload.get("name") or payload.get("fullname") or "account"
+        return {"ok": True, "message": f"Token works for {name}.", "name": name}
+
+    @app.get("/api/updates/status")
+    def updates_status():
+        return app.state.updater.status()
+
+    @app.post("/api/updates/check")
+    def updates_check():
+        items = app.state.catalog.all_items(app.state.custom.items())
+        return app.state.updater.check(items)
+
+    @app.post("/api/updates/apply")
+    def updates_apply(payload: dict):
+        added = []
+        for proposal in payload.get("items") or []:
+            if not isinstance(proposal, dict) or not proposal.get("name") or not proposal.get("src"):
+                continue
+            body = CustomIn(
+                name=proposal["name"],
+                suite=int(proposal.get("suite") or 1),
+                tier=proposal.get("tier") or "opt",
+                method=proposal.get("method") or "hf_snapshot",
+                src=proposal["src"],
+                license=proposal.get("license") or "Unknown",
+                note=proposal.get("note") or "Added from catalog update.",
+                download_url=proposal.get("download_url"),
+                category=proposal.get("category") or "open_weight_model",
+                gb=proposal.get("gb"),
+            )
+            item = _save_custom(app, body, existing=None)
+            item["maker"] = proposal.get("maker") or item.get("maker")
+            item["section"] = proposal.get("section") or item.get("section")
+            item["model_family"] = proposal.get("model_family") or proposal.get("name")
+            item["added_from"] = proposal.get("origin") or "update"
+            app.state.custom.replace_item(item["id"], item)
+            added.append(item["id"])
+        return {"added": added}
 
     @app.post("/api/queue")
     def queue_items(body: QueueIn):
@@ -553,6 +661,17 @@ def register_routes(app: FastAPI) -> None:
         return {"ok": True}
 
 
+def _checksum(app: FastAPI, item: dict, compute_local: bool) -> dict:
+    from app.checksums import verify_item
+
+    cached = app.state.checksums.get(item["id"]) if not compute_local else None
+    if cached and not compute_local:
+        return cached
+    payload = verify_item(item, app.state.state.base_dir, app.state.checksum_fetch, app.state.tokens.get(), compute_local)
+    app.state.checksums.put(item["id"], payload)
+    return payload
+
+
 def _require_item(app: FastAPI, item_id: str) -> dict:
     item = app.state.catalog.get(item_id, app.state.custom.items())
     if item is None:
@@ -620,6 +739,9 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
         item = build_custom_item(payload, app.state.catalog.suite_dir(body.suite))
     except (KeyError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
+    from app.categories import assign_taxonomy
+
+    item.update(assign_taxonomy(item))
     others = app.state.catalog.all_items(app.state.custom.items())
     duplicate = find_duplicate(others, item["method"], item["src"], item["include"])
     if duplicate and duplicate["id"] != item["id"] and not body.confirm_duplicate:
