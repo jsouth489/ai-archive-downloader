@@ -19,6 +19,7 @@ from app.catalog_updater import CatalogUpdater
 from app.checksums import ChecksumCache, default_fetch as checksum_fetch
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
+from app.notifications import NotificationCenter
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
 from app.state import StateStore
@@ -42,7 +43,17 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     else:
         downloader = RealDownloader()
     prereqs = PrereqChecker(tokens, config.prereq_runner)
-    queue = QueueManager(catalog, state, custom, downloader, clock, disk, tokens.get)
+    queue = QueueManager(
+        catalog,
+        state,
+        custom,
+        downloader,
+        clock,
+        disk,
+        tokens.get,
+        checksum_fetch=config.checksum_fetch or checksum_fetch,
+        notifications=NotificationCenter(),
+    )
     meta = MetadataService(config.hf_api_base, config.github_api_base, tokens.get, config.metadata_client)
 
     @asynccontextmanager
@@ -67,6 +78,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.latest_fetch = config.latest_fetch
     app.state.checksums = ChecksumCache(config.data_dir / "checksum_cache.json")
     app.state.checksum_fetch = config.checksum_fetch or checksum_fetch
+    app.state.notifications = queue.notifications
     app.state.updater = config.updater or CatalogUpdater(fetch=config.update_fetch)
     app.state.hf_whoami = config.hf_whoami
     app.state.meta = meta

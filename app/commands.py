@@ -22,12 +22,16 @@ def display_command(item: dict, base_dir: str) -> str:
             parts.extend(["--include", _ps_quote(pattern)])
         for pattern in item.get("exclude") or []:
             parts.extend(["--exclude", _ps_quote(pattern)])
+        if item.get("pinned_revision"):
+            parts.extend(["--revision", item["pinned_revision"]])
         parts.extend(["--local-dir", dest])
         return header + "\n" + " ".join(parts)
     if method == "git":
         url = git_clone_url(item["src"])
+        pin = item.get("pinned_revision")
+        checkout = f"\ngit -C {dest} checkout {pin}" if pin and dest else ""
         if dest:
-            return header + f"\ngit clone {url} {dest}\n# If that folder already has a checkout:\n# git -C {dest} pull --ff-only"
+            return header + f"\ngit clone {url} {dest}{checkout}\n# If that folder already has a checkout:\n# git -C {dest} pull --ff-only"
         return header + f"\ngit clone {url}"
     if method == "http" and item.get("download_url"):
         return header + f'\ncurl.exe -L -C - --create-dirs -o {dest} {item["download_url"]}'

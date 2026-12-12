@@ -1,0 +1,228 @@
+"""Portable air-gapped archive manifest.
+
+Export writes ARCHIVE-MANIFEST.json and a paired SHA256SUMS file. Verify reads
+that manifest from disk and checks sizes and SHA256 digests. It does not open
+a network connection.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from app.catalog import item_status
+from app.commands import git_clone_url
+from app.paths import join_path
+from app.util import atomic_write_json
+
+MANIFEST_NAME = "ARCHIVE-MANIFEST.json"
+SUMS_NAME = "SHA256SUMS"
+SKIP_NAMES = {
+    ".download-complete.json",
+    MANIFEST_NAME,
+    SUMS_NAME,
+    "SHA256SUMS-INDEX.txt",
+}
+TRACKED = {"completed", "on_nas", "started"}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _tracked(item: dict, record: dict | None) -> bool:
+    record = record or {}
+    status = item_status(item, record)
+    if status in TRACKED or record.get("status") in TRACKED:
+        return True
+    if record.get("on_nas") or record.get("pinned_revision") or record.get("resolved_revision"):
+        return True
+    if record.get("checksum_status"):
+        return True
+    return False
+
+
+def _hash_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _files_for(base: Path, rel: str) -> list[dict]:
+    if not rel:
+        return []
+    target = Path(join_path(str(base), rel))
+    paths: list[Path] = []
+    if target.is_file():
+        paths = [target]
+    elif target.is_dir():
+        for child in sorted(target.rglob("*")):
+            if not child.is_file():
+                continue
+            if child.name in SKIP_NAMES or child.name.endswith(".download-complete.json"):
+                continue
+            paths.append(child)
+    rows = []
+    for path in paths:
+        try:
+            rel_path = path.relative_to(base).as_posix()
+        except ValueError:
+            rel_path = rel
+        rows.append({"path": rel_path, "size": path.stat().st_size, "sha256": _hash_file(path)})
+    return rows
+
+
+def restore_command(item: dict, revision: str) -> str:
+    rel = item.get("relpath") or ""
+    method = item.get("method") or ""
+    rev = (revision or "").strip()
+    if method in {"hf_snapshot", "hf_files"}:
+        parts = ["hf", "download", item.get("src") or ""]
+        if rev:
+            parts.extend(["--revision", rev])
+        for pattern in item.get("include") or []:
+            parts.extend(["--include", pattern])
+        parts.extend(["--local-dir", rel])
+        return " ".join(parts)
+    if method == "git":
+        url = git_clone_url(item.get("src") or "")
+        command = f"git clone {url} {rel}"
+        if rev:
+            command += f" && git -C {rel} checkout {rev}"
+        return command
+    if method == "docker" and item.get("docker_image"):
+        image = str(item["docker_image"]).split("@")[0]
+        if rev.startswith("sha256:"):
+            base = image.rsplit(":", 1)[0] if ":" in image.split("/")[-1] else image
+            return f"docker pull {base}@{rev} && docker save -o {rel} {base}@{rev}"
+        return f"docker pull {image} && docker save -o {rel} {image}"
+    if method == "http" and item.get("download_url"):
+        return f"curl -L -C - --create-dirs -o {rel} {item['download_url']}"
+    if method == "pip":
+        packages = " ".join(item.get("packages") or [])
+        return f"pip download {packages} -d {rel}"
+    return f"Manual copy. Place the files at {rel}"
+
+
+def export_manifest(base_dir: str, items: list[dict], records: dict) -> dict:
+    base = Path(base_dir)
+    base.mkdir(parents=True, exist_ok=True)
+    rows = []
+    sums = []
+    for item in items:
+        record = records.get(item["id"]) or {}
+        if not _tracked(item, record):
+            continue
+        pinned = (record.get("pinned_revision") or item.get("pinned_revision") or "").strip()
+        resolved = (record.get("resolved_revision") or "").strip()
+        revision = pinned or resolved
+        files = _files_for(base, item.get("relpath") or "")
+        sums.extend(files)
+        source = item.get("src") or item.get("download_url") or ""
+        rows.append(
+            {
+                "id": item["id"],
+                "name": item.get("name") or item["id"],
+                "source": source,
+                "page_url": item.get("page_url") or "",
+                "method": item.get("method") or "",
+                "category": item.get("category") or "",
+                "maker": item.get("maker") or "",
+                "suite": item.get("suite"),
+                "tier": item.get("tier") or "",
+                "license": item.get("license") or "",
+                "status": item_status(item, record),
+                "pinned_revision": pinned,
+                "resolved_revision": resolved,
+                "relpath": item.get("relpath") or "",
+                "size_bytes_est": int(item.get("size_bytes_est") or 0),
+                "files": files,
+                "restore_command": restore_command(item, revision),
+                "verify_command": f"sha256sum -c {SUMS_NAME}",
+            }
+        )
+    payload = {
+        "format": "offline-ai-archive-manifest-v4",
+        "created_at": _now(),
+        "archive_root": base_dir,
+        "offline": True,
+        "item_count": len(rows),
+        "file_count": len(sums),
+        "verify_command": f"sha256sum -c {SUMS_NAME}",
+        "notes": [
+            "Self-contained archive manifest. Offline Verify Mode reads this file and checks every listed file on disk.",
+            "It does not contact Hugging Face, GitHub, or any other network service.",
+            "Restore commands are single-stream. HTTP uses one curl range resume, which is the safe pattern on SMB.",
+            f"Check the paired digest list with: sha256sum -c {SUMS_NAME}",
+        ],
+        "items": rows,
+    }
+    atomic_write_json(base / MANIFEST_NAME, payload)
+    lines = [f"{row['sha256']}  {row['path']}\n" for row in sums]
+    (base / SUMS_NAME).write_text("".join(lines), encoding="utf-8")
+    return payload
+
+
+def verify_manifest(base_dir: str) -> dict:
+    """Read ARCHIVE-MANIFEST.json from disk and check every listed file. No network."""
+    path = Path(join_path(base_dir, MANIFEST_NAME))
+    if not path.is_file():
+        raise FileNotFoundError("ARCHIVE-MANIFEST.json is not in the archive folder. Export one first.")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise FileNotFoundError(f"ARCHIVE-MANIFEST.json could not be read: {exc}") from exc
+    base = Path(base_dir)
+    passed = 0
+    missing = 0
+    mismatch = 0
+    files = []
+    for item in data.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        for entry in item.get("files") or []:
+            if not isinstance(entry, dict):
+                continue
+            rel = str(entry.get("path") or "")
+            expected = str(entry.get("sha256") or "").lower()
+            try:
+                expected_size = int(entry.get("size") or 0)
+            except (TypeError, ValueError):
+                expected_size = 0
+            target = Path(join_path(str(base), rel)) if rel else None
+            row = {
+                "id": item.get("id"),
+                "path": rel,
+                "expected_sha256": expected,
+                "expected_size": expected_size,
+            }
+            if target is None or not target.is_file():
+                missing += 1
+                row["status"] = "missing"
+                files.append(row)
+                continue
+            actual_size = target.stat().st_size
+            actual = _hash_file(target)
+            row["actual_sha256"] = actual
+            row["actual_size"] = actual_size
+            size_bad = bool(expected_size) and actual_size != expected_size
+            if not expected or actual != expected or size_bad:
+                mismatch += 1
+                row["status"] = "mismatch"
+            else:
+                passed += 1
+                row["status"] = "pass"
+            files.append(row)
+    return {
+        "ok": missing == 0 and mismatch == 0,
+        "passed": passed,
+        "missing": missing,
+        "mismatch": mismatch,
+        "checked": passed + missing + mismatch,
+        "files": files,
+        "manifest": MANIFEST_NAME,
+    }

@@ -375,6 +375,7 @@ function renderItemRow(item) {
     row.append(el("div", { text: item.license_group || item.license }));
     row.append(el("div", { text: (item.gb || 0) + " GB" }));
     row.append(el("div", { text: LABELS[status] || status }));
+    row.append(revisionBlock(item, ""));
     const actions = el("div", { class: "actions" });
     if (item.method !== "manual") {
       actions.append(el("button", { type: "button", "data-action": "queue-item", "data-id": item.id, text: "Queue" }));
@@ -447,10 +448,42 @@ function renderCatalog() {
   });
 }
 
+function revisionLabel(row) {
+  if (!row) return "";
+  if (row.pinned_revision) return "Pinned " + String(row.pinned_revision).slice(0, 12);
+  if (row.resolved_revision) return "Archived " + String(row.resolved_revision).slice(0, 12);
+  return "";
+}
+
+function revisionBlock(item, prefix) {
+  const block = el("div", { class: "meta", "data-testid": (prefix || "") + "revision-" + item.id });
+  const label = revisionLabel(item);
+  if (label) block.append(el("span", { text: label + " " }));
+  if (item.drift) block.append(el("span", { class: "badge moved", "data-testid": (prefix || "") + "drift-badge-" + item.id, text: "Upstream moved" }));
+  if (item.checksum_status === "mismatch") block.append(el("span", { class: "badge bad", "data-testid": (prefix || "cat-") + "checksum-badge-" + item.id, text: "Checksum mismatch" }));
+  else if (item.checksum_status === "verified") block.append(el("span", { class: "badge ok", text: "Checksum verified" }));
+  else if (item.checksum_status === "retrying") block.append(el("span", { class: "badge", text: "Checksum retry" }));
+  const input = el("input", { type: "text", "data-testid": (prefix || "") + "revision-input-" + item.id, placeholder: "Commit SHA or digest", value: item.pinned_revision || item.resolved_revision || "" });
+  block.append(input);
+  block.append(el("button", { type: "button", "data-action": "pin-revision", "data-id": item.id, "data-prefix": prefix || "", "data-testid": (prefix || "") + "pin-" + item.id, text: "Pin revision" }));
+  block.append(el("button", { type: "button", "data-action": "unpin-revision", "data-id": item.id, "data-testid": (prefix || "") + "unpin-" + item.id, text: "Unpin" }));
+  block.append(el("button", { type: "button", "data-action": "check-drift", "data-id": item.id, "data-testid": (prefix || "") + "drift-" + item.id, text: "Check upstream drift" }));
+  return block;
+}
+
 function renderQueue() {
   const snap = state.snapshot;
   const list = document.getElementById("queue-list");
   if (!snap) return;
+  const verify = document.getElementById("queue-verify-line");
+  const settings = snap.settings || {};
+  if (verify) {
+    verify.textContent = settings.auto_verify_checksums
+      ? "Auto-verify upstream checksums: on. Max checksum mismatch retries: " + (settings.checksum_max_retries ?? 2) + "."
+      : "Auto-verify upstream checksums: off.";
+  }
+  const arm = document.getElementById("shutdown-armed");
+  if (arm && document.activeElement !== arm) arm.checked = !!settings.shutdown_armed;
   list.textContent = "";
   if (!snap.queue.length) {
     list.append(el("p", { class: "help", text: "The queue is empty." }));
@@ -458,7 +491,15 @@ function renderQueue() {
   }
   snap.queue.forEach((row) => {
     const card = el("article", { class: "queue-row", "data-testid": "queue-row-" + row.id });
-    card.append(el("div", { text: row.name || row.id }));
+    const title = el("div", {});
+    title.append(el("span", { text: row.name || row.id }));
+    if (row.checksum_status === "mismatch") title.append(el("span", { class: "badge bad", "data-testid": "checksum-badge-" + row.id, text: "Checksum mismatch" }));
+    else if (row.checksum_status === "verified") title.append(el("span", { class: "badge ok", text: "Checksum verified" }));
+    else if (row.checksum_status === "retrying") title.append(el("span", { class: "badge", text: "Checksum retry" }));
+    if (row.drift) title.append(el("span", { class: "badge moved", text: "Upstream moved" }));
+    const rev = revisionLabel(row);
+    if (rev) title.append(el("div", { class: "meta", text: rev }));
+    card.append(title);
     card.append(el("div", { text: LABELS[row.status] || row.status }));
     card.append(el("div", { text: formatBytes(row.bytes_done) + " / " + formatBytes(row.bytes_total) }));
     card.append(el("div", { text: formatRate(row.speed_bps) }));
@@ -543,6 +584,20 @@ function fillSettingsOnce() {
   if (updates) updates.checked = !!settings.updates_enabled;
   const interval = document.getElementById("updates-interval");
   if (interval && settings.updates_interval_hours) interval.value = settings.updates_interval_hours;
+  const autoVerify = document.getElementById("auto-verify-checksums");
+  if (autoVerify) autoVerify.checked = settings.auto_verify_checksums !== false;
+  const checksumRetries = document.getElementById("checksum-max-retries");
+  if (checksumRetries && settings.checksum_max_retries != null) checksumRetries.value = settings.checksum_max_retries;
+  const desktop = document.getElementById("desktop-notifications");
+  if (desktop) desktop.checked = settings.desktop_notifications !== false;
+  const webhook = document.getElementById("webhook-url");
+  if (webhook) webhook.value = settings.webhook_url || "";
+  const hook = document.getElementById("post-queue-hook");
+  if (hook) hook.value = settings.post_queue_hook || "none";
+  const command = document.getElementById("post-queue-command");
+  if (command) command.value = settings.post_queue_command || "";
+  const commandOn = document.getElementById("post-queue-command-enabled");
+  if (commandOn) commandOn.checked = !!settings.post_queue_command_enabled;
   const token = document.getElementById("token-status");
   token.textContent = state.snapshot.token_set ? "A token is set in memory." : "No token in memory.";
   state.settingsReady = true;
@@ -554,10 +609,12 @@ function fillSuiteSelects() {
   const license = document.getElementById("license-filter");
   if (suite.options.length) return;
   suite.append(el("option", { value: "all", text: "All suites" }));
+  const batchSuite = document.getElementById("batch-suite");
   state.meta.suites.forEach((row) => {
     const label = "Suite " + row.n + ": " + row.short;
     suite.append(el("option", { value: String(row.n), text: label }));
     addSuite.append(el("option", { value: String(row.n), text: label }));
+    if (batchSuite) batchSuite.append(el("option", { value: String(row.n), text: label }));
   });
   license.append(el("option", { value: "all", text: "All licenses" }));
   state.meta.license_groups.forEach((group) => license.append(el("option", { value: group, text: group })));
@@ -565,10 +622,13 @@ function fillSuiteSelects() {
   const category = document.getElementById("add-repo-category");
   const packCategory = document.getElementById("pack-category");
   const packSuite = document.getElementById("pack-suite");
+  const batchCategory = document.getElementById("batch-category");
   category.append(el("option", { value: "custom", text: "Custom Repos" }));
+  if (batchCategory) batchCategory.append(el("option", { value: "custom", text: "Custom Repos" }));
   (state.meta.categories || []).forEach((row) => {
     if (row.id === "custom") return;
     category.append(el("option", { value: row.id, text: row.label }));
+    if (batchCategory) batchCategory.append(el("option", { value: row.id, text: row.label }));
   });
   packCategory.append(el("option", { value: "all", text: "All categories" }));
   (state.meta.categories || []).forEach((row) => packCategory.append(el("option", { value: row.id, text: row.pill })));
@@ -906,6 +966,13 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     http_engine: document.getElementById("http-engine").value,
     updates_enabled: document.getElementById("updates-enabled").checked,
     updates_interval_hours: Number(document.getElementById("updates-interval").value),
+    auto_verify_checksums: document.getElementById("auto-verify-checksums").checked,
+    checksum_max_retries: Number(document.getElementById("checksum-max-retries").value),
+    desktop_notifications: document.getElementById("desktop-notifications").checked,
+    webhook_url: document.getElementById("webhook-url").value.trim(),
+    post_queue_hook: document.getElementById("post-queue-hook").value,
+    post_queue_command: document.getElementById("post-queue-command").value.trim(),
+    post_queue_command_enabled: document.getElementById("post-queue-command-enabled").checked,
   };
   try {
     await api("/api/settings", jsonOptions(payload));
@@ -969,6 +1036,104 @@ document.getElementById("hash-generate").addEventListener("click", async () => {
     document.getElementById("hash-result").textContent = err.message;
   }
 });
+document.getElementById("add-mode-single").addEventListener("click", () => {
+  document.getElementById("single-add").hidden = false;
+  document.getElementById("batch-panel").hidden = true;
+  document.getElementById("add-mode-single").classList.add("on");
+  document.getElementById("add-mode-batch").classList.remove("on");
+});
+document.getElementById("add-mode-batch").addEventListener("click", () => {
+  document.getElementById("single-add").hidden = true;
+  document.getElementById("batch-panel").hidden = false;
+  document.getElementById("add-mode-batch").classList.add("on");
+  document.getElementById("add-mode-single").classList.remove("on");
+});
+document.getElementById("batch-inspect").addEventListener("click", async () => {
+  const status = document.getElementById("batch-status");
+  status.textContent = "Inspecting...";
+  try {
+    const result = await api("/api/custom/batch-inspect", jsonOptions({ text: document.getElementById("batch-text").value }));
+    renderBatchLines(result.lines || []);
+    status.textContent = result.valid + " valid, " + result.duplicate + " duplicate, " + result.invalid + " invalid.";
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
+document.getElementById("batch-save").addEventListener("click", async () => {
+  const status = document.getElementById("batch-status");
+  try {
+    const result = await api("/api/custom/batch", jsonOptions({
+      text: document.getElementById("batch-text").value,
+      suite: Number(document.getElementById("batch-suite").value || 1),
+      tier: document.getElementById("batch-tier").value,
+      category: document.getElementById("batch-category").value || "custom",
+      queue: true,
+      confirm_space: false,
+    }));
+    renderBatchLines(result.lines || []);
+    status.textContent = "Saved " + (result.saved || []).length + " item(s).";
+    await refreshItems();
+    await refreshSoon();
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
+document.getElementById("shutdown-armed").addEventListener("change", async () => {
+  try {
+    await api("/api/settings", jsonOptions({ shutdown_armed: document.getElementById("shutdown-armed").checked }));
+  } catch (err) {
+    flash(err.message);
+  }
+});
+document.getElementById("notify-test").addEventListener("click", async () => {
+  try {
+    const result = await api("/api/notifications/test", { method: "POST" });
+    document.getElementById("notify-status").textContent = result.summary || "Test notification finished.";
+  } catch (err) {
+    document.getElementById("notify-status").textContent = err.message;
+  }
+});
+document.getElementById("export-manifest").addEventListener("click", () => exportManifest("manifest-result"));
+document.getElementById("export-manifest-settings").addEventListener("click", () => exportManifest("notify-status"));
+document.getElementById("offline-verify").addEventListener("click", async () => {
+  const box = document.getElementById("manifest-result");
+  try {
+    const result = await api("/api/manifest/verify", { method: "POST" });
+    box.textContent = result.ok
+      ? "Offline verify passed (" + result.passed + " files)."
+      : "Offline verify: passed " + result.passed + ", missing " + result.missing + ", mismatch " + result.mismatch + ".";
+  } catch (err) {
+    box.textContent = err.message;
+  }
+});
+
+function renderBatchLines(lines) {
+  const box = document.getElementById("batch-lines");
+  box.textContent = "";
+  (lines || []).forEach((row) => {
+    const card = el("article", { class: "manual-row", "data-testid": "batch-line-" + row.line });
+    card.append(el("strong", { text: row.status }));
+    card.append(el("div", { text: row.raw || "" }));
+    card.append(el("div", { class: "meta", text: row.message || "" }));
+    box.append(card);
+  });
+}
+
+async function exportManifest(statusId) {
+  const box = document.getElementById(statusId);
+  try {
+    const result = await api("/api/manifest/export", { method: "POST" });
+    const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "ARCHIVE-MANIFEST.json";
+    link.click();
+    if (box) box.textContent = "Exported " + (result.item_count || 0) + " items to ARCHIVE-MANIFEST.json.";
+  } catch (err) {
+    if (box) box.textContent = err.message;
+  }
+}
+
 document.getElementById("hash-verify").addEventListener("click", async () => {
   try {
     const result = await api("/api/hash/verify", jsonOptions({ path: document.getElementById("hash-path").value }));
@@ -1019,6 +1184,7 @@ async function queueBodyFromPreset() {
 const STATUS_WORD = { match: "Verified Match", mismatch: "Mismatch", source_ready: "Source Checksum Ready (Not Downloaded Yet)", verify_local: "Verify Local File", local_only: "Local file only", unknown: "No checksum yet" };
 
 async function openPack(packId, computeLocal) {
+  state.openPackId = packId;
   const pack = (state.snapshot.packs || []).find((row) => row.id === packId);
   document.getElementById("pack-modal").hidden = false;
   document.getElementById("pack-modal-title").textContent = pack ? pack.title : "Pack";
@@ -1026,9 +1192,20 @@ async function openPack(packId, computeLocal) {
   body.textContent = "Loading source checksums...";
   const result = await api("/api/packs/" + packId + "/checksums?compute_local=" + (computeLocal ? "true" : "false"), { method: "POST" });
   body.textContent = "";
+  const settings = (state.snapshot && state.snapshot.settings) || {};
+  body.append(el("p", {
+    "data-testid": "pack-verify-status",
+    text: settings.auto_verify_checksums
+      ? "Auto-verify upstream checksums: on. Max checksum mismatch retries: " + (settings.checksum_max_retries ?? 2) + "."
+      : "Auto-verify upstream checksums: off.",
+  }));
+  body.append(el("button", { type: "button", "data-action": "check-drift-pack", "data-id": packId, "data-testid": "pack-check-drift", text: "Check upstream drift" }));
   (result.items || []).forEach((item) => {
+    const known = state.items.find((row) => row.id === item.id) || {};
+    const merged = Object.assign({}, known, item);
     const card = el("article", { class: "manual-row", "data-testid": "pack-item-" + item.id });
     card.append(el("strong", { text: item.name || item.id }));
+    card.append(revisionBlock(merged, "pack-"));
     (item.files || []).forEach((file) => {
       const line = el("div", { class: "meta", text: (file.path || "") + " | " + (STATUS_WORD[file.status] || file.status) + (file.sha256 ? " | source " + file.sha256.slice(0, 12) : "") + (file.local_sha256 ? " | local " + file.local_sha256.slice(0, 12) : "") });
       card.append(line);
@@ -1233,6 +1410,35 @@ document.body.addEventListener("click", async (event) => {
       document.getElementById("installer-log").textContent = "";
     } else if (action === "inspect-pack") {
       await openPack(button.dataset.id);
+    } else if (action === "pin-revision") {
+      const prefix = button.dataset.prefix || "";
+      const input = document.querySelector('[data-testid="' + prefix + 'revision-input-' + id + '"]');
+      const revision = input ? input.value.trim() : "";
+      await api("/api/items/" + id + "/pin-revision", jsonOptions({ revision, pinned: true }));
+      flash("Revision pinned.");
+      await refreshItems();
+      await refreshSoon();
+      if (prefix === "pack-" && state.openPackId) await openPack(state.openPackId);
+    } else if (action === "unpin-revision") {
+      await api("/api/items/" + id + "/pin-revision", jsonOptions({ pinned: false }));
+      flash("Revision unpinned.");
+      await refreshItems();
+      await refreshSoon();
+    } else if (action === "check-drift") {
+      const result = await api("/api/revisions/check-drift", jsonOptions({ item_ids: [id] }));
+      const row = (result.items || [])[0] || {};
+      flash(row.message || "Drift check finished.");
+      await refreshItems();
+      await refreshSoon();
+      const modal = document.getElementById("pack-modal");
+      if (state.openPackId && modal && !modal.hidden) await openPack(state.openPackId);
+    } else if (action === "check-drift-pack") {
+      const pack = (state.snapshot.packs || []).find((row) => row.id === id);
+      const result = await api("/api/revisions/check-drift", jsonOptions({ item_ids: (pack && pack.item_ids) || [] }));
+      flash("Drift check finished. Upstream moved: " + (result.drifted || 0) + ".");
+      await refreshItems();
+      await refreshSoon();
+      await openPack(id);
     } else if (action === "verify-file") {
       await openPack(button.dataset.pack, true);
     } else if (action === "category-pill") {

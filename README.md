@@ -1,6 +1,6 @@
 # Offline AI Archive
 
-Local download manager for Joe South. It queues the 171-item offline AI archive onto `\\GigaNAS\homes\jsouth489\AI Models`, in numbered packs, with resume, speed caps, and hash checks.
+Local download manager for Joe South. It queues the 172-item offline AI archive onto `\\GigaNAS\homes\jsouth489\AI Models`, in numbered packs, with resume, speed caps, and hash checks.
 
 The catalog in `data/catalog.json` is extracted from the verified master list. Repo ids, release asset URLs, and Kiwix URLs are copied, not rewritten.
 
@@ -58,6 +58,14 @@ The top prerequisite buttons install `hf`, `git`, `curl`, or Docker with the pac
 Compared with JDownloader 2, Aria2/Motrix, IDM, Steam, and LM Studio's model downloader, this app includes the controls that matter for a multi-TB archive: concurrency, a global speed cap, live throughput and ETA, queue reorder, pause all / resume all, exponential backoff, a download window, a free-space check, custom URLs, and checksums.
 
 It does not split one HTTP file across multiple connections the way IDM or aria2 can. Hugging Face snapshots and git clones are single streams, and one resumable stream is safer on SMB. Browser capture, captcha solving, and Steam-style game patching are out of scope.
+
+## Version 4
+
+- **Auto-verify upstream checksums** after each download (on by default). The local SHA256 is compared with the Hugging Face LFS SHA256 or GitHub release digest. A mismatch is logged with the expected and actual hashes, the attempt is marked checksum-failed, and the item is re-queued up to the max checksum retries (default 2). When retries are exhausted the item fails with a Checksum mismatch badge and a failure notification.
+- **Pinned revisions.** Each item can store a Hugging Face commit SHA, git commit SHA, or Docker image digest. `hf download` receives `--revision` when a pin is set. The resolved SHA is written to `_archive_state.json` when a download finishes. Check upstream drift flags an Upstream moved badge and does not overwrite the pin.
+- **Air-gapped manifest.** Export Archive Manifest writes `ARCHIVE-MANIFEST.json` and `SHA256SUMS` in the archive folder (also downloaded in the browser). Offline Verify Mode reads that manifest from disk and checks every file size and SHA256 with no network calls.
+- **Overnight alerts.** Desktop notifications (best-effort, no-op when headless) and an optional webhook URL fire when the queue finishes, an item fails for good, or free space auto-pauses the queue. The post-queue hook can be none, webhook_only, a custom command (off until you enable it), or shutdown_when_done (only after the Queue tab arming checkbox is on). Send Test Notification checks the desktop and webhook path.
+- **Batch import.** In Add Repo / Model, Batch Import accepts one Hugging Face repo id, GitHub URL, or direct URL per line, shows valid, duplicate, and invalid lines, then saves and queues the valid ones together.
 
 The speed cap is exact for the built-in Python and curl HTTP downloads. Hugging Face and git jobs are held back by pausing and resuming when their write rate stays above the cap.
 

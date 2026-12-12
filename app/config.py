@@ -26,6 +26,14 @@ DEFAULT_SETTINGS = {
     "http_engine": "auto",
     "updates_enabled": False,
     "updates_interval_hours": 24,
+    "auto_verify_checksums": True,
+    "checksum_max_retries": 2,
+    "desktop_notifications": True,
+    "webhook_url": "",
+    "post_queue_hook": "none",
+    "post_queue_command": "",
+    "post_queue_command_enabled": False,
+    "shutdown_armed": False,
 }
 
 

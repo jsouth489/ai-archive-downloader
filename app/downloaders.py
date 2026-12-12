@@ -36,6 +36,7 @@ class DownloadSpec:
     packages: list[str] = field(default_factory=list)
     docker_image: str | None = None
     http_engine: str = "python"
+    revision: str | None = None
 
 
 @dataclass
@@ -81,6 +82,7 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
         packages=list(item.get("packages") or []),
         docker_image=item.get("docker_image"),
         http_engine=engine,
+        revision=(item.get("pinned_revision") or None),
     )
 
 
@@ -90,6 +92,8 @@ def hf_argv(spec: DownloadSpec) -> list[str]:
         argv.extend(["--include", pattern])
     for pattern in spec.exclude:
         argv.extend(["--exclude", pattern])
+    if spec.revision:
+        argv.extend(["--revision", spec.revision])
     argv.extend(["--local-dir", spec.dest])
     return argv
 
@@ -195,6 +199,14 @@ class RealDownloader:
         if spec.method == "docker":
             env = os.environ.copy()
             return DockerHandle(spec, self.runner, env)
+        if spec.method == "git" and spec.revision:
+            env = os.environ.copy()
+            parent = str(Path(spec.dest).parent)
+            try:
+                Path(parent).mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+            return GitCheckoutHandle(spec, self.runner, env)
         argv = self._argv(spec, limiter)
         env = os.environ.copy()
         if token:
@@ -493,8 +505,70 @@ class FakeHandle(Handle):
                 marker.write_text("offline ai archive placeholder\n", encoding="utf-8")
 
 
+def docker_pull_ref(spec: DownloadSpec) -> str:
+    image = spec.docker_image or ""
+    revision = (spec.revision or "").strip()
+    if not revision:
+        return image
+    if revision.startswith("sha256:"):
+        base = image.split("@")[0]
+        leaf = base.split("/")[-1]
+        if ":" in leaf:
+            base = base.rsplit(":", 1)[0]
+        return f"{base}@{revision}" if base else revision
+    return revision
+
+
+class GitCheckoutHandle(Handle):
+    """Clone a git repo, then check out a pinned commit. One process at a time."""
+
+    def __init__(self, spec: DownloadSpec, runner, env: dict):
+        self.spec = spec
+        self.runner = runner
+        self.env = env
+        self.control = Control()
+        self.logs: list[str] = []
+        git_dir = Path(spec.dest) / ".git"
+        if git_dir.exists():
+            self.phase = "checkout"
+            self._start_checkout()
+        else:
+            self.phase = "clone"
+            self.logs.append(f"git clone {spec.git_url}")
+            self.proc = runner.start(["git", "clone", spec.git_url or "", spec.dest], env)
+
+    def _start_checkout(self) -> None:
+        self.logs.append(f"git checkout {self.spec.revision}")
+        self.proc = self.runner.start(["git", "-C", self.spec.dest, "checkout", self.spec.revision or ""], self.env)
+
+    def pause(self) -> None:
+        self.control.pause.set()
+        self.proc.stop()
+
+    def cancel(self) -> None:
+        self.control.cancel.set()
+        self.proc.stop()
+
+    def poll(self) -> Progress:
+        logs = list(self.logs) + list(getattr(self.proc, "logs", []))
+        if self.control.cancel.is_set():
+            return Progress(cancelled=True, logs=logs, bytes_total=self.spec.bytes_total or None)
+        if self.control.pause.is_set():
+            return Progress(paused=True, logs=logs, bytes_total=self.spec.bytes_total or None)
+        if self.proc.running():
+            return Progress(bytes_total=self.spec.bytes_total or None, logs=logs)
+        if self.proc.returncode() != 0:
+            error = "\n".join(logs[-8:]) or "git failed"
+            return Progress(failed=True, transient=is_transient_error(error), error=error, logs=logs)
+        if self.phase == "clone":
+            self.phase = "checkout"
+            self._start_checkout()
+            return Progress(bytes_total=self.spec.bytes_total or None, logs=self.logs)
+        return Progress(finished=True, bytes_done=self.spec.bytes_total or 1, bytes_total=self.spec.bytes_total or 1, logs=logs + ["finished"])
+
+
 class DockerHandle(Handle):
-    """docker pull, then docker save, using the injected runner."""
+    """docker pull, then docker save, using the injected runner. One stream, then one save."""
 
     def __init__(self, spec: DownloadSpec, runner, env: dict):
         self.spec = spec
@@ -502,8 +576,9 @@ class DockerHandle(Handle):
         self.env = env
         self.control = Control()
         self.phase = "pull"
-        self.logs = [f"docker pull {spec.docker_image}"]
-        self.proc = runner.start(["docker", "pull", spec.docker_image or ""], env)
+        self.ref = docker_pull_ref(spec)
+        self.logs = [f"docker pull {self.ref}"]
+        self.proc = runner.start(["docker", "pull", self.ref], env)
 
     def pause(self) -> None:
         self.control.pause.set()
@@ -529,7 +604,7 @@ class DockerHandle(Handle):
             Path(self.spec.dest).parent.mkdir(parents=True, exist_ok=True)
             self.logs.append(f"docker save -o {self.spec.dest}")
             self.proc = self.runner.start(
-                ["docker", "save", "-o", self.spec.dest, self.spec.docker_image or ""],
+                ["docker", "save", "-o", self.spec.dest, self.ref],
                 self.env,
             )
             return Progress(bytes_total=self.spec.bytes_total or None, logs=self.logs)
