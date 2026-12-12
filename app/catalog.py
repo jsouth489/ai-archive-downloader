@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from app.categories import matches_maker, matches_model, matches_section, search_blob
 from app.util import license_group
 
 
@@ -71,6 +72,9 @@ def filter_items(
     status: str | None = None,
     license_name: str | None = None,
     category: str | None = None,
+    maker: str | None = None,
+    model: str | None = None,
+    section: str | None = None,
     q: str | None = None,
 ) -> list[dict]:
     query = (q or "").strip().lower()
@@ -82,6 +86,12 @@ def filter_items(
                     continue
             elif item.get("category") != category:
                 continue
+        if not matches_maker(item, maker or ""):
+            continue
+        if not matches_model(item, model or ""):
+            continue
+        if not matches_section(item, section or ""):
+            continue
         if suite and suite not in {"all", ""} and str(item["suite"]) != str(suite):
             continue
         if tier and tier not in {"all", ""} and item["tier"] != tier:
@@ -92,18 +102,8 @@ def filter_items(
         current = item_status(item, records.get(item["id"]))
         if status and status not in {"all", ""} and current != status:
             continue
-        if query:
-            hay = " ".join(
-                [
-                    item.get("name") or "",
-                    item.get("src") or "",
-                    item.get("note") or "",
-                    item.get("license") or "",
-                    item.get("download_url") or "",
-                ]
-            ).lower()
-            if query not in hay:
-                continue
+        if query and query not in search_blob(item):
+            continue
         selected.append(item)
     return selected
 

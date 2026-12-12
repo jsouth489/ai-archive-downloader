@@ -96,6 +96,7 @@ ORG_MAKER = {
     "ollama": "Ollama",
     "Comfy-Org": "ComfyUI",
     "vllm-project": "vLLM",
+    "vllm": "vLLM",
     "sgl-project": "SGLang",
     "lmsysorg": "SGLang",
     "open-webui": "Open WebUI",
@@ -139,10 +140,140 @@ ORG_MAKER = {
     "SC117": "SC117",
 }
 
-LLM_MAKERS = ["Qwen", "DeepSeek", "Google Gemma", "Mistral", "Moonshot Kimi", "OpenAI", "Z.ai", "Microsoft", "Meta Llama", "Xiaomi MiMo", "Nanbeige"]
-IMAGE_MAKERS = ["Black Forest Labs", "Qwen", "Alibaba Wan", "NVIDIA", "Lightricks", "MiniMax", "Tencent", "OpenMOSS", "ACE Music"]
-LLM_RUNTIMES = {"llama.cpp", "Ollama", "vLLM", "SGLang", "Open WebUI", "LM Studio", "Unsloth", "LLaMA-Factory"}
-IMAGE_RUNTIMES = {"ComfyUI", "kijai", "Video Helper Suite", "city96", "Lightricks"}
+# Republishers and plugin authors. Their own tools stay attributed to the project.
+# Open weights they host belong to the model maker, not the quantizer.
+QUANTIZER_ORGS = {
+    "unsloth",
+    "unslothai",
+    "bartowski",
+    "ggml-org",
+    "ggerganov",
+    "city96",
+    "kijai",
+    "comfy-org",
+    "mradermacher",
+    "thebloke",
+    "sc117",
+    "lmstudio-community",
+    "tensorblock",
+    "mlx-community",
+    "huggingquants",
+    "second-state",
+    "quantfactory",
+}
+
+QUANTIZER_MAKERS = {
+    "Unsloth",
+    "bartowski",
+    "llama.cpp",
+    "ComfyUI",
+    "city96",
+    "kijai",
+    "SC117",
+    "mradermacher",
+    "ggerganov",
+    "TheBloke",
+}
+
+WEIGHT_CATEGORIES = {"open_weight_model", "encoders_vaes", "config_files"}
+
+# Product line first, then the encoder architecture it may name in parentheses.
+MODEL_SIGNATURES = [
+    (re.compile(r"qwen[\s._-]*image|qwen_image", re.I), "Qwen", "Qwen-Image"),
+    (re.compile(r"flux", re.I), "Black Forest Labs", "FLUX.2"),
+    (re.compile(r"z-image|z_image", re.I), "Alibaba Wan", "Z-Image"),
+    (re.compile(r"wan[\s._-]*2\.2|wan2\.2", re.I), "Alibaba Wan", "Wan 2.2"),
+    (re.compile(r"wan[\s._-]*2\.1|wan2\.1", re.I), "Alibaba Wan", "Wan 2.1"),
+    (re.compile(r"ltx[\s._-]*2\.5", re.I), "Lightricks", "LTX-2.5"),
+    (re.compile(r"ltx[\s._-]*2(?!\.5)", re.I), "Lightricks", "LTX-2"),
+    (re.compile(r"minimax", re.I), "MiniMax", "MiniMax H3"),
+    (re.compile(r"hunyuan", re.I), "Tencent", "HunyuanVideo"),
+    (re.compile(r"ace[\s._-]*step", re.I), "ACE Music", "ACE-Step"),
+    (re.compile(r"ace[\s._-]*music", re.I), "ACE Music", "ACE Music"),
+    (re.compile(r"moss[\s._-]*image", re.I), "OpenMOSS", "MOSS-Image"),
+    (re.compile(r"qwen[\s._-]*2\.5|qwen2\.5|qwen_2\.5", re.I), "Qwen", "Qwen2.5"),
+    (re.compile(r"qwen[\s._-]*3|qwen3|qwen_3", re.I), "Qwen", "Qwen3"),
+    (re.compile(r"qwen[\s._-]*4|qwen4|qwen_4", re.I), "Qwen", "Qwen4"),
+    (re.compile(r"deepseek[\s._-]*ocr", re.I), "DeepSeek", "DeepSeek-OCR"),
+    (re.compile(r"deepseek[\s._-]*r1", re.I), "DeepSeek", "DeepSeek R1"),
+    (re.compile(r"deepseek[\s._-]*v3", re.I), "DeepSeek", "DeepSeek V3"),
+    (re.compile(r"deepseek[\s._-]*v4", re.I), "DeepSeek", "DeepSeek V4"),
+    (re.compile(r"embedding[\s._-]*gemma|embeddinggemma", re.I), "Google Gemma", "EmbeddingGemma"),
+    (re.compile(r"gemma[\s._-]*3(?!\d)", re.I), "Google Gemma", "Gemma 3"),
+    (re.compile(r"gemma[\s._-]*4(?!\d)", re.I), "Google Gemma", "Gemma 4"),
+    (re.compile(r"gpt-oss|gpt oss", re.I), "OpenAI", "gpt-oss"),
+    (re.compile(r"whisper", re.I), "OpenAI", "Whisper"),
+    (re.compile(r"glm[\s._-]*ocr", re.I), "Z.ai", "GLM-OCR"),
+    (re.compile(r"glm[\s._-]*5", re.I), "Z.ai", "GLM-5"),
+    (re.compile(r"kimi", re.I), "Moonshot Kimi", "Kimi K3"),
+    (re.compile(r"devstral", re.I), "Mistral", "Devstral"),
+    (re.compile(r"pixtral", re.I), "Mistral", "Pixtral"),
+    (re.compile(r"mistral", re.I), "Mistral", "Mistral"),
+    (re.compile(r"llama[\s._-]*4(?!\d)", re.I), "Meta Llama", "Llama 4"),
+    (re.compile(r"llama[\s._-]*3(?!\d)", re.I), "Meta Llama", "Llama 3"),
+    (re.compile(r"phi[\s._-]*4(?!\d)", re.I), "Microsoft", "Phi-4"),
+    (re.compile(r"nanbeige", re.I), "Nanbeige", "Nanbeige"),
+    (re.compile(r"mimo", re.I), "Xiaomi MiMo", "MiMo"),
+    (re.compile(r"foundation[\s._-]*sec", re.I), "Foundation Sec", "Foundation-Sec"),
+    (re.compile(r"pplx[\s._-]*decider", re.I), "Perplexity", "pplx-decider"),
+    (re.compile(r"gev[\s._-]*26", re.I), "AutoTrust", "GEV-26B"),
+    (re.compile(r"autotrust", re.I), "AutoTrust", "AutoTrust Decider"),
+    (re.compile(r"\bbge[\s._-]", re.I), "BAAI", "bge"),
+    (re.compile(r"paddleocr", re.I), "PaddlePaddle", "PaddleOCR"),
+    (re.compile(r"ocria", re.I), "LlamaIndex", "OCRia"),
+    (re.compile(r"olmocr", re.I), "Allen AI", "olmOCR"),
+    (re.compile(r"kokoro", re.I), "hexgrad", "Kokoro"),
+    (re.compile(r"parakeet", re.I), "NVIDIA", "Parakeet"),
+    (re.compile(r"voxcpm", re.I), "OpenBMB", "VoxCPM"),
+    (re.compile(r"nomic", re.I), "Nomic", "nomic-embed"),
+]
+
+PROJECT_FAMILIES = [
+    ("qwen code", "Qwen Code"),
+    ("whisper.cpp", "whisper.cpp"),
+    ("llama.cpp", "llama.cpp"),
+    ("paddleocr toolkit", "PaddleOCR toolkit"),
+    ("olmocr toolkit", "olmOCR toolkit"),
+    ("ltx", "LTX-2.5"),
+    ("wanvideo", "Wan 2.2"),
+    ("comfyui", "ComfyUI"),
+    ("ollama", "Ollama"),
+    ("vllm", "vLLM"),
+    ("sglang", "SGLang"),
+    ("opencode", "OpenCode"),
+    ("aider", "Aider"),
+    ("cline", "Cline"),
+    ("roo code", "Roo Code"),
+    ("continue", "Continue"),
+    ("kilo code", "Kilo Code"),
+    ("openhands", "OpenHands"),
+    ("goose", "goose"),
+    ("anyjev", "AnyJev"),
+    ("llama-factory", "LLaMA-Factory"),
+    ("llamafactory", "LLaMA-Factory"),
+    ("open webui", "Open WebUI"),
+    ("lm studio", "LM Studio"),
+    ("unsloth", "Unsloth"),
+    ("paddleocr", "PaddleOCR"),
+    ("olmocr", "olmOCR"),
+    ("7-zip", "7-Zip"),
+    ("cmake", "CMake"),
+    ("visual studio", "Visual Studio"),
+    ("cuda", "CUDA"),
+    ("gpu driver", "NVIDIA driver"),
+    ("git for windows", "Git"),
+    ("wikipedia", "Wikipedia"),
+    ("stack overflow", "Stack Overflow"),
+    ("stack exchange", "Stack Exchange"),
+    ("devdocs", "DevDocs"),
+    ("mdn", "MDN"),
+    ("kiwix", "Kiwix"),
+    ("python", "Python"),
+    ("jev-decision", "jevos"),
+    ("jevos", "jevos"),
+    ("jev", "jevos"),
+    ("clm", "CLM"),
+]
 
 
 def repo_org(src: str) -> str:
@@ -157,54 +288,99 @@ def repo_org(src: str) -> str:
     return ""
 
 
+def _unique(values: list[str]) -> list[str]:
+    seen: list[str] = []
+    for value in values:
+        if value and value not in seen:
+            seen.append(value)
+    return seen
+
+
+def org_maker(org: str) -> str:
+    if not org:
+        return ""
+    return ORG_MAKER.get(org) or ORG_MAKER.get(org.lower()) or ""
+
+
+def signatures(text: str) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for pattern, maker, family in MODEL_SIGNATURES:
+        if pattern.search(text or "") and family not in seen:
+            seen.add(family)
+            found.append((maker, family))
+    return found
+
+
 def model_family(name: str, maker: str) -> str:
+    hits = signatures(name)
+    if hits:
+        return hits[0][1]
+    return maker or "Other"
+
+
+def project_family(name: str, maker: str) -> str:
     lower = (name or "").lower()
-    rules = [
-        ("qwen4", "Qwen4"),
-        ("qwen3", "Qwen3"),
-        ("qwen-image", "Qwen-Image"),
-        ("qwen image", "Qwen-Image"),
-        ("deepseek v4", "DeepSeek V4"),
-        ("deepseek-v4", "DeepSeek V4"),
-        ("gemma 4", "Gemma 4"),
-        ("gpt-oss", "gpt-oss"),
-        ("glm-5", "GLM-5"),
-        ("kimi", "Kimi K3"),
-        ("flux", "FLUX.2"),
-        ("z-image", "Z-Image"),
-        ("wan 2.2", "Wan 2.2"),
-        ("ltx-2", "LTX-2.5"),
-        ("minimax", "MiniMax H3"),
-        ("hunyuan", "HunyuanVideo"),
-        ("whisper", "Whisper"),
-        ("mimo", "MiMo"),
-        ("devstral", "Devstral"),
-        ("nanbeige", "Nanbeige"),
-        ("foundation-sec", "Foundation-Sec"),
-        ("pplx-decider", "pplx-decider"),
-        ("autotrust", "AutoTrust Decider"),
-        ("gev-26", "GEV-26B"),
-        ("bge-", "bge"),
-        ("paddleocr", "PaddleOCR"),
-        ("ocria", "OCRia"),
-        ("olmocr", "olmOCR"),
-        ("llama.cpp", "llama.cpp"),
-        ("ollama", "Ollama"),
-        ("comfyui", "ComfyUI"),
-        ("vllm", "vLLM"),
-        ("sglang", "SGLang"),
-    ]
-    for needle, family in rules:
+    for needle, family in PROJECT_FAMILIES:
         if needle in lower:
             return family
     return maker or "Other"
+
+
+def project_maker(item: dict) -> str:
+    org = repo_org(item.get("src") or "")
+    org_l = org.lower()
+    name = item.get("name") or ""
+    lower = name.lower()
+    src = (item.get("src") or "").lower()
+    if "open webui" in lower or "open-webui" in src:
+        return "Open WebUI"
+    if "7-zip" in lower or "7-zip.org" in src:
+        return "7-Zip"
+    if "lm studio" in lower:
+        return "LM Studio"
+    if org_l in {"city96", "kijai"} and "comfyui" in lower:
+        if re.search(r"wanvideo|wan-video", lower):
+            return "Alibaba Wan"
+        return "ComfyUI"
+    mapped = org_maker(org)
+    if mapped:
+        return mapped
+    if "vllm" in lower or src.startswith("vllm/"):
+        return "vLLM"
+    if "nvidia" in lower:
+        return "NVIDIA"
+    if lower.startswith("python"):
+        return "Python"
+    if "visual studio" in lower:
+        return "Microsoft"
+    if any(token in lower for token in ("kiwix", "wikipedia", "devdocs", "mdn", "stack overflow", "stack exchange")):
+        return "Kiwix"
+    if "jev" in lower:
+        return "jevos"
+    return "Other"
+
+
+def weight_identity(item: dict) -> tuple[tuple[str, str] | None, list[tuple[str, str]]]:
+    """Primary (maker, family) plus other families named in the row itself."""
+    name_hits = signatures(item.get("name") or "")
+    if name_hits:
+        return name_hits[0], name_hits[1:]
+    src_hits = signatures(f"{item.get('src') or ''} {item.get('download_url') or ''}")
+    if src_hits:
+        return src_hits[0], []
+    return None, []
 
 
 def assign_section(item: dict, category: str, maker: str) -> str:
     name = (item.get("name") or "").lower()
     if item.get("custom") and category == "custom":
         return "custom"
-    if item.get("suite") == 3 or "decider" in name or "foundation-sec" in name or maker in {"AutoTrust", "Perplexity", "Foundation Sec"}:
+    # Suite 3 and decider/decide rows are the decision archive. Foundation-Sec is an
+    # open cybersecurity model and stays with the other open weights.
+    if item.get("suite") == 3 or re.search(r"decid", name):
+        return "decision_models"
+    if maker in {"AutoTrust", "Perplexity"} and category == "open_weight_model":
         return "decision_models"
     if category in {"encoders_vaes", "config_files"}:
         return "configs_companions"
@@ -218,56 +394,39 @@ def assign_section(item: dict, category: str, maker: str) -> str:
 
 
 def assign_taxonomy(item: dict) -> dict:
-    """Maker, model family, related links, and hierarchy section."""
+    """Maker, model family, companion links, and hierarchy section.
+
+    Quantizer and mirror orgs (Unsloth, bartowski, ggml-org, Comfy-Org, and the
+    rest of QUANTIZER_ORGS) do not become the maker of an open weight. The row
+    keeps the repo id in ``src``, so text search still finds the quantizer.
+    Companion encoders name both the bundle (FLUX.2, Z-Image, Qwen-Image) and
+    the encoder family (Qwen3, Qwen2.5). Runtimes are not attached to every
+    model maker.
+    """
     category = item.get("category") or assign_category(item)
-    org = repo_org(item.get("src") or "")
-    maker = ORG_MAKER.get(org) or ORG_MAKER.get(org.lower()) or ""
-    name = item.get("name") or ""
-    if not maker:
-        if "lm studio" in name.lower():
-            maker = "LM Studio"
-        elif "nvidia" in name.lower():
-            maker = "NVIDIA"
-        elif name.lower().startswith("python"):
-            maker = "Python"
-        elif "visual studio" in name.lower():
-            maker = "Microsoft"
-        elif "kiwix" in name.lower() or "wikipedia" in name.lower() or "devdocs" in name.lower() or "mdn" in name.lower() or "stack overflow" in name.lower() or "stack exchange" in name.lower():
-            maker = "Kiwix"
-        else:
-            maker = "Other"
-    family = model_family(name, maker)
-    related = [maker]
-    related_models = [family] if family and family != maker else []
-    lower = name.lower()
-    if "qwen" in lower and maker != "Qwen":
-        related.append("Qwen")
-    if "flux" in lower:
-        related.append("Black Forest Labs")
-        if "FLUX.2" not in related_models:
-            related_models.append("FLUX.2")
-    if "z-image" in lower or "z_image" in lower:
-        related.append("Alibaba Wan")
-        related_models.append("Z-Image")
-    if maker in LLM_RUNTIMES or (item.get("method") in {"git", "docker"} and maker in {"OpenCode", "Aider", "Cline", "Roo Code", "Continue", "Kilo Code", "OpenHands", "goose", "Qwen"}):
-        related.extend(LLM_MAKERS)
-    if maker in IMAGE_RUNTIMES or "comfyui" in lower:
-        related.extend(IMAGE_MAKERS)
-    # Stable unique order.
-    seen = []
-    for value in related:
-        if value and value not in seen:
-            seen.append(value)
-    models = []
-    for value in related_models:
-        if value and value not in models:
-            models.append(value)
+    org_l = repo_org(item.get("src") or "").lower()
+    primary, extras = weight_identity(item)
+    if category in WEIGHT_CATEGORIES and primary and (org_l in QUANTIZER_ORGS or not org_maker(repo_org(item.get("src") or ""))):
+        maker, family = primary
+    elif category in WEIGHT_CATEGORIES and primary:
+        maker = org_maker(repo_org(item.get("src") or "")) or primary[0]
+        family = primary[1]
+    else:
+        maker = project_maker(item)
+        family = project_family(item.get("name") or "", maker)
+        extras = []
+    if category in WEIGHT_CATEGORIES and org_l in QUANTIZER_ORGS and not primary:
+        maker = "Other"
+        family = "Other"
+        extras = []
+    related_makers = _unique([maker] + [extra_maker for extra_maker, _family in extras])
+    related_models = _unique([extra_family for _maker, extra_family in extras if extra_family != family])
     section = assign_section(item, category, maker)
     return {
         "maker": maker,
         "model_family": family,
-        "related_makers": seen,
-        "related_models": models,
+        "related_makers": related_makers,
+        "related_models": related_models,
         "section": section,
     }
 
@@ -277,6 +436,37 @@ def matches_maker(item: dict, maker: str) -> bool:
         return True
     names = [item.get("maker") or ""] + list(item.get("related_makers") or [])
     return maker in names
+
+
+def matches_model(item: dict, model: str) -> bool:
+    if not model or model in {"all", ""}:
+        return True
+    if item.get("model_family") == model:
+        return True
+    return model in (item.get("related_models") or [])
+
+
+def matches_section(item: dict, section: str) -> bool:
+    if not section or section in {"all", ""}:
+        return True
+    if section == "custom":
+        return bool(item.get("custom")) or item.get("section") == "custom"
+    return item.get("section") == section
+
+
+def search_blob(item: dict) -> str:
+    parts = [
+        item.get("name"),
+        item.get("src"),
+        item.get("note"),
+        item.get("license"),
+        item.get("download_url"),
+        item.get("maker"),
+        item.get("model_family"),
+    ]
+    parts.extend(item.get("related_makers") or [])
+    parts.extend(item.get("related_models") or [])
+    return " ".join(str(part or "") for part in parts).lower()
 
 
 def suggest_category(info: dict) -> str:

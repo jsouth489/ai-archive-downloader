@@ -211,6 +211,9 @@ def register_routes(app: FastAPI) -> None:
         status: str | None = None,
         license_name: str | None = None,
         category: str | None = None,
+        maker: str | None = None,
+        model: str | None = None,
+        section: str | None = None,
         q: str | None = None,
     ):
         catalog = app.state.catalog
@@ -225,6 +228,9 @@ def register_routes(app: FastAPI) -> None:
             status=status,
             license_name=license_name,
             category=category,
+            maker=maker,
+            model=model,
+            section=section,
             q=q,
         )
         rows = []
@@ -248,12 +254,16 @@ def register_routes(app: FastAPI) -> None:
         return {"items": rows, "count": len(rows)}
 
     @app.get("/api/packs")
-    def packs(category: str | None = None, suite: str | None = None, tier: str | None = None):
+    def packs(category: str | None = None, suite: str | None = None, tier: str | None = None, maker: str | None = None):
+        from app.categories import matches_maker
+
         rows = app.state.queue.snapshot()["packs"]
         items = {item["id"]: item for item in app.state.catalog.all_items(app.state.custom.items())}
         selected = []
         for pack in rows:
             members = [items[item_id] for item_id in pack.get("item_ids") or [] if item_id in items]
+            if maker and maker not in {"all", ""} and not any(matches_maker(item, maker) for item in members):
+                continue
             if category and category not in {"all", ""}:
                 if category == "custom":
                     if not any(item.get("custom") for item in members):

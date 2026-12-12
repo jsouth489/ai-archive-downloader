@@ -33,7 +33,7 @@ State is stored in `_archive_state.json` inside the archive folder.
 
 ## Hierarchy, checksums, and updates
 
-The catalog is a set of collapsible sections: open-weight models by maker, decision models, harnesses, companion files, knowledge bases, installers, and custom repos. Choosing a maker such as Qwen narrows every section to that maker's models, the encoders and files that belong with them, and the runtimes that can serve them.
+The catalog is a set of collapsible sections: open-weight models by maker, decision models, harnesses, companion files, knowledge bases, installers, and custom repos. Choosing a maker such as Qwen narrows the list to that maker's models and the encoders, VAEs, and companion files that belong with them. A GGUF from Unsloth, bartowski, or ggml-org is filed under the model maker. The quantizer name stays in the repo id, so search still finds it.
 
 Each pack can be inspected for upstream SHA256 or Hugging Face LFS checksums, then compared with the file on disk. Settings lists gated packages with links to the Hugging Face token page and each model's license page. Check for Updates looks at the catalog feed and at new releases from the major model makers.
 

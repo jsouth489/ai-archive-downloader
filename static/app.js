@@ -228,12 +228,51 @@ function packMatches(pack) {
   return true;
 }
 
+function syncPackFacets() {
+  const maker = document.getElementById("pack-maker");
+  if (!maker || !state.snapshot) return;
+  const packs = state.snapshot.packs || [];
+  const pool = packs.filter((pack) => {
+    const saved = maker.value;
+    maker.value = "all";
+    const ok = packMatches(pack);
+    maker.value = saved;
+    return ok;
+  });
+  const names = new Set();
+  pool.forEach((pack) => {
+    (pack.item_ids || []).forEach((id) => {
+      const item = state.items.find((row) => row.id === id);
+      if (!item) return;
+      if (item.maker) names.add(item.maker);
+      (item.related_makers || []).forEach((name) => names.add(name));
+    });
+  });
+  const entries = [{ value: "all", label: "All makers (" + pool.length + ")" }];
+  Array.from(names).sort().forEach((name) => {
+    const count = pool.filter((pack) => (pack.item_ids || []).some((id) => {
+      const item = state.items.find((row) => row.id === id);
+      return item && matchesMaker(item, name);
+    })).length;
+    if (count > 0) entries.push({ value: name, label: name + " (" + count + ")" });
+  });
+  replaceOptions(maker, entries, maker.value);
+}
+
 function renderPacks() {
   const snap = state.snapshot;
   const list = document.getElementById("pack-list");
   if (!snap) return;
+  syncPackFacets();
   list.textContent = "";
-  snap.packs.filter(packMatches).forEach((pack) => {
+  const visible = snap.packs.filter(packMatches);
+  const count = document.getElementById("pack-count");
+  if (count) count.textContent = "Showing " + visible.length + " of " + snap.packs.length + " packs";
+  if (!visible.length) {
+    list.append(el("p", { class: "help", text: "No packs match these filters." }));
+    return;
+  }
+  visible.forEach((pack) => {
     const pct = pack.items_total ? Math.round((pack.items_done / pack.items_total) * 100) : 0;
     const title = (pack.number ? String(pack.number).padStart(2, "0") + " " : "Custom ") + pack.title;
     const card = el("article", { class: "card", "data-testid": "pack-" + pack.id });
@@ -257,7 +296,24 @@ function renderPacks() {
   });
 }
 
-function passesFilters(item) {
+function matchesMaker(item, maker) {
+  if (!maker || maker === "all") return true;
+  return item.maker === maker || (item.related_makers || []).includes(maker);
+}
+
+function matchesModel(item, model) {
+  if (!model || model === "all") return true;
+  return item.model_family === model || (item.related_models || []).includes(model);
+}
+
+function matchesSection(item, section) {
+  if (!section || section === "all") return true;
+  if (section === "custom") return !!item.custom || item.section === "custom";
+  return item.section === section;
+}
+
+function passesFilters(item, ignore) {
+  const skip = ignore || {};
   const suite = document.getElementById("suite-filter").value;
   const tier = document.getElementById("tier-filter").value;
   const status = document.getElementById("status-filter").value;
@@ -266,20 +322,22 @@ function passesFilters(item) {
   const maker = document.getElementById("maker-filter") ? document.getElementById("maker-filter").value : "all";
   const model = document.getElementById("model-filter") ? document.getElementById("model-filter").value : "all";
   const section = document.getElementById("section-filter") ? document.getElementById("section-filter").value : "all";
-  if (maker && maker !== "all") {
-    const names = [item.maker].concat(item.related_makers || []);
-    if (!names.includes(maker)) return false;
+  if (!skip.maker && !matchesMaker(item, maker)) return false;
+  if (!skip.model && !matchesModel(item, model)) return false;
+  if (!skip.section && !matchesSection(item, section)) return false;
+  if (!skip.category) {
+    if (state.category === "custom" && !item.custom) return false;
+    if (state.category !== "all" && state.category !== "custom" && item.category !== state.category) return false;
   }
-  if (model && model !== "all" && item.model_family !== model && !(item.related_models || []).includes(model)) return false;
-  if (section && section !== "all" && item.section !== section && !(section === "custom" && item.custom)) return false;
-  if (state.category === "custom" && !item.custom) return false;
-  if (state.category !== "all" && state.category !== "custom" && item.category !== state.category) return false;
-  if (suite !== "all" && String(item.suite) !== suite) return false;
-  if (tier !== "all" && item.tier !== tier) return false;
-  if (license !== "all" && item.license_group !== license && item.license !== license) return false;
-  if (status !== "all" && statusOf(item) !== status) return false;
-  if (query) {
-    const hay = [item.name, item.src, item.note, item.license, item.download_url].join(" ").toLowerCase();
+  if (!skip.suite && suite !== "all" && String(item.suite) !== suite) return false;
+  if (!skip.tier && tier !== "all" && item.tier !== tier) return false;
+  if (!skip.license && license !== "all" && item.license_group !== license && item.license !== license) return false;
+  if (!skip.status && status !== "all" && statusOf(item) !== status) return false;
+  if (!skip.search && query) {
+    const hay = [item.name, item.src, item.note, item.license, item.download_url, item.maker, item.model_family]
+      .concat(item.related_makers || [], item.related_models || [])
+      .join(" ")
+      .toLowerCase();
     if (!hay.includes(query)) return false;
   }
   return true;
@@ -318,7 +376,8 @@ function filtersNarrowed() {
 }
 
 function groupKey(item) {
-  const mode = document.getElementById("group-by").value;
+  const node = document.getElementById("group-by");
+  const mode = node ? node.value : "category";
   if (mode === "suite") return "suite-" + item.suite;
   if (mode === "flat") return "flat";
   return item.category || "open_weight_model";
@@ -334,17 +393,23 @@ function groupLabel(key, sample) {
   return found ? found.label : key;
 }
 
-function renderCategoryBar() {
+function categoryMatches(item, category) {
+  if (!category || category === "all") return true;
+  if (category === "custom") return !!item.custom;
+  return item.category === category;
+}
+
+function renderCategoryBar(pool) {
   const bar = document.getElementById("category-bar");
   if (!bar || !state.meta) return;
+  const rows = pool || state.items;
   bar.textContent = "";
   const pills = [{ id: "all", pill: "All" }].concat(state.meta.categories || []);
   pills.forEach((row) => {
     const count = row.id === "all"
-      ? state.items.length
-      : row.id === "custom"
-        ? state.items.filter((item) => item.custom).length
-        : state.items.filter((item) => item.category === row.id).length;
+      ? rows.length
+      : rows.filter((item) => categoryMatches(item, row.id)).length;
+    if (row.id !== "all" && count === 0 && state.category !== row.id) return;
     const button = el("button", {
       type: "button",
       class: state.category === row.id ? "on" : "",
@@ -402,7 +467,11 @@ function sectionItems(visible, sectionId) {
 
 function renderCatalog() {
   const list = document.getElementById("item-list");
-  const visible = state.items.filter(passesFilters);
+  syncCatalogFacets();
+  const visible = state.items.filter((item) => passesFilters(item));
+  const count = document.getElementById("filter-count");
+  if (count) count.textContent = "Showing " + visible.length + " of " + state.items.length;
+  renderCategoryBar(state.items.filter((item) => passesFilters(item, { category: true })));
   renderBanners(visible);
   list.textContent = "";
   if (!visible.length) {
@@ -637,36 +706,52 @@ function fillSuiteSelects() {
   fillRelationalFilters();
 }
 
-function fillRelationalFilters() {
+function replaceOptions(select, entries, previous) {
+  if (!select) return;
+  const signature = entries.map((entry) => entry.value + "=" + entry.label).join("|");
+  const keep = entries.some((entry) => entry.value === previous) ? previous : "all";
+  if (select.dataset.signature === signature) {
+    select.value = keep;
+    return;
+  }
+  select.dataset.signature = signature;
+  select.textContent = "";
+  entries.forEach((entry) => select.append(el("option", { value: entry.value, text: entry.label })));
+  select.value = keep;
+}
+
+function namedCounts(pool, names, match) {
+  return names.map((name) => ({ value: name, label: name + " (" + pool.filter((item) => match(item, name)).length + ")" }))
+    .filter((entry) => !entry.label.endsWith("(0)"));
+}
+
+function syncCatalogFacets() {
   const maker = document.getElementById("maker-filter");
   const model = document.getElementById("model-filter");
   const section = document.getElementById("section-filter");
-  const packMaker = document.getElementById("pack-maker");
-  if (!maker || !state.items.length) return;
-  const keepMaker = maker.value || "all";
-  const keepModel = model.value || "all";
-  const keepSection = section.value || "all";
-  const keepPack = packMaker.value || "all";
-  maker.textContent = "";
-  model.textContent = "";
-  section.textContent = "";
-  packMaker.textContent = "";
-  const makers = Array.from(new Set(state.items.map((item) => item.maker).filter(Boolean))).sort();
-  const families = Array.from(new Set(state.items.map((item) => item.model_family).filter(Boolean))).sort();
-  maker.append(el("option", { value: "all", text: "All makers" }));
-  packMaker.append(el("option", { value: "all", text: "All makers" }));
-  makers.forEach((name) => {
-    maker.append(el("option", { value: name, text: name }));
-    packMaker.append(el("option", { value: name, text: name }));
+  if (!maker || !model || !section || !state.items.length) return;
+  const upstream = state.items.filter((item) => passesFilters(item, { category: true, maker: true, model: true, section: true }));
+  if (state.category !== "all" && !upstream.some((item) => categoryMatches(item, state.category))) state.category = "all";
+  const afterCategory = state.items.filter((item) => passesFilters(item, { maker: true, model: true, section: true }));
+  const makerNames = Array.from(new Set(afterCategory.flatMap((item) => [item.maker].concat(item.related_makers || [])))).filter(Boolean).sort();
+  const makerEntries = [{ value: "all", label: "All makers (" + afterCategory.length + ")" }].concat(namedCounts(afterCategory, makerNames, matchesMaker));
+  replaceOptions(maker, makerEntries, maker.value);
+  const afterMaker = state.items.filter((item) => passesFilters(item, { model: true, section: true }));
+  const modelNames = Array.from(new Set(afterMaker.flatMap((item) => [item.model_family].concat(item.related_models || [])))).filter(Boolean).sort();
+  const modelEntries = [{ value: "all", label: "All models (" + afterMaker.length + ")" }].concat(namedCounts(afterMaker, modelNames, matchesModel));
+  replaceOptions(model, modelEntries, model.value);
+  const afterModel = state.items.filter((item) => passesFilters(item, { section: true }));
+  const sectionEntries = [{ value: "all", label: "All sections (" + afterModel.length + ")" }];
+  (state.meta.sections || []).forEach((row) => {
+    const count = afterModel.filter((item) => matchesSection(item, row.id)).length;
+    if (count > 0) sectionEntries.push({ value: row.id, label: row.label + " (" + count + ")" });
   });
-  model.append(el("option", { value: "all", text: "All models" }));
-  families.forEach((name) => model.append(el("option", { value: name, text: name })));
-  section.append(el("option", { value: "all", text: "All sections" }));
-  (state.meta.sections || []).forEach((row) => section.append(el("option", { value: row.id, text: row.label })));
-  if ([...maker.options].some((option) => option.value === keepMaker)) maker.value = keepMaker;
-  if ([...model.options].some((option) => option.value === keepModel)) model.value = keepModel;
-  if ([...section.options].some((option) => option.value === keepSection)) section.value = keepSection;
-  if ([...packMaker.options].some((option) => option.value === keepPack)) packMaker.value = keepPack;
+  replaceOptions(section, sectionEntries, section.value);
+}
+
+function fillRelationalFilters() {
+  syncCatalogFacets();
+  syncPackFacets();
 }
 
 function fillPackSelect() {
@@ -938,6 +1023,22 @@ document.getElementById("add-repo-pack").addEventListener("change", () => {
   document.getElementById(id).addEventListener("change", renderCatalog);
 });
 document.getElementById("search").addEventListener("input", renderCatalog);
+document.getElementById("clear-filters").addEventListener("click", () => {
+  state.category = "all";
+  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) node.value = "all";
+  });
+  document.getElementById("search").value = "";
+  renderCatalog();
+});
+document.getElementById("clear-pack-filters").addEventListener("click", () => {
+  ["pack-maker", "pack-category", "pack-suite", "pack-tier"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) node.value = "all";
+  });
+  renderPacks();
+});
 
 document.getElementById("pause-all").addEventListener("click", async () => {
   await api("/api/queue/pause-all", { method: "POST" });
