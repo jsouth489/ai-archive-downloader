@@ -1,2 +1,75 @@
-# ai-archive-downloader
-Local Windows/NAS Offline AI Archive Download Manager with 171 live-verified open-weight models, harnesses, and offline dependencies.
+# Offline AI Archive
+
+Local download manager for Joe South. It queues the 171-item offline AI archive onto `\\GigaNAS\homes\jsouth489\AI Models`, in numbered packs, with resume, speed caps, and hash checks.
+
+The catalog in `data/catalog.json` is extracted from the verified master list. Repo ids, release asset URLs, and Kiwix URLs are copied, not rewritten.
+
+## Windows quickstart
+
+1. Install Python 3.11 or newer from [python.org](https://www.python.org/downloads/) and confirm `python --version` works in PowerShell.
+2. Double-click `start.bat`. The app opens at http://127.0.0.1:8765 and downloads into `\\GigaNAS\homes\jsouth489\AI Models`.
+
+If PowerShell blocks `start.ps1`, run `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
+
+Before a gated download such as LTX-2.5, accept the license on Hugging Face, then either run `hf auth login` or paste a token in Settings. The token stays in memory only. It is not written to the NAS state file, `custom_items.json`, or git.
+
+## What you can do
+
+- Queue a numbered pack, or queue single items. Filter by suite, tier, status, license, and search.
+- `Qwen/Qwen4-35B-A3B` starts marked Started. Mark anything already copied as On NAS.
+- Pause, resume, cancel, retry, and reorder the queue. Pause all and resume all.
+- Set how many downloads run at once, and a global MB/s cap.
+- Limit pulls to a clock window (for example 22:00 to 07:00) or override it.
+- Check free space before a pack starts. The queue pauses when free space drops under the threshold you set.
+- Add a Hugging Face repo, GitHub repo, or direct file URL. Inspect fetches the name, license, gated flag, size, and file list so you can grab a full snapshot or one GGUF. Custom repos are stored in `data/custom_items.json` and mirrored to `custom_items.json` on the NAS, so they survive an app update.
+- Check off manual installers (LM Studio, CUDA, drivers, Python, Git, CMake, 7-Zip, Visual Studio Build Tools).
+- Generate and verify `SHA256SUMS` per folder.
+
+Suite 3 keeps full safetensors. Community GGUF files of those decision models often drop the decision head. Suite 7 and the Wan / LTX / MiniMax / Hunyuan bundles keep text encoders and VAEs with the checkpoint.
+
+Downloads resume: `hf download` continues a partial snapshot, git pulls an existing clone, and HTTP uses range resume (`curl -C -` or a Python range request).
+
+State is stored in `_archive_state.json` inside the archive folder.
+
+## Add a repo
+
+1. Click **Add Repo / Model**.
+2. Paste `org/new-model`, a Hugging Face URL, a GitHub URL, or a direct file URL.
+3. Click **Inspect / Fetch Metadata**.
+4. Choose the full snapshot or one file, pick a suite and a pack (or create a pack), then **Save and queue**.
+5. Edit or delete it later from the same panel. Built-in catalog rows are not editable.
+
+## Feature parity
+
+Compared with JDownloader 2, Aria2/Motrix, IDM, Steam, and LM Studio's model downloader, this app includes the controls that matter for a multi-TB archive: concurrency, a global speed cap, live throughput and ETA, queue reorder, pause all / resume all, exponential backoff, a download window, a free-space check, custom URLs, and checksums.
+
+It does not split one HTTP file across multiple connections the way IDM or aria2 can. Hugging Face snapshots and git clones are single streams, and one resumable stream is safer on SMB. Browser capture, captcha solving, and Steam-style game patching are out of scope.
+
+The speed cap is exact for the built-in Python and curl HTTP downloads. Hugging Face and git jobs are held back by pausing and resuming when their write rate stays above the cap.
+
+## Tests
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+python -m pytest
+```
+
+## Layout on the NAS
+
+```
+\\GigaNAS\homes\jsouth489\AI Models\
+  01-llms\
+  02-coding-security\
+  03-decision-jev\
+  04-ocr-vision\
+  05-rag-embeddings\
+  06-speech-music\
+  07-image\
+  08-video\
+  09-runtimes\
+  10-glue\
+  custom_items.json
+  _archive_state.json
+  SHA256SUMS-INDEX.txt
+```
