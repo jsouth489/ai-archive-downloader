@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background:
@@ -101,6 +102,18 @@ fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0.6rem 0;
 .file { display: flex; flex-direction: row; gap: 0.4rem; align-items: center; color: var(--text); margin: 0.2rem 0; }
 .grow { grid-column: span 1; }
 .file-btn input { display: none; }
+.folder-chip { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.45rem; color: var(--muted); font-size: 0.85rem; }
+.folder-chip span { max-width: 36rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pills { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0 0.7rem; }
+.pills button { border-radius: 999px; }
+.pills button.on { background: var(--copper); color: var(--copper-ink); border-color: transparent; }
+.section-head { width: 100%; text-align: left; margin: 0.35rem 0; }
+.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 1rem; }
+.modal-card { width: min(720px, 100%); max-height: 90vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1rem; }
+.folder-list { max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.folder-list button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+.login-pop, .installer { width: min(1180px, calc(100% - 2rem)); margin: 0.4rem auto; padding: 0.8rem 1rem; }
 @media (max-width: 900px) {
   .grid-2, .grid-3, .filters, .pack-grid, .item-row, .queue-row { grid-template-columns: 1fr; }
   .top { flex-direction: column; align-items: stretch; }

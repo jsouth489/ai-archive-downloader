@@ -12,6 +12,10 @@
       <p class="eyebrow">Joe South</p>
       <h1>Offline AI Archive</h1>
       <p class="sub" id="base-line">Local download manager for the NAS archive.</p>
+      <div class="folder-chip">
+        <span id="header-folder" data-testid="header-folder">Archive folder</span>
+        <button type="button" id="header-choose-folder" data-testid="choose-folder">Choose Folder</button>
+      </div>
     </div>
     <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open">Add Repo / Model</button>
   </header>
@@ -43,6 +47,9 @@
         <label>Suite
           <select id="add-repo-suite" data-testid="add-repo-suite"></select>
         </label>
+        <label>Category
+          <select id="add-repo-category" data-testid="add-repo-category"></select>
+        </label>
         <label>Tier
           <select id="add-repo-tier" data-testid="add-repo-tier">
             <option value="opt">Optional</option>
@@ -66,6 +73,44 @@
   </section>
 
   <section id="prereq-bar" class="prereqs" data-testid="prereq-bar"></section>
+  <section id="login-popover" class="panel login-pop" data-testid="login-popover" hidden>
+    <p>Paste a Hugging Face token for gated repos such as LTX-2.5. It stays in memory only.</p>
+    <div class="row">
+      <input id="login-token" data-testid="login-token" type="password" autocomplete="off" placeholder="hf_...">
+      <button type="button" id="login-use" data-testid="login-use">Use token</button>
+      <button type="button" id="login-recheck" data-testid="login-recheck">Re-check login</button>
+      <button type="button" id="login-close" data-testid="login-close">Close</button>
+    </div>
+    <p id="login-status" data-testid="login-status"></p>
+  </section>
+  <section id="installer-drawer" class="panel installer" data-testid="installer-drawer" hidden>
+    <p id="installer-status" data-testid="installer-status"></p>
+    <pre id="installer-log" data-testid="installer-log"></pre>
+  </section>
+  <div id="folder-modal" class="modal" data-testid="folder-modal" hidden>
+    <div class="modal-card">
+      <div class="panel-head">
+        <h2>Choose archive folder</h2>
+        <button type="button" id="folder-close" data-testid="folder-close">Close</button>
+      </div>
+      <div id="folder-crumbs" data-testid="folder-crumbs" class="crumbs"></div>
+      <div id="folder-roots" data-testid="folder-roots" class="row"></div>
+      <div class="row">
+        <input id="folder-search" data-testid="folder-search" type="search" placeholder="Filter folders">
+      </div>
+      <div id="folder-list" data-testid="folder-list" class="folder-list"></div>
+      <p id="folder-free" data-testid="folder-free" class="meta"></p>
+      <div class="row">
+        <input id="folder-new-name" data-testid="folder-new-name" type="text" placeholder="New folder name">
+        <button type="button" id="folder-mkdir" data-testid="folder-mkdir">Create folder</button>
+      </div>
+      <div class="row">
+        <button type="button" class="primary" id="folder-select" data-testid="folder-select">Select This Folder</button>
+        <button type="button" id="folder-native" data-testid="native-picker">Native OS Picker</button>
+      </div>
+      <p id="folder-message" data-testid="folder-message" class="meta"></p>
+    </div>
+  </div>
   <section id="stats" class="stats" data-testid="stats"></section>
   <p id="flash" data-testid="flash" class="flash" hidden></p>
   <p id="space-result" data-testid="space-result" class="flash" hidden></p>
@@ -83,17 +128,36 @@
   <main>
     <section data-view="packs">
       <p class="help">Packs are numbered so you can pull a few at a time. Frontier weights each have their own pack. Companion encoders and VAEs stay in the same pack.</p>
+      <div class="filters">
+        <label>Category <select id="pack-category" data-testid="pack-category"></select></label>
+        <label>Suite <select id="pack-suite" data-testid="pack-suite"></select></label>
+        <label>Tier <select id="pack-tier" data-testid="pack-tier">
+          <option value="all">All tiers</option>
+          <option value="core">Core</option>
+          <option value="crown">Crown</option>
+          <option value="opt">Optional</option>
+        </select></label>
+      </div>
       <div id="pack-list" data-testid="pack-list" class="pack-grid"></div>
       <details>
-        <summary>Folder layout and unverified notes</summary>
+        <summary>Folder layout</summary>
         <pre id="folder-tree" data-testid="folder-tree"></pre>
-        <div id="unverified" data-testid="unverified"></div>
       </details>
     </section>
 
     <section data-view="catalog" hidden>
       <div id="gguf-banner" class="banner" data-testid="gguf-trap" hidden></div>
       <div id="companion-banner" class="banner" data-testid="companion-warning" hidden></div>
+      <div id="category-bar" class="pills" data-testid="category-bar"></div>
+      <div class="row">
+        <label>Group by
+          <select id="group-by" data-testid="group-by">
+            <option value="category">Category</option>
+            <option value="suite">Suite</option>
+            <option value="flat">Flat</option>
+          </select>
+        </label>
+      </div>
       <div class="filters">
         <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
         <label>Tier <select id="tier-filter" data-testid="tier-filter">
@@ -152,6 +216,8 @@
           <input id="base-dir" data-testid="base-dir" type="text">
         </label>
         <div class="row end">
+          <button type="button" id="browse-folder" data-testid="browse-folder">Browse / Choose Folder</button>
+          <button type="button" id="settings-native-picker" data-testid="settings-native-picker">Native OS Picker</button>
           <button type="button" id="save-base" data-testid="save-base">Save folder</button>
         </div>
         <label>Max simultaneous downloads

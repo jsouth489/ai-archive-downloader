@@ -8,6 +8,10 @@ const state = {
   editingId: null,
   confirmDuplicate: false,
   pendingQueue: null,
+  category: "all",
+  openSections: {},
+  folderPath: "",
+  installTimer: null,
 };
 
 const LABELS = {
@@ -139,6 +143,8 @@ function renderStats() {
   ];
   bits.forEach((text) => node.append(el("span", { class: "chip", text })));
   document.getElementById("base-line").textContent = "Archive folder: " + snap.base_dir;
+  const headerFolder = document.getElementById("header-folder");
+  if (headerFolder) headerFolder.textContent = snap.base_dir;
   const schedule = document.getElementById("schedule-line");
   if (schedule) schedule.textContent = (snap.schedule && snap.schedule.message) || "";
   if (snap.disk && snap.disk.hold) flash(snap.disk.message);
@@ -150,33 +156,44 @@ function renderPrereqs() {
   bar.textContent = "";
   if (!snap || !snap.prereqs) return;
   const order = [
-    ["hf", "hf CLI"],
-    ["git", "git"],
-    ["curl", "curl"],
-    ["docker", "docker"],
-    ["hf_login", "HF login"],
+    ["hf", "hf CLI", "Install hf CLI"],
+    ["git", "git", "Install git"],
+    ["curl", "curl", "Install curl"],
+    ["docker", "docker", "Install docker"],
+    ["hf_login", "HF login", "HF login"],
   ];
-  order.forEach(([key, label]) => {
+  order.forEach(([key, label, missingLabel]) => {
     const row = snap.prereqs[key];
     if (!row) return;
     const ok = !!row.ok;
     const extra = row.optional ? " (optional)" : "";
-    const chip = el("span", { class: ok ? "chip ok" : "chip bad", "data-testid": "prereq-" + key });
-    chip.append(el("span", { text: label + (ok ? ": ready" : ": missing") + extra }));
-    if (!ok && row.fix) {
-      const copy = el("button", { type: "button", "data-action": "copy-fix", "data-fix": row.fix, text: "Copy fix" });
-      chip.append(document.createTextNode(" "));
-      chip.append(copy);
-    }
+    const text = ok ? label + ": ready" + extra : missingLabel + extra;
+    const chip = el("button", {
+      type: "button",
+      class: ok ? "chip ok" : "chip bad",
+      "data-testid": "prereq-" + key,
+      "data-action": "prereq-click",
+      "data-tool": key,
+      text: text,
+    });
     bar.append(chip);
   });
-  if (snap.prereqs.hf && !snap.prereqs.hf.ok) {
-    bar.append(el("button", { type: "button", "data-action": "install-hf", "data-testid": "install-hf", text: "Install hf CLI" }));
-  }
   const login = snap.prereqs.hf_login;
   if (login && login.detail) {
     bar.append(el("span", { class: "chip", text: login.detail }));
   }
+}
+
+function packMatches(pack) {
+  const category = document.getElementById("pack-category").value;
+  const suite = document.getElementById("pack-suite").value;
+  const tier = document.getElementById("pack-tier").value;
+  const members = (pack.item_ids || []).map((id) => state.items.find((item) => item.id === id)).filter(Boolean);
+  if (category === "custom" && !members.some((item) => item.custom)) return false;
+  if (category !== "all" && category !== "custom" && !members.some((item) => item.category === category)) return false;
+  if (suite !== "all" && String(pack.suite || "") !== suite) return false;
+  if (tier !== "all" && !members.some((item) => item.tier === tier)) return false;
+  return true;
 }
 
 function renderPacks() {
@@ -184,7 +201,7 @@ function renderPacks() {
   const list = document.getElementById("pack-list");
   if (!snap) return;
   list.textContent = "";
-  snap.packs.forEach((pack) => {
+  snap.packs.filter(packMatches).forEach((pack) => {
     const pct = pack.items_total ? Math.round((pack.items_done / pack.items_total) * 100) : 0;
     const title = (pack.number ? String(pack.number).padStart(2, "0") + " " : "Custom ") + pack.title;
     const card = el("article", { class: "card", "data-testid": "pack-" + pack.id });
@@ -213,6 +230,8 @@ function passesFilters(item) {
   const status = document.getElementById("status-filter").value;
   const license = document.getElementById("license-filter").value;
   const query = document.getElementById("search").value.trim().toLowerCase();
+  if (state.category === "custom" && !item.custom) return false;
+  if (state.category !== "all" && state.category !== "custom" && item.category !== state.category) return false;
   if (suite !== "all" && String(item.suite) !== suite) return false;
   if (tier !== "all" && item.tier !== tier) return false;
   if (license !== "all" && item.license_group !== license && item.license !== license) return false;
@@ -240,18 +259,59 @@ function renderBanners(visible) {
   } else companion.hidden = true;
 }
 
-function renderCatalog() {
-  const list = document.getElementById("item-list");
-  const visible = state.items.filter(passesFilters);
-  renderBanners(visible);
-  list.textContent = "";
-  if (!visible.length) {
-    list.append(el("p", { class: "help", text: "No items match these filters." }));
-    return;
+function filtersNarrowed() {
+  const search = document.getElementById("search").value.trim();
+  return state.category !== "all"
+    || document.getElementById("suite-filter").value !== "all"
+    || document.getElementById("tier-filter").value !== "all"
+    || document.getElementById("status-filter").value !== "all"
+    || document.getElementById("license-filter").value !== "all"
+    || search.length > 0;
+}
+
+function groupKey(item) {
+  const mode = document.getElementById("group-by").value;
+  if (mode === "suite") return "suite-" + item.suite;
+  if (mode === "flat") return "flat";
+  return item.category || "open_weight_model";
+}
+
+function groupLabel(key, sample) {
+  if (key === "flat") return "All matching items";
+  if (key.startsWith("suite-")) {
+    const suite = (state.meta.suites || []).find((row) => String(row.n) === key.slice(6));
+    return suite ? "Suite " + suite.n + ": " + suite.short : key;
   }
-  visible.forEach((item) => {
-    const status = statusOf(item);
-    const row = el("article", { class: "item-row", "data-testid": "item-" + item.id });
+  const found = (state.meta.categories || []).find((row) => row.id === key);
+  return found ? found.label : key;
+}
+
+function renderCategoryBar() {
+  const bar = document.getElementById("category-bar");
+  if (!bar || !state.meta) return;
+  bar.textContent = "";
+  const pills = [{ id: "all", pill: "All" }].concat(state.meta.categories || []);
+  pills.forEach((row) => {
+    const count = row.id === "all"
+      ? state.items.length
+      : row.id === "custom"
+        ? state.items.filter((item) => item.custom).length
+        : state.items.filter((item) => item.category === row.id).length;
+    const button = el("button", {
+      type: "button",
+      class: state.category === row.id ? "on" : "",
+      "data-testid": "category-pill-" + row.id,
+      "data-action": "category-pill",
+      "data-category": row.id,
+      text: row.pill + " (" + count + ")",
+    });
+    bar.append(button);
+  });
+}
+
+function renderItemRow(item) {
+  const status = statusOf(item);
+  const row = el("article", { class: "item-row", "data-testid": "item-" + item.id });
     const title = el("div", {});
     title.append(el("strong", { text: item.name }));
     if (item.started) title.append(document.createTextNode(" "));
@@ -281,8 +341,46 @@ function renderCatalog() {
     }
     actions.append(el("button", { type: "button", "data-action": "command", "data-id": item.id, text: "Command" }));
     actions.append(el("button", { type: "button", "data-action": "folder", "data-id": item.id, text: "Folder" }));
+    actions.append(el("button", { type: "button", "data-action": "check-latest", "data-id": item.id, text: "Check Latest Version & Size" }));
     row.append(actions);
-    list.append(row);
+    return row;
+}
+
+function renderCatalog() {
+  const list = document.getElementById("item-list");
+  const visible = state.items.filter(passesFilters);
+  renderBanners(visible);
+  renderCategoryBar();
+  list.textContent = "";
+  if (!visible.length) {
+    list.append(el("p", { class: "help", text: "No items match these filters." }));
+    return;
+  }
+  const mode = document.getElementById("group-by").value;
+  if (mode === "flat") {
+    visible.forEach((item) => list.append(renderItemRow(item)));
+    return;
+  }
+  const groups = new Map();
+  visible.forEach((item) => {
+    const key = groupKey(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  });
+  const forceOpen = filtersNarrowed();
+  groups.forEach((rows, key) => {
+    const gb = rows.reduce((sum, item) => sum + Number(item.gb || 0), 0);
+    const open = forceOpen || !!state.openSections[key];
+    const head = el("button", {
+      type: "button",
+      class: "section-head",
+      "data-testid": "category-section-" + key,
+      "data-action": "toggle-section",
+      "data-section": key,
+      text: (open ? "Hide " : "Show ") + groupLabel(key, rows[0]) + " (" + rows.length + " items, " + gb.toFixed(1) + " GB)",
+    });
+    list.append(head);
+    if (open) rows.forEach((item) => list.append(renderItemRow(item)));
   });
 }
 
@@ -335,6 +433,7 @@ function renderManual() {
     } else {
       row.append(el("div", { class: "meta", text: item.src }));
     }
+    row.append(el("button", { type: "button", "data-action": "check-latest", "data-id": item.id, text: "Check Latest Version & Size" }));
     list.append(row);
   });
 }
@@ -396,11 +495,18 @@ function fillSuiteSelects() {
   license.append(el("option", { value: "all", text: "All licenses" }));
   state.meta.license_groups.forEach((group) => license.append(el("option", { value: group, text: group })));
   document.getElementById("folder-tree").textContent = state.meta.folder_tree || "";
-  const notes = document.getElementById("unverified");
-  notes.textContent = "";
-  (state.meta.unverified || []).forEach((row) => {
-    notes.append(el("p", { text: row.item + ": " + row.finding }));
+  const category = document.getElementById("add-repo-category");
+  const packCategory = document.getElementById("pack-category");
+  const packSuite = document.getElementById("pack-suite");
+  category.append(el("option", { value: "custom", text: "Custom Repos" }));
+  (state.meta.categories || []).forEach((row) => {
+    if (row.id === "custom") return;
+    category.append(el("option", { value: row.id, text: row.label }));
   });
+  packCategory.append(el("option", { value: "all", text: "All categories" }));
+  (state.meta.categories || []).forEach((row) => packCategory.append(el("option", { value: row.id, text: row.pill })));
+  packSuite.append(el("option", { value: "all", text: "All suites" }));
+  state.meta.suites.forEach((row) => packSuite.append(el("option", { value: String(row.n), text: "Suite " + row.n + ": " + row.short })));
 }
 
 function fillPackSelect() {
@@ -478,6 +584,7 @@ async function inspectQuery() {
     document.getElementById("add-repo-size").value = result.gb || 0;
     document.getElementById("add-repo-gated").checked = !!result.gated;
     document.getElementById("add-repo-warnings").textContent = (result.warnings || []).join(" ");
+    if (result.suggested_category) document.getElementById("add-repo-category").value = result.suggested_category;
     renderFiles(result.files || [], result.preferred_file);
     document.getElementById("add-repo-anyway").hidden = true;
   } catch (err) {
@@ -500,6 +607,7 @@ function customBody(queue) {
     name: document.getElementById("add-repo-name").value,
     suite: Number(document.getElementById("add-repo-suite").value || 1),
     tier: document.getElementById("add-repo-tier").value,
+    category: document.getElementById("add-repo-category").value || "custom",
     method,
     src: info.src || document.getElementById("add-repo-query").value.trim(),
     license: document.getElementById("add-repo-license").value,
@@ -631,6 +739,7 @@ function editCustom(id) {
   document.getElementById("add-repo-gated").checked = !!item.gated;
   document.getElementById("add-repo-suite").value = String(item.suite);
   document.getElementById("add-repo-tier").value = item.tier || "opt";
+  document.getElementById("add-repo-category").value = item.category || "custom";
   fillPackSelect();
   if (item.pack_id) document.getElementById("add-repo-pack").value = item.pack_id;
   renderFiles(item.known_files || [], (item.include || [])[0]);
@@ -790,13 +899,157 @@ async function queueBodyFromPreset() {
   }
 }
 
+["pack-category", "pack-suite", "pack-tier", "group-by"].forEach((id) => {
+  const node = document.getElementById(id);
+  if (node) node.addEventListener("change", () => {
+    if (id === "group-by" || id.startsWith("pack-")) {
+      if (id.startsWith("pack-")) renderPacks();
+      else renderCatalog();
+    }
+  });
+});
+
+document.getElementById("header-choose-folder").addEventListener("click", () => openFolderBrowser(""));
+document.getElementById("browse-folder").addEventListener("click", () => openFolderBrowser(document.getElementById("base-dir").value));
+document.getElementById("folder-close").addEventListener("click", () => { document.getElementById("folder-modal").hidden = true; });
+document.getElementById("folder-search").addEventListener("input", () => loadFolder(state.folderPath));
+document.getElementById("folder-mkdir").addEventListener("click", createFolder);
+document.getElementById("folder-select").addEventListener("click", selectFolder);
+document.getElementById("folder-native").addEventListener("click", nativePicker);
+document.getElementById("settings-native-picker").addEventListener("click", nativePicker);
+document.getElementById("login-close").addEventListener("click", () => { document.getElementById("login-popover").hidden = true; });
+document.getElementById("login-use").addEventListener("click", async () => {
+  const result = await api("/api/auth/token", jsonOptions({ token: document.getElementById("login-token").value }));
+  document.getElementById("login-token").value = "";
+  document.getElementById("login-status").textContent = result.token_set ? "A token is set in memory." : "No token in memory.";
+  await refreshSoon();
+});
+document.getElementById("login-recheck").addEventListener("click", async () => {
+  await api("/api/prereqs");
+  await refreshSoon();
+  document.getElementById("login-status").textContent = "Login check refreshed.";
+});
+
+async function openFolderBrowser(path) {
+  document.getElementById("folder-modal").hidden = false;
+  document.getElementById("folder-message").textContent = "";
+  await loadFolder(path || "");
+}
+
+async function loadFolder(path) {
+  state.folderPath = path || "";
+  const query = document.getElementById("folder-search").value || "";
+  const result = await api("/api/fs/browse?path=" + encodeURIComponent(state.folderPath) + "&q=" + encodeURIComponent(query));
+  state.folderPath = result.path || "";
+  const crumbs = document.getElementById("folder-crumbs");
+  crumbs.textContent = "";
+  (result.breadcrumbs || []).forEach((crumb) => {
+    crumbs.append(el("button", { type: "button", "data-action": "folder-go", "data-path": crumb.path, text: crumb.name }));
+  });
+  const roots = document.getElementById("folder-roots");
+  roots.textContent = "";
+  (result.roots || []).forEach((root) => {
+    roots.append(el("button", { type: "button", "data-action": "folder-go", "data-path": root.path, text: root.label }));
+  });
+  const list = document.getElementById("folder-list");
+  list.textContent = "";
+  if (result.parent) {
+    list.append(el("button", { type: "button", "data-action": "folder-go", "data-path": result.parent, text: "Up" }));
+  }
+  (result.dirs || []).forEach((dir) => {
+    list.append(el("button", { type: "button", "data-action": "folder-go", "data-path": dir.path, text: dir.name }));
+  });
+  document.getElementById("folder-free").textContent = result.free_bytes == null ? "Free space unavailable for this path." : "Free space: " + formatBytes(result.free_bytes);
+}
+
+async function createFolder() {
+  try {
+    const created = await api("/api/fs/mkdir", jsonOptions({ path: state.folderPath, name: document.getElementById("folder-new-name").value }));
+    document.getElementById("folder-new-name").value = "";
+    await loadFolder(created.path);
+  } catch (err) {
+    document.getElementById("folder-message").textContent = err.message;
+  }
+}
+
+async function selectFolder() {
+  const path = state.folderPath;
+  if (!path) {
+    document.getElementById("folder-message").textContent = "Open a folder first.";
+    return;
+  }
+  await api("/api/base-dir", jsonOptions({ path }));
+  document.getElementById("base-dir").value = path;
+  document.getElementById("folder-modal").hidden = true;
+  state.settingsReady = true;
+  flash("Archive folder saved.");
+  await refreshSoon();
+}
+
+async function nativePicker() {
+  const result = await api("/api/fs/native-picker", { method: "POST" });
+  if (result.ok && result.path) {
+    state.folderPath = result.path;
+    document.getElementById("base-dir").value = result.path;
+    await api("/api/base-dir", jsonOptions({ path: result.path }));
+    document.getElementById("folder-modal").hidden = true;
+    flash("Archive folder saved.");
+    await refreshSoon();
+    return;
+  }
+  await openFolderBrowser(document.getElementById("base-dir").value || "");
+  document.getElementById("folder-message").textContent = result.message || "Native picker is unavailable. Use the folder browser.";
+}
+
+async function startInstall(tool) {
+  const drawer = document.getElementById("installer-drawer");
+  drawer.hidden = false;
+  document.getElementById("installer-status").textContent = "Starting " + tool + " install...";
+  document.getElementById("installer-log").textContent = "";
+  const job = await api("/api/prereqs/install", jsonOptions({ tool }));
+  showInstallJob(job);
+  if (state.installTimer) clearInterval(state.installTimer);
+  state.installTimer = setInterval(async () => {
+    const current = await api("/api/prereqs/jobs/" + job.id);
+    showInstallJob(current);
+    if (current.status !== "running") {
+      clearInterval(state.installTimer);
+      await refreshSoon();
+    }
+  }, 800);
+}
+
+function showInstallJob(job) {
+  document.getElementById("installer-status").textContent = job.tool + ": " + job.status + (job.command ? " (" + job.command + ")" : "") + (job.next_action ? " " + job.next_action : "");
+  document.getElementById("installer-log").textContent = job.log || "";
+}
+
 document.body.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const action = button.dataset.action;
   const id = button.dataset.id;
   try {
-    if (action === "queue-pack") await queueBody({ pack_id: id });
+    if (action === "prereq-click") {
+      if (button.dataset.tool === "hf_login") document.getElementById("login-popover").hidden = false;
+      else await startInstall(button.dataset.tool);
+    } else if (action === "category-pill") {
+      state.category = button.dataset.category;
+      renderCatalog();
+    } else if (action === "toggle-section") {
+      const key = button.dataset.section;
+      state.openSections[key] = !state.openSections[key];
+      renderCatalog();
+    } else if (action === "folder-go") {
+      document.getElementById("folder-search").value = "";
+      await loadFolder(button.dataset.path || "");
+    } else if (action === "check-latest") {
+      const result = await api("/api/items/" + id + "/check-latest", { method: "POST" });
+      const box = document.getElementById("command-output");
+      box.hidden = false;
+      box.textContent = result.message || "";
+      flash(result.message || "");
+    } else if (action === "queue-pack") await queueBody({ pack_id: id });
     else if (action === "queue-item") await queueBody({ item_ids: [id] });
     else if (action === "space-pack") {
       const result = await api("/api/preflight?pack_id=" + encodeURIComponent(id));
