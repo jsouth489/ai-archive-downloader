@@ -154,41 +154,73 @@ function renderPrereqs() {
   const snap = state.snapshot;
   const bar = document.getElementById("prereq-bar");
   bar.textContent = "";
+  bar.className = "prereq-row";
   if (!snap || !snap.prereqs) return;
-  const order = [
-    ["hf", "hf CLI", "Install hf CLI"],
-    ["git", "git", "Install git"],
-    ["curl", "curl", "Install curl"],
-    ["docker", "docker", "Install docker"],
-    ["hf_login", "HF login", "HF login"],
+  const tools = [
+    ["hf", "hf CLI"],
+    ["git", "git"],
+    ["curl", "curl"],
+    ["docker", "docker"],
   ];
-  order.forEach(([key, label, missingLabel]) => {
+  tools.forEach(([key, label]) => {
     const row = snap.prereqs[key];
     if (!row) return;
     const ok = !!row.ok;
-    const extra = row.optional ? " (optional)" : "";
-    const text = ok ? label + ": ready" + extra : missingLabel + extra;
-    const chip = el("button", {
+    const extra = row.optional ? " optional" : "";
+    const pill = el("button", {
       type: "button",
-      class: ok ? "chip ok" : "chip bad",
+      class: ok ? "pill ok" : "pill bad",
       "data-testid": "prereq-" + key,
-      "data-action": "prereq-click",
+      "data-action": "prereq-info",
       "data-tool": key,
-      text: text,
+      "data-path": row.path || "",
+      text: ok ? label + ": ready" + extra : label + ": missing" + extra,
     });
-    bar.append(chip);
+    bar.append(pill);
+    if (!ok) {
+      bar.append(el("button", {
+        type: "button",
+        class: "pill-action",
+        "data-testid": "install-now-" + key,
+        "data-action": "install-now",
+        "data-tool": key,
+        text: "Install Now",
+      }));
+    }
   });
-  const login = snap.prereqs.hf_login;
-  if (login && login.detail) {
-    bar.append(el("span", { class: "chip", text: login.detail }));
+  const login = snap.prereqs.hf_login || {};
+  bar.append(el("button", {
+    type: "button",
+    class: login.ok ? "pill ok" : "pill bad",
+    "data-testid": "prereq-hf_login",
+    "data-action": "open-login",
+    text: login.ok ? "HF login: ready" : "HF login: missing",
+  }));
+  if (!login.ok) {
+    bar.append(el("button", {
+      type: "button",
+      class: "pill-action",
+      "data-testid": "set-token",
+      "data-action": "open-login",
+      text: "Set Token / Log In",
+    }));
+    bar.append(el("a", {
+      href: "https://huggingface.co/settings/tokens",
+      target: "_blank",
+      rel: "noopener",
+      "data-testid": "hf-token-top-link",
+      text: "Get a token on Hugging Face",
+    }));
   }
 }
 
 function packMatches(pack) {
+  const maker = document.getElementById("pack-maker") ? document.getElementById("pack-maker").value : "all";
   const category = document.getElementById("pack-category").value;
   const suite = document.getElementById("pack-suite").value;
   const tier = document.getElementById("pack-tier").value;
   const members = (pack.item_ids || []).map((id) => state.items.find((item) => item.id === id)).filter(Boolean);
+  if (maker && maker !== "all" && !members.some((item) => (item.maker === maker) || (item.related_makers || []).includes(maker))) return false;
   if (category === "custom" && !members.some((item) => item.custom)) return false;
   if (category !== "all" && category !== "custom" && !members.some((item) => item.category === category)) return false;
   if (suite !== "all" && String(pack.suite || "") !== suite) return false;
@@ -217,6 +249,7 @@ function renderPacks() {
     bar.append(fill);
     card.append(bar);
     const actions = el("div", { class: "actions" });
+    actions.append(el("button", { type: "button", "data-action": "inspect-pack", "data-id": pack.id, "data-testid": "inspect-pack-" + pack.id, text: "Inspect Pack & Checksums" }));
     actions.append(el("button", { type: "button", "data-action": "queue-pack", "data-id": pack.id, "data-testid": "queue-pack-" + pack.id, text: "Queue pack" }));
     actions.append(el("button", { type: "button", "data-action": "space-pack", "data-id": pack.id, "data-testid": "space-pack-" + pack.id, text: "Check space" }));
     card.append(actions);
@@ -230,6 +263,15 @@ function passesFilters(item) {
   const status = document.getElementById("status-filter").value;
   const license = document.getElementById("license-filter").value;
   const query = document.getElementById("search").value.trim().toLowerCase();
+  const maker = document.getElementById("maker-filter") ? document.getElementById("maker-filter").value : "all";
+  const model = document.getElementById("model-filter") ? document.getElementById("model-filter").value : "all";
+  const section = document.getElementById("section-filter") ? document.getElementById("section-filter").value : "all";
+  if (maker && maker !== "all") {
+    const names = [item.maker].concat(item.related_makers || []);
+    if (!names.includes(maker)) return false;
+  }
+  if (model && model !== "all" && item.model_family !== model && !(item.related_models || []).includes(model)) return false;
+  if (section && section !== "all" && item.section !== section && !(section === "custom" && item.custom)) return false;
   if (state.category === "custom" && !item.custom) return false;
   if (state.category !== "all" && state.category !== "custom" && item.category !== state.category) return false;
   if (suite !== "all" && String(item.suite) !== suite) return false;
@@ -261,7 +303,13 @@ function renderBanners(visible) {
 
 function filtersNarrowed() {
   const search = document.getElementById("search").value.trim();
+  const maker = document.getElementById("maker-filter");
+  const model = document.getElementById("model-filter");
+  const section = document.getElementById("section-filter");
   return state.category !== "all"
+    || (maker && maker.value !== "all")
+    || (model && model.value !== "all")
+    || (section && section.value !== "all")
     || document.getElementById("suite-filter").value !== "all"
     || document.getElementById("tier-filter").value !== "all"
     || document.getElementById("status-filter").value !== "all"
@@ -346,41 +394,56 @@ function renderItemRow(item) {
     return row;
 }
 
+function sectionItems(visible, sectionId) {
+  if (sectionId === "custom") return visible.filter((item) => item.custom);
+  return visible.filter((item) => item.section === sectionId);
+}
+
 function renderCatalog() {
   const list = document.getElementById("item-list");
   const visible = state.items.filter(passesFilters);
   renderBanners(visible);
-  renderCategoryBar();
   list.textContent = "";
   if (!visible.length) {
     list.append(el("p", { class: "help", text: "No items match these filters." }));
     return;
   }
-  const mode = document.getElementById("group-by").value;
-  if (mode === "flat") {
-    visible.forEach((item) => list.append(renderItemRow(item)));
-    return;
-  }
-  const groups = new Map();
-  visible.forEach((item) => {
-    const key = groupKey(item);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(item);
-  });
   const forceOpen = filtersNarrowed();
-  groups.forEach((rows, key) => {
+  (state.meta.sections || []).forEach((section) => {
+    const rows = sectionItems(visible, section.id);
+    if (!rows.length) return;
     const gb = rows.reduce((sum, item) => sum + Number(item.gb || 0), 0);
-    const open = forceOpen || !!state.openSections[key];
-    const head = el("button", {
+    const open = forceOpen || !!state.openSections[section.id];
+    list.append(el("button", {
       type: "button",
-      class: "section-head",
-      "data-testid": "category-section-" + key,
+      class: "tree-head",
+      "data-testid": "section-" + section.id,
       "data-action": "toggle-section",
-      "data-section": key,
-      text: (open ? "Hide " : "Show ") + groupLabel(key, rows[0]) + " (" + rows.length + " items, " + gb.toFixed(1) + " GB)",
+      "data-section": section.id,
+      text: (open ? "Hide " : "Show ") + section.label + " (" + rows.length + " items, " + gb.toFixed(1) + " GB)",
+    }));
+    if (!open) return;
+    const byMaker = new Map();
+    rows.forEach((item) => {
+      const maker = item.maker || "Other";
+      if (!byMaker.has(maker)) byMaker.set(maker, []);
+      byMaker.get(maker).push(item);
     });
-    list.append(head);
-    if (open) rows.forEach((item) => list.append(renderItemRow(item)));
+    byMaker.forEach((makerRows, maker) => {
+      const makerKey = section.id + ":" + maker;
+      const makerOpen = forceOpen || !!state.openSections[makerKey];
+      const block = el("div", { class: "nested" });
+      block.append(el("button", {
+        type: "button",
+        class: "section-head",
+        "data-testid": "maker-" + section.id + "-" + maker.replace(/\s+/g, "-"),
+        "data-action": "toggle-section",
+        "data-section": makerKey,
+        text: (makerOpen ? "Hide " : "Show ") + maker + " (" + makerRows.length + ")",
+      }));
+      if (makerOpen) makerRows.forEach((item) => block.append(renderItemRow(item)));
+      list.append(block);
+    });
   });
 }
 
@@ -476,6 +539,10 @@ function fillSettingsOnce() {
   document.getElementById("max-retries").value = settings.max_retries;
   document.getElementById("retry-base").value = settings.retry_base_seconds;
   document.getElementById("http-engine").value = settings.http_engine || "auto";
+  const updates = document.getElementById("updates-enabled");
+  if (updates) updates.checked = !!settings.updates_enabled;
+  const interval = document.getElementById("updates-interval");
+  if (interval && settings.updates_interval_hours) interval.value = settings.updates_interval_hours;
   const token = document.getElementById("token-status");
   token.textContent = state.snapshot.token_set ? "A token is set in memory." : "No token in memory.";
   state.settingsReady = true;
@@ -507,6 +574,39 @@ function fillSuiteSelects() {
   (state.meta.categories || []).forEach((row) => packCategory.append(el("option", { value: row.id, text: row.pill })));
   packSuite.append(el("option", { value: "all", text: "All suites" }));
   state.meta.suites.forEach((row) => packSuite.append(el("option", { value: String(row.n), text: "Suite " + row.n + ": " + row.short })));
+  fillRelationalFilters();
+}
+
+function fillRelationalFilters() {
+  const maker = document.getElementById("maker-filter");
+  const model = document.getElementById("model-filter");
+  const section = document.getElementById("section-filter");
+  const packMaker = document.getElementById("pack-maker");
+  if (!maker || !state.items.length) return;
+  const keepMaker = maker.value || "all";
+  const keepModel = model.value || "all";
+  const keepSection = section.value || "all";
+  const keepPack = packMaker.value || "all";
+  maker.textContent = "";
+  model.textContent = "";
+  section.textContent = "";
+  packMaker.textContent = "";
+  const makers = Array.from(new Set(state.items.map((item) => item.maker).filter(Boolean))).sort();
+  const families = Array.from(new Set(state.items.map((item) => item.model_family).filter(Boolean))).sort();
+  maker.append(el("option", { value: "all", text: "All makers" }));
+  packMaker.append(el("option", { value: "all", text: "All makers" }));
+  makers.forEach((name) => {
+    maker.append(el("option", { value: name, text: name }));
+    packMaker.append(el("option", { value: name, text: name }));
+  });
+  model.append(el("option", { value: "all", text: "All models" }));
+  families.forEach((name) => model.append(el("option", { value: name, text: name })));
+  section.append(el("option", { value: "all", text: "All sections" }));
+  (state.meta.sections || []).forEach((row) => section.append(el("option", { value: row.id, text: row.label })));
+  if ([...maker.options].some((option) => option.value === keepMaker)) maker.value = keepMaker;
+  if ([...model.options].some((option) => option.value === keepModel)) model.value = keepModel;
+  if ([...section.options].some((option) => option.value === keepSection)) section.value = keepSection;
+  if ([...packMaker.options].some((option) => option.value === keepPack)) packMaker.value = keepPack;
 }
 
 function fillPackSelect() {
@@ -690,6 +790,7 @@ async function queueBody(body) {
 async function refreshItems() {
   const payload = await api("/api/items");
   state.items = payload.items;
+  fillRelationalFilters();
   const manual = await api("/api/manual");
   state.manual = manual.items;
   renderCatalog();
@@ -803,6 +904,8 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     max_retries: Number(document.getElementById("max-retries").value),
     retry_base_seconds: Number(document.getElementById("retry-base").value),
     http_engine: document.getElementById("http-engine").value,
+    updates_enabled: document.getElementById("updates-enabled").checked,
+    updates_interval_hours: Number(document.getElementById("updates-interval").value),
   };
   try {
     await api("/api/settings", jsonOptions(payload));
@@ -899,7 +1002,11 @@ async function queueBodyFromPreset() {
   }
 }
 
-["pack-category", "pack-suite", "pack-tier", "group-by"].forEach((id) => {
+["maker-filter", "model-filter", "section-filter"].forEach((id) => {
+  const node = document.getElementById(id);
+  if (node) node.addEventListener("change", renderCatalog);
+});
+["pack-category", "pack-suite", "pack-tier", "pack-maker"].forEach((id) => {
   const node = document.getElementById(id);
   if (node) node.addEventListener("change", () => {
     if (id === "group-by" || id.startsWith("pack-")) {
@@ -908,6 +1015,84 @@ async function queueBodyFromPreset() {
     }
   });
 });
+
+const STATUS_WORD = { match: "Verified Match", mismatch: "Mismatch", source_ready: "Source Checksum Ready (Not Downloaded Yet)", verify_local: "Verify Local File", local_only: "Local file only", unknown: "No checksum yet" };
+
+async function openPack(packId, computeLocal) {
+  const pack = (state.snapshot.packs || []).find((row) => row.id === packId);
+  document.getElementById("pack-modal").hidden = false;
+  document.getElementById("pack-modal-title").textContent = pack ? pack.title : "Pack";
+  const body = document.getElementById("pack-modal-body");
+  body.textContent = "Loading source checksums...";
+  const result = await api("/api/packs/" + packId + "/checksums?compute_local=" + (computeLocal ? "true" : "false"), { method: "POST" });
+  body.textContent = "";
+  (result.items || []).forEach((item) => {
+    const card = el("article", { class: "manual-row", "data-testid": "pack-item-" + item.id });
+    card.append(el("strong", { text: item.name || item.id }));
+    (item.files || []).forEach((file) => {
+      const line = el("div", { class: "meta", text: (file.path || "") + " | " + (STATUS_WORD[file.status] || file.status) + (file.sha256 ? " | source " + file.sha256.slice(0, 12) : "") + (file.local_sha256 ? " | local " + file.local_sha256.slice(0, 12) : "") });
+      card.append(line);
+    });
+    if ((item.files || []).some((file) => file.status === "verify_local" || file.present)) {
+      card.append(el("button", { type: "button", "data-action": "verify-file", "data-pack": packId, "data-id": item.id, text: "Verify Local File" }));
+    }
+    body.append(card);
+  });
+}
+
+async function loadGated() {
+  const list = document.getElementById("gated-list");
+  if (!list) return;
+  const payload = await api("/api/gated");
+  list.textContent = "";
+  if (!payload.items.length) {
+    list.append(el("p", { class: "help", text: "No gated packages in the catalog." }));
+    return;
+  }
+  payload.items.forEach((item) => {
+    const row = el("article", { class: "manual-row", "data-testid": "gated-" + item.id });
+    row.append(el("strong", { text: item.name }));
+    row.append(el("div", { class: "meta", text: (item.src || "") + " | " + (item.maker || "") + " | " + (item.status || "") }));
+    if (item.page_url) {
+      row.append(el("a", { href: item.page_url, target: "_blank", rel: "noopener", text: "Accept terms on Hugging Face" }));
+    }
+    list.append(row);
+  });
+}
+
+async function checkUpdates() {
+  const drawer = document.getElementById("updates-drawer");
+  drawer.hidden = false;
+  document.getElementById("updates-summary").textContent = "Checking...";
+  const result = await api("/api/updates/check", { method: "POST" });
+  const total = (result.feed_count || 0) + (result.upstream_count || 0);
+  document.getElementById("update-badge").textContent = total ? String(total) : "";
+  document.getElementById("updates-summary").textContent = total + " new item(s). " + (result.error || "");
+  const list = document.getElementById("updates-list");
+  list.textContent = "";
+  state.pendingUpdates = (result.feed_new || []).concat(result.upstream_new || []);
+  state.pendingUpdates.forEach((item) => {
+    const row = el("article", { class: "manual-row" });
+    row.append(el("strong", { text: item.name || item.src }));
+    row.append(el("div", { class: "meta", text: (item.src || "") + " (" + (item.origin || "") + ")" }));
+    row.append(el("button", { type: "button", "data-action": "add-update", "data-src": item.src, text: "Add to Catalog" }));
+    list.append(row);
+  });
+}
+
+document.getElementById("check-updates").addEventListener("click", () => checkUpdates().catch((err) => flash(err.message)));
+document.getElementById("updates-close").addEventListener("click", () => { document.getElementById("updates-drawer").hidden = true; });
+document.getElementById("updates-apply").addEventListener("click", async () => {
+  const result = await api("/api/updates/apply", jsonOptions({ items: state.pendingUpdates || [] }));
+  flash("Added " + result.added.length + " item(s) to the catalog.");
+  await refreshItems();
+});
+document.getElementById("pack-modal-close").addEventListener("click", () => { document.getElementById("pack-modal").hidden = true; });
+document.getElementById("verify-token").addEventListener("click", async () => {
+  const result = await api("/api/auth/verify", { method: "POST" });
+  document.getElementById("verify-status").textContent = result.message;
+});
+document.querySelector('[data-tab="settings"]').addEventListener("click", () => loadGated().catch(() => {}));
 
 document.getElementById("header-choose-folder").addEventListener("click", () => openFolderBrowser(""));
 document.getElementById("browse-folder").addEventListener("click", () => openFolderBrowser(document.getElementById("base-dir").value));
@@ -1030,9 +1215,26 @@ document.body.addEventListener("click", async (event) => {
   const action = button.dataset.action;
   const id = button.dataset.id;
   try {
-    if (action === "prereq-click") {
-      if (button.dataset.tool === "hf_login") document.getElementById("login-popover").hidden = false;
-      else await startInstall(button.dataset.tool);
+    if (action === "add-update") {
+      const proposal = (state.pendingUpdates || []).find((item) => item.src === button.dataset.src);
+      if (proposal) {
+        const result = await api("/api/updates/apply", jsonOptions({ items: [proposal] }));
+        flash("Added " + result.added.length + " item(s).");
+        await refreshItems();
+      }
+    } else if (action === "install-now") {
+      await startInstall(button.dataset.tool);
+    } else if (action === "open-login" || action === "prereq-click") {
+      document.getElementById("login-popover").hidden = false;
+    } else if (action === "prereq-info") {
+      const drawer = document.getElementById("installer-drawer");
+      drawer.hidden = false;
+      document.getElementById("installer-status").textContent = (button.textContent || "") + (button.dataset.path ? " at " + button.dataset.path : "");
+      document.getElementById("installer-log").textContent = "";
+    } else if (action === "inspect-pack") {
+      await openPack(button.dataset.id);
+    } else if (action === "verify-file") {
+      await openPack(button.dataset.pack, true);
     } else if (action === "category-pill") {
       state.category = button.dataset.category;
       renderCatalog();

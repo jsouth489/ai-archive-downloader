@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=3">
 </head>
 <body>
   <header class="top">
@@ -17,7 +17,10 @@
         <button type="button" id="header-choose-folder" data-testid="choose-folder">Choose Folder</button>
       </div>
     </div>
-    <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open">Add Repo / Model</button>
+    <div class="header-actions">
+      <button type="button" id="check-updates" data-testid="check-updates">Check for Updates <span id="update-badge" data-testid="update-badge"></span></button>
+      <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open">Add Repo / Model</button>
+    </div>
   </header>
 
   <section id="add-repo-panel" class="panel add-panel" data-testid="add-repo-panel" hidden>
@@ -77,6 +80,7 @@
     <p>Paste a Hugging Face token for gated repos such as LTX-2.5. It stays in memory only.</p>
     <div class="row">
       <input id="login-token" data-testid="login-token" type="password" autocomplete="off" placeholder="hf_...">
+      <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="login-token-link">Get a token on Hugging Face</a>
       <button type="button" id="login-use" data-testid="login-use">Use token</button>
       <button type="button" id="login-recheck" data-testid="login-recheck">Re-check login</button>
       <button type="button" id="login-close" data-testid="login-close">Close</button>
@@ -129,6 +133,7 @@
     <section data-view="packs">
       <p class="help">Packs are numbered so you can pull a few at a time. Frontier weights each have their own pack. Companion encoders and VAEs stay in the same pack.</p>
       <div class="filters">
+        <label>Maker <select id="pack-maker" data-testid="pack-maker"></select></label>
         <label>Category <select id="pack-category" data-testid="pack-category"></select></label>
         <label>Suite <select id="pack-suite" data-testid="pack-suite"></select></label>
         <label>Tier <select id="pack-tier" data-testid="pack-tier">
@@ -148,15 +153,10 @@
     <section data-view="catalog" hidden>
       <div id="gguf-banner" class="banner" data-testid="gguf-trap" hidden></div>
       <div id="companion-banner" class="banner" data-testid="companion-warning" hidden></div>
-      <div id="category-bar" class="pills" data-testid="category-bar"></div>
-      <div class="row">
-        <label>Group by
-          <select id="group-by" data-testid="group-by">
-            <option value="category">Category</option>
-            <option value="suite">Suite</option>
-            <option value="flat">Flat</option>
-          </select>
-        </label>
+      <div class="filters">
+        <label>Project maker <select id="maker-filter" data-testid="maker-filter"></select></label>
+        <label>Model <select id="model-filter" data-testid="model-filter"></select></label>
+        <label>Type / section <select id="section-filter" data-testid="section-filter"></select></label>
       </div>
       <div class="filters">
         <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
@@ -238,6 +238,10 @@
           <input id="schedule-end" data-testid="schedule-end" type="number" min="0" max="23" value="7">
         </label>
         <label class="check"><input id="schedule-override" data-testid="schedule-override" type="checkbox"> Download outside the window</label>
+        <label class="check"><input id="updates-enabled" data-testid="updates-enabled" type="checkbox"> Auto-check for new models and updates</label>
+        <label>Update interval hours
+          <input id="updates-interval" data-testid="updates-interval" type="number" min="1" max="168" value="24">
+        </label>
         <label>Max attempts
           <input id="max-retries" data-testid="max-retries" type="number" min="0" max="20" value="5">
         </label>
@@ -254,8 +258,12 @@
       </div>
       <button type="button" id="save-settings" data-testid="save-settings">Save settings</button>
       <p id="settings-status" data-testid="settings-status"></p>
-      <h3>Hugging Face token</h3>
-      <p class="help">Used for gated repos such as LTX-2.5. Kept in memory only. It is not written to the NAS state file or to git.</p>
+      <h3>Gated packages and access tokens</h3>
+      <p class="help">Used for gated repos such as LTX-2.5. The token stays in memory only. It is not written to the NAS state file or to git.</p>
+      <p><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="hf-token-link">Get a token on Hugging Face</a></p>
+      <div id="gated-list" data-testid="gated-list"></div>
+      <button type="button" id="verify-token" data-testid="verify-token">Verify Token Access</button>
+      <p id="verify-status" data-testid="verify-status"></p>
       <div class="row">
         <input id="hf-token" data-testid="hf-token" type="password" autocomplete="off" placeholder="hf_...">
         <button type="button" id="save-token" data-testid="save-token">Use token</button>
@@ -275,6 +283,24 @@
       <p id="export-status" data-testid="export-status"></p>
     </section>
   </main>
-  <script src="/static/app.js"></script>
+  <div id="pack-modal" class="modal" data-testid="pack-modal" hidden>
+    <div class="modal-card">
+      <div class="panel-head">
+        <h2 id="pack-modal-title">Pack</h2>
+        <button type="button" id="pack-modal-close" data-testid="pack-modal-close">Close</button>
+      </div>
+      <div id="pack-modal-body" data-testid="pack-modal-body"></div>
+    </div>
+  </div>
+  <section id="updates-drawer" class="panel installer" data-testid="updates-drawer" hidden>
+    <div class="panel-head">
+      <h2>Updates</h2>
+      <button type="button" id="updates-close" data-testid="updates-close">Close</button>
+    </div>
+    <p id="updates-summary" data-testid="updates-summary"></p>
+    <div id="updates-list" data-testid="updates-list"></div>
+    <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
+  </section>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

@@ -132,7 +132,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen4",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-002",
@@ -162,7 +171,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen4",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-003",
@@ -195,7 +213,27 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "llama.cpp",
+      "model_family": "Qwen4",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [
+        "Qwen4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-004",
@@ -228,7 +266,17 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "SC117",
+      "model_family": "Qwen4",
+      "related_makers": [
+        "SC117",
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-005",
@@ -258,7 +306,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-006",
@@ -288,7 +345,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [
+        "Gemma 4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-007",
@@ -321,7 +387,27 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Unsloth",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Unsloth",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [
+        "Gemma 4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-008",
@@ -351,7 +437,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [
+        "Gemma 4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-009",
@@ -381,7 +476,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [
+        "Gemma 4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-010",
@@ -411,7 +515,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [
+        "Gemma 4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-011",
@@ -441,7 +554,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [
+        "Gemma 4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-012",
@@ -474,7 +596,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "OpenAI",
+      "model_family": "gpt-oss",
+      "related_makers": [
+        "OpenAI"
+      ],
+      "related_models": [
+        "gpt-oss"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-013",
@@ -507,7 +638,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "OpenAI",
+      "model_family": "gpt-oss",
+      "related_makers": [
+        "OpenAI"
+      ],
+      "related_models": [
+        "gpt-oss"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-014",
@@ -537,7 +677,27 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "llama.cpp",
+      "model_family": "gpt-oss",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [
+        "gpt-oss"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-015",
@@ -567,7 +727,27 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "llama.cpp",
+      "model_family": "gpt-oss",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [
+        "gpt-oss"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-016",
@@ -597,7 +777,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "DeepSeek",
+      "model_family": "DeepSeek V4",
+      "related_makers": [
+        "DeepSeek"
+      ],
+      "related_models": [
+        "DeepSeek V4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-017",
@@ -627,7 +816,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "DeepSeek",
+      "model_family": "DeepSeek V4",
+      "related_makers": [
+        "DeepSeek"
+      ],
+      "related_models": [
+        "DeepSeek V4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-018",
@@ -657,7 +855,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "DeepSeek",
+      "model_family": "DeepSeek V4",
+      "related_makers": [
+        "DeepSeek"
+      ],
+      "related_models": [
+        "DeepSeek V4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-019",
@@ -687,7 +894,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "DeepSeek",
+      "model_family": "DeepSeek V4",
+      "related_makers": [
+        "DeepSeek"
+      ],
+      "related_models": [
+        "DeepSeek V4"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-020",
@@ -717,7 +933,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Moonshot Kimi",
+      "model_family": "Kimi K3",
+      "related_makers": [
+        "Moonshot Kimi"
+      ],
+      "related_models": [
+        "Kimi K3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-021",
@@ -747,7 +972,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Z.ai",
+      "model_family": "GLM-5",
+      "related_makers": [
+        "Z.ai"
+      ],
+      "related_models": [
+        "GLM-5"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-022",
@@ -777,7 +1011,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Z.ai",
+      "model_family": "GLM-5",
+      "related_makers": [
+        "Z.ai"
+      ],
+      "related_models": [
+        "GLM-5"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s01-023",
@@ -809,7 +1052,27 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Unsloth",
+      "model_family": "GLM-5",
+      "related_makers": [
+        "Unsloth",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [
+        "GLM-5"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-001",
@@ -839,7 +1102,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-002",
@@ -871,7 +1143,27 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Unsloth",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Unsloth",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-003",
@@ -901,7 +1193,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Mistral",
+      "model_family": "Devstral",
+      "related_makers": [
+        "Mistral"
+      ],
+      "related_models": [
+        "Devstral"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-004",
@@ -931,7 +1232,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Mistral",
+      "model_family": "Devstral",
+      "related_makers": [
+        "Mistral"
+      ],
+      "related_models": [
+        "Devstral"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-005",
@@ -961,7 +1271,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Nanbeige",
+      "model_family": "Nanbeige",
+      "related_makers": [
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-006",
@@ -993,7 +1310,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "bartowski",
+      "model_family": "Nanbeige",
+      "related_makers": [
+        "bartowski"
+      ],
+      "related_models": [
+        "Nanbeige"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-007",
@@ -1023,7 +1349,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Xiaomi MiMo",
+      "model_family": "MiMo",
+      "related_makers": [
+        "Xiaomi MiMo"
+      ],
+      "related_models": [
+        "MiMo"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-008",
@@ -1053,7 +1388,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Xiaomi MiMo",
+      "model_family": "MiMo",
+      "related_makers": [
+        "Xiaomi MiMo"
+      ],
+      "related_models": [
+        "MiMo"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s02-009",
@@ -1083,7 +1427,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Foundation Sec",
+      "model_family": "Foundation-Sec",
+      "related_makers": [
+        "Foundation Sec"
+      ],
+      "related_models": [
+        "Foundation-Sec"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s02-010",
@@ -1113,7 +1466,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Foundation Sec",
+      "model_family": "Foundation-Sec",
+      "related_makers": [
+        "Foundation Sec"
+      ],
+      "related_models": [
+        "Foundation-Sec"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s02-011",
@@ -1143,7 +1505,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "OpenCode",
+      "model_family": "OpenCode",
+      "related_makers": [
+        "OpenCode",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s02-012",
@@ -1173,7 +1553,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\02-coding-security\\opencode\\opencode-windows-x64.zip\" https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-windows-x64.zip",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "OpenCode",
+      "model_family": "OpenCode",
+      "related_makers": [
+        "OpenCode"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s02-013",
@@ -1203,7 +1590,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\02-coding-security\\opencode\\opencode-linux-x64.tar.gz\" https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64.tar.gz",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "OpenCode",
+      "model_family": "OpenCode",
+      "related_makers": [
+        "OpenCode"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s02-014",
@@ -1233,7 +1627,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Aider",
+      "model_family": "Aider",
+      "related_makers": [
+        "Aider",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s02-015",
@@ -1263,7 +1675,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Cline",
+      "model_family": "Cline",
+      "related_makers": [
+        "Cline",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s02-016",
@@ -1293,7 +1723,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\02-coding-security\\vsix\\cline-4.1.28.vsix\" https://github.com/cline/cline/releases/download/v4.1.28/cline-4.1.28.vsix",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Cline",
+      "model_family": "Cline",
+      "related_makers": [
+        "Cline"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s02-017",
@@ -1323,7 +1760,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Roo Code",
+      "model_family": "Roo Code",
+      "related_makers": [
+        "Roo Code",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s02-018",
@@ -1355,7 +1810,14 @@
       "custom": false,
       "latest_repo": "RooCodeInc/Roo-Code",
       "latest_asset": "roo-vsix",
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Roo Code",
+      "model_family": "Roo Code",
+      "related_makers": [
+        "Roo Code"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s02-019",
@@ -1385,7 +1847,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Continue",
+      "model_family": "Continue",
+      "related_makers": [
+        "Continue",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s02-020",
@@ -1415,7 +1895,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\02-coding-security\\vsix\\continue-win32-x64-1.3.40.vsix\" https://github.com/continuedev/continue/releases/download/v1.3.40-vscode/continue-win32-x64-1.3.40.vsix",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Continue",
+      "model_family": "Continue",
+      "related_makers": [
+        "Continue"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s02-021",
@@ -1445,7 +1932,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Kilo Code",
+      "model_family": "Kilo Code",
+      "related_makers": [
+        "Kilo Code",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s02-022",
@@ -1475,7 +1980,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "OpenHands",
+      "model_family": "OpenHands",
+      "related_makers": [
+        "OpenHands",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s02-023",
@@ -1505,7 +2028,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "goose",
+      "model_family": "goose",
+      "related_makers": [
+        "goose",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s02-024",
@@ -1535,7 +2076,24 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Qwen",
+      "model_family": "Qwen",
+      "related_makers": [
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s03-001",
@@ -1565,7 +2123,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Perplexity",
+      "model_family": "pplx-decider",
+      "related_makers": [
+        "Perplexity"
+      ],
+      "related_models": [
+        "pplx-decider"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s03-002",
@@ -1595,7 +2162,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Perplexity",
+      "model_family": "pplx-decider",
+      "related_makers": [
+        "Perplexity"
+      ],
+      "related_models": [
+        "pplx-decider"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s03-003",
@@ -1625,7 +2201,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Perplexity",
+      "model_family": "pplx-decider",
+      "related_makers": [
+        "Perplexity"
+      ],
+      "related_models": [
+        "pplx-decider"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s03-004",
@@ -1655,7 +2240,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Perplexity",
+      "model_family": "pplx-decider",
+      "related_makers": [
+        "Perplexity"
+      ],
+      "related_models": [
+        "pplx-decider"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s03-005",
@@ -1685,7 +2279,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "AutoTrust",
+      "model_family": "AutoTrust Decider",
+      "related_makers": [
+        "AutoTrust"
+      ],
+      "related_models": [
+        "AutoTrust Decider"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s03-006",
@@ -1715,7 +2318,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "AutoTrust",
+      "model_family": "AutoTrust Decider",
+      "related_makers": [
+        "AutoTrust"
+      ],
+      "related_models": [
+        "AutoTrust Decider"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s03-007",
@@ -1745,7 +2357,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "AutoTrust",
+      "model_family": "GEV-26B",
+      "related_makers": [
+        "AutoTrust"
+      ],
+      "related_models": [
+        "GEV-26B"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s03-008",
@@ -1775,7 +2396,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "AutoTrust",
+      "model_family": "GEV-26B",
+      "related_makers": [
+        "AutoTrust"
+      ],
+      "related_models": [
+        "GEV-26B"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s03-009",
@@ -1805,7 +2435,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "AutoTrust",
+      "model_family": "AutoTrust Decider",
+      "related_makers": [
+        "AutoTrust"
+      ],
+      "related_models": [
+        "AutoTrust Decider"
+      ],
+      "section": "decision_models"
     },
     {
       "id": "s03-010",
@@ -1835,7 +2474,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Nokia",
+      "model_family": "Nokia",
+      "related_makers": [
+        "Nokia"
+      ],
+      "related_models": [],
+      "section": "decision_models"
     },
     {
       "id": "s03-011",
@@ -1865,7 +2511,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "CLM",
+      "model_family": "CLM",
+      "related_makers": [
+        "CLM"
+      ],
+      "related_models": [],
+      "section": "decision_models"
     },
     {
       "id": "s03-012",
@@ -1895,7 +2548,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "jevos",
+      "model_family": "jevos",
+      "related_makers": [
+        "jevos"
+      ],
+      "related_models": [],
+      "section": "decision_models"
     },
     {
       "id": "s03-013",
@@ -1925,7 +2585,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Other",
+      "model_family": "Other",
+      "related_makers": [
+        "Other"
+      ],
+      "related_models": [],
+      "section": "decision_models"
     },
     {
       "id": "s04-001",
@@ -1955,7 +2622,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "PaddlePaddle",
+      "model_family": "PaddleOCR",
+      "related_makers": [
+        "PaddlePaddle"
+      ],
+      "related_models": [
+        "PaddleOCR"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s04-002",
@@ -1985,7 +2661,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "PaddlePaddle",
+      "model_family": "PaddleOCR",
+      "related_makers": [
+        "PaddlePaddle"
+      ],
+      "related_models": [
+        "PaddleOCR"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s04-003",
@@ -2015,7 +2700,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "PaddlePaddle",
+      "model_family": "PaddleOCR",
+      "related_makers": [
+        "PaddlePaddle"
+      ],
+      "related_models": [
+        "PaddleOCR"
+      ],
+      "section": "projects_harnesses"
     },
     {
       "id": "s04-004",
@@ -2045,7 +2739,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "LlamaIndex",
+      "model_family": "OCRia",
+      "related_makers": [
+        "LlamaIndex"
+      ],
+      "related_models": [
+        "OCRia"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s04-005",
@@ -2075,7 +2778,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "DeepSeek",
+      "model_family": "DeepSeek",
+      "related_makers": [
+        "DeepSeek"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s04-006",
@@ -2105,7 +2815,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Z.ai",
+      "model_family": "Z.ai",
+      "related_makers": [
+        "Z.ai"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s04-007",
@@ -2135,7 +2852,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Allen AI",
+      "model_family": "olmOCR",
+      "related_makers": [
+        "Allen AI"
+      ],
+      "related_models": [
+        "olmOCR"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s04-008",
@@ -2165,7 +2891,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Allen AI",
+      "model_family": "olmOCR",
+      "related_makers": [
+        "Allen AI"
+      ],
+      "related_models": [
+        "olmOCR"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s04-009",
@@ -2195,7 +2930,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Allen AI",
+      "model_family": "olmOCR",
+      "related_makers": [
+        "Allen AI"
+      ],
+      "related_models": [
+        "olmOCR"
+      ],
+      "section": "projects_harnesses"
     },
     {
       "id": "s05-001",
@@ -2225,7 +2969,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "BAAI",
+      "model_family": "bge",
+      "related_makers": [
+        "BAAI"
+      ],
+      "related_models": [
+        "bge"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-002",
@@ -2255,7 +3008,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "BAAI",
+      "model_family": "bge",
+      "related_makers": [
+        "BAAI"
+      ],
+      "related_models": [
+        "bge"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-003",
@@ -2285,7 +3047,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-004",
@@ -2315,7 +3086,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-005",
@@ -2345,7 +3125,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-006",
@@ -2375,7 +3164,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-007",
@@ -2405,7 +3203,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-008",
@@ -2435,7 +3242,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-009",
@@ -2465,7 +3281,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-010",
@@ -2495,7 +3320,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Nomic",
+      "model_family": "Nomic",
+      "related_makers": [
+        "Nomic"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-011",
@@ -2525,7 +3357,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Nomic",
+      "model_family": "Nomic",
+      "related_makers": [
+        "Nomic"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s05-012",
@@ -2555,7 +3394,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Google Gemma",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-001",
@@ -2585,7 +3431,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "OpenAI",
+      "model_family": "Whisper",
+      "related_makers": [
+        "OpenAI"
+      ],
+      "related_models": [
+        "Whisper"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-002",
@@ -2615,7 +3470,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "OpenAI",
+      "model_family": "Whisper",
+      "related_makers": [
+        "OpenAI"
+      ],
+      "related_models": [
+        "Whisper"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-003",
@@ -2645,7 +3509,27 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "llama.cpp",
+      "model_family": "Whisper",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [
+        "Whisper"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-004",
@@ -2675,7 +3559,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-005",
@@ -2705,7 +3598,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "NVIDIA",
+      "model_family": "NVIDIA",
+      "related_makers": [
+        "NVIDIA"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-006",
@@ -2735,7 +3635,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "hexgrad",
+      "model_family": "hexgrad",
+      "related_makers": [
+        "hexgrad"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-007",
@@ -2765,7 +3672,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-008",
@@ -2795,7 +3711,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-009",
@@ -2825,7 +3750,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-010",
@@ -2855,7 +3789,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "OpenBMB",
+      "model_family": "OpenBMB",
+      "related_makers": [
+        "OpenBMB"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-011",
@@ -2885,7 +3826,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ACE Music",
+      "model_family": "ACE Music",
+      "related_makers": [
+        "ACE Music"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-012",
@@ -2915,7 +3863,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ACE Music",
+      "model_family": "ACE Music",
+      "related_makers": [
+        "ACE Music"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s06-013",
@@ -2945,7 +3900,23 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s07-001",
@@ -2975,7 +3946,23 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "ComfyUI",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s07-002",
@@ -3005,7 +3992,23 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\07-image\\comfyui\\ComfyUI_windows_portable_nvidia.7z\" https://github.com/Comfy-Org/ComfyUI/releases/download/v0.48.0/ComfyUI_windows_portable_nvidia.7z",
       "custom": false,
-      "category": "interface_ui"
+      "category": "interface_ui",
+      "maker": "ComfyUI",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s07-003",
@@ -3035,7 +4038,23 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\07-image\\comfyui\\ComfyUI_windows_portable_nvidia_cu126.7z\" https://github.com/Comfy-Org/ComfyUI/releases/download/v0.48.0/ComfyUI_windows_portable_nvidia_cu126.7z",
       "custom": false,
-      "category": "interface_ui"
+      "category": "interface_ui",
+      "maker": "ComfyUI",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s07-004",
@@ -3065,7 +4084,23 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "ComfyUI",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s07-005",
@@ -3095,7 +4130,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "city96",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "city96",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "ComfyUI"
+      ],
+      "section": "projects_harnesses"
     },
     {
       "id": "s07-006",
@@ -3125,7 +4178,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "kijai",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "kijai",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "ComfyUI"
+      ],
+      "section": "projects_harnesses"
     },
     {
       "id": "s07-007",
@@ -3157,7 +4228,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "FLUX.2",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "FLUX.2"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s07-008",
@@ -3189,7 +4278,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "encoders_vaes"
+      "category": "encoders_vaes",
+      "maker": "ComfyUI",
+      "model_family": "FLUX.2",
+      "related_makers": [
+        "ComfyUI",
+        "Qwen",
+        "Black Forest Labs",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "FLUX.2"
+      ],
+      "section": "configs_companions"
     },
     {
       "id": "s07-009",
@@ -3221,7 +4328,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "encoders_vaes"
+      "category": "encoders_vaes",
+      "maker": "ComfyUI",
+      "model_family": "FLUX.2",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "FLUX.2"
+      ],
+      "section": "configs_companions"
     },
     {
       "id": "s07-010",
@@ -3251,7 +4376,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Black Forest Labs",
+      "model_family": "FLUX.2",
+      "related_makers": [
+        "Black Forest Labs"
+      ],
+      "related_models": [
+        "FLUX.2"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s07-011",
@@ -3283,7 +4417,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "Z-Image",
+      "related_makers": [
+        "ComfyUI",
+        "Alibaba Wan",
+        "Black Forest Labs",
+        "Qwen",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "Z-Image"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s07-012",
@@ -3315,7 +4467,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "encoders_vaes"
+      "category": "encoders_vaes",
+      "maker": "ComfyUI",
+      "model_family": "Z-Image",
+      "related_makers": [
+        "ComfyUI",
+        "Qwen",
+        "Alibaba Wan",
+        "Black Forest Labs",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "Z-Image"
+      ],
+      "section": "configs_companions"
     },
     {
       "id": "s07-013",
@@ -3347,7 +4517,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "encoders_vaes"
+      "category": "encoders_vaes",
+      "maker": "ComfyUI",
+      "model_family": "Z-Image",
+      "related_makers": [
+        "ComfyUI",
+        "Alibaba Wan",
+        "Black Forest Labs",
+        "Qwen",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "Z-Image"
+      ],
+      "section": "configs_companions"
     },
     {
       "id": "s07-014",
@@ -3377,7 +4565,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Alibaba Wan",
+      "model_family": "Z-Image",
+      "related_makers": [
+        "Alibaba Wan"
+      ],
+      "related_models": [
+        "Z-Image"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s07-015",
@@ -3409,7 +4606,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "Qwen-Image",
+      "related_makers": [
+        "ComfyUI",
+        "Qwen",
+        "Black Forest Labs",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "Qwen-Image"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s07-016",
@@ -3441,7 +4656,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "encoders_vaes"
+      "category": "encoders_vaes",
+      "maker": "ComfyUI",
+      "model_family": "Qwen-Image",
+      "related_makers": [
+        "ComfyUI",
+        "Qwen",
+        "Black Forest Labs",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "Qwen-Image"
+      ],
+      "section": "configs_companions"
     },
     {
       "id": "s07-017",
@@ -3473,7 +4706,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "encoders_vaes"
+      "category": "encoders_vaes",
+      "maker": "ComfyUI",
+      "model_family": "Qwen-Image",
+      "related_makers": [
+        "ComfyUI",
+        "Qwen",
+        "Black Forest Labs",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "Qwen-Image"
+      ],
+      "section": "configs_companions"
     },
     {
       "id": "s07-018",
@@ -3503,7 +4754,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen-Image",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [
+        "Qwen-Image"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s07-019",
@@ -3533,7 +4793,23 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s07-020",
@@ -3563,7 +4839,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "OpenMOSS",
+      "model_family": "OpenMOSS",
+      "related_makers": [
+        "OpenMOSS"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-001",
@@ -3593,7 +4876,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Alibaba Wan",
+      "model_family": "Wan 2.2",
+      "related_makers": [
+        "Alibaba Wan"
+      ],
+      "related_models": [
+        "Wan 2.2"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-002",
@@ -3623,7 +4915,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Alibaba Wan",
+      "model_family": "Wan 2.2",
+      "related_makers": [
+        "Alibaba Wan"
+      ],
+      "related_models": [
+        "Wan 2.2"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-003",
@@ -3653,7 +4954,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Alibaba Wan",
+      "model_family": "Wan 2.2",
+      "related_makers": [
+        "Alibaba Wan"
+      ],
+      "related_models": [
+        "Wan 2.2"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-004",
@@ -3688,7 +4998,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "Wan 2.2",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "Wan 2.2"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-005",
@@ -3722,7 +5050,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "Wan 2.2",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "Wan 2.2"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-006",
@@ -3754,7 +5100,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "Wan 2.2",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "Wan 2.2"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-007",
@@ -3784,7 +5148,24 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Lightricks",
+      "model_family": "LTX-2.5",
+      "related_makers": [
+        "Lightricks",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "LTX-2.5"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-008",
@@ -3814,7 +5195,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "MiniMax",
+      "model_family": "MiniMax H3",
+      "related_makers": [
+        "MiniMax"
+      ],
+      "related_models": [
+        "MiniMax H3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-009",
@@ -3848,7 +5238,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "MiniMax H3",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "MiniMax H3"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-010",
@@ -3878,7 +5286,16 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "Tencent",
+      "model_family": "HunyuanVideo",
+      "related_makers": [
+        "Tencent"
+      ],
+      "related_models": [
+        "HunyuanVideo"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-011",
@@ -3915,7 +5332,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "ComfyUI",
+      "model_family": "HunyuanVideo",
+      "related_makers": [
+        "ComfyUI",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "HunyuanVideo"
+      ],
+      "section": "open_weight_models"
     },
     {
       "id": "s08-012",
@@ -3945,7 +5380,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "kijai",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "kijai",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "ComfyUI"
+      ],
+      "section": "projects_harnesses"
     },
     {
       "id": "s08-013",
@@ -3975,7 +5428,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Video Helper Suite",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "Video Helper Suite",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "Lightricks",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "ComfyUI"
+      ],
+      "section": "projects_harnesses"
     },
     {
       "id": "s08-014",
@@ -4005,7 +5476,24 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Lightricks",
+      "model_family": "ComfyUI",
+      "related_makers": [
+        "Lightricks",
+        "Black Forest Labs",
+        "Qwen",
+        "Alibaba Wan",
+        "NVIDIA",
+        "MiniMax",
+        "Tencent",
+        "OpenMOSS",
+        "ACE Music"
+      ],
+      "related_models": [
+        "ComfyUI"
+      ],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-001",
@@ -4035,7 +5523,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-002",
@@ -4065,7 +5571,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\llama.cpp\\llama-b13171-bin-win-cuda-13.5-x64.zip\" https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cuda-13.5-x64.zip",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-003",
@@ -4095,7 +5619,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\llama.cpp\\cudart-llama-bin-win-cuda-13.5-x64.zip\" https://github.com/ggml-org/llama.cpp/releases/download/b13171/cudart-llama-bin-win-cuda-13.5-x64.zip",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-004",
@@ -4125,7 +5667,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\llama.cpp\\llama-b13171-bin-win-cuda-12.4-x64.zip\" https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cuda-12.4-x64.zip",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-005",
@@ -4155,7 +5715,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\llama.cpp\\cudart-llama-bin-win-cuda-12.4-x64.zip\" https://github.com/ggml-org/llama.cpp/releases/download/b13171/cudart-llama-bin-win-cuda-12.4-x64.zip",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-006",
@@ -4185,7 +5763,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\llama.cpp\\llama-b13171-bin-win-vulkan-x64.zip\" https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-vulkan-x64.zip",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-007",
@@ -4215,7 +5811,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\llama.cpp\\llama-b13171-bin-win-cpu-x64.zip\" https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-008",
@@ -4245,7 +5859,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\llama.cpp\\llama-b13171-bin-ubuntu-x64.tar.gz\" https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-009",
@@ -4275,7 +5907,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\llama.cpp\\llama-b13171-bin-ubuntu-vulkan-x64.tar.gz\" https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-vulkan-x64.tar.gz",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-010",
@@ -4305,7 +5955,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\llama.cpp\\llama-b13171-bin-macos-arm64.tar.gz\" https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "llama.cpp",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-011",
@@ -4335,7 +6003,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Ollama",
+      "model_family": "Ollama",
+      "related_makers": [
+        "Ollama",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-012",
@@ -4365,7 +6051,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\ollama\\OllamaSetup.exe\" https://github.com/ollama/ollama/releases/download/v0.40.22/OllamaSetup.exe",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Ollama",
+      "model_family": "Ollama",
+      "related_makers": [
+        "Ollama",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-013",
@@ -4395,7 +6099,25 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\ollama\\ollama-linux-amd64.tar.zst\" https://github.com/ollama/ollama/releases/download/v0.40.22/ollama-linux-amd64.tar.zst",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Ollama",
+      "model_family": "Ollama",
+      "related_makers": [
+        "Ollama",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s09-014",
@@ -4425,7 +6147,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "vLLM",
+      "model_family": "vLLM",
+      "related_makers": [
+        "vLLM",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-015",
@@ -4455,7 +6195,16 @@
       "helper_command": null,
       "source_command": "docker pull vllm/vllm-openai:latest\ndocker save -o \"$AI\\09-runtimes\\vllm\\vllm-openai.tar\" vllm/vllm-openai:latest",
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Other",
+      "model_family": "vLLM",
+      "related_makers": [
+        "Other"
+      ],
+      "related_models": [
+        "vLLM"
+      ],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-016",
@@ -4485,7 +6234,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "SGLang",
+      "model_family": "SGLang",
+      "related_makers": [
+        "SGLang",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-017",
@@ -4515,7 +6282,25 @@
       "helper_command": null,
       "source_command": "docker pull lmsysorg/sglang:latest\ndocker save -o \"$AI\\09-runtimes\\sglang\\sglang.tar\" lmsysorg/sglang:latest",
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "SGLang",
+      "model_family": "SGLang",
+      "related_makers": [
+        "SGLang",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-018",
@@ -4545,7 +6330,27 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "llama.cpp",
+      "model_family": "Whisper",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [
+        "Whisper"
+      ],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-019",
@@ -4575,7 +6380,27 @@
       "helper_command": null,
       "source_command": "curl.exe -L --create-dirs -o \"$AI\\09-runtimes\\whisper.cpp\\whisper-bin-win-cuda-12.4.0-x64.zip\" https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cuda-12.4.0-x64.zip",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "llama.cpp",
+      "model_family": "Whisper",
+      "related_makers": [
+        "llama.cpp",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [
+        "Whisper"
+      ],
+      "section": "installers"
     },
     {
       "id": "s09-020",
@@ -4605,7 +6430,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "interface_ui"
+      "category": "interface_ui",
+      "maker": "LM Studio",
+      "model_family": "LM Studio",
+      "related_makers": [
+        "LM Studio",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-021",
@@ -4635,7 +6478,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "interface_ui"
+      "category": "interface_ui",
+      "maker": "Open WebUI",
+      "model_family": "Open WebUI",
+      "related_makers": [
+        "Open WebUI",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-022",
@@ -4665,7 +6526,14 @@
       "helper_command": null,
       "source_command": "docker pull ghcr.io/open-webui/open-webui:main\ndocker save -o \"$AI\\09-runtimes\\open-webui\\open-webui-main.tar\" ghcr.io/open-webui/open-webui:main",
       "custom": false,
-      "category": "interface_ui"
+      "category": "interface_ui",
+      "maker": "Other",
+      "model_family": "Other",
+      "related_makers": [
+        "Other"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-023",
@@ -4695,7 +6563,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Unsloth",
+      "model_family": "Unsloth",
+      "related_makers": [
+        "Unsloth",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s09-024",
@@ -4725,7 +6611,25 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "LLaMA-Factory",
+      "model_family": "LLaMA-Factory",
+      "related_makers": [
+        "LLaMA-Factory",
+        "Qwen",
+        "DeepSeek",
+        "Google Gemma",
+        "Mistral",
+        "Moonshot Kimi",
+        "OpenAI",
+        "Z.ai",
+        "Microsoft",
+        "Meta Llama",
+        "Xiaomi MiMo",
+        "Nanbeige"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s10-001",
@@ -4755,7 +6659,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "NVIDIA",
+      "model_family": "NVIDIA",
+      "related_makers": [
+        "NVIDIA"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s10-002",
@@ -4785,7 +6696,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "NVIDIA",
+      "model_family": "NVIDIA",
+      "related_makers": [
+        "NVIDIA"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s10-003",
@@ -4815,7 +6733,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Python",
+      "model_family": "Python",
+      "related_makers": [
+        "Python"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s10-004",
@@ -4847,7 +6772,14 @@
       "custom": false,
       "latest_repo": "git-for-windows/git",
       "latest_asset": "git-windows-x64-exe",
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Git",
+      "model_family": "Git",
+      "related_makers": [
+        "Git"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s10-005",
@@ -4879,7 +6811,14 @@
       "custom": false,
       "latest_repo": "Kitware/CMake",
       "latest_asset": "cmake-windows-x64-msi",
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "CMake",
+      "model_family": "CMake",
+      "related_makers": [
+        "CMake"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s10-006",
@@ -4909,7 +6848,14 @@
       "helper_command": "vs_BuildTools.exe --layout \"$AI\\10-glue\\vs-buildtools-layout\" --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --lang en-US",
       "source_command": null,
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Microsoft",
+      "model_family": "Microsoft",
+      "related_makers": [
+        "Microsoft"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s10-007",
@@ -4941,7 +6887,14 @@
       "custom": false,
       "latest_repo": "ip7z/7zip",
       "latest_asset": "7zip-windows-x64-exe",
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Other",
+      "model_family": "Other",
+      "related_makers": [
+        "Other"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s10-008",
@@ -4982,7 +6935,14 @@
       "helper_command": null,
       "source_command": "pip download torch transformers tokenizers safetensors gguf huggingface_hub hf_xet accelerate sentence-transformers diffusers -d \"$AI\\10-glue\\wheels\"",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Python",
+      "model_family": "Python",
+      "related_makers": [
+        "Python"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s10-009",
@@ -5018,7 +6978,14 @@
       "helper_command": null,
       "source_command": "pip download unsloth llamafactory aider-chat open-webui ollama -d \"$AI\\10-glue\\wheels-apps\"",
       "custom": false,
-      "category": "installers_tools"
+      "category": "installers_tools",
+      "maker": "Python",
+      "model_family": "Python",
+      "related_makers": [
+        "Python"
+      ],
+      "related_models": [],
+      "section": "installers"
     },
     {
       "id": "s10-010",
@@ -5048,7 +7015,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "interface_ui"
+      "category": "interface_ui",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s10-011",
@@ -5078,7 +7052,14 @@
       "helper_command": null,
       "source_command": null,
       "custom": false,
-      "category": "harness_runtime"
+      "category": "harness_runtime",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     },
     {
       "id": "s10-012",
@@ -5108,7 +7089,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L -C - --create-dirs -o \"$AI\\10-glue\\kiwix\\wikipedia_en_all_maxi_2026-08.zim\" https://download.kiwix.org/zim/wikipedia/wikipedia_en_all_maxi_2026-08.zim",
       "custom": false,
-      "category": "knowledge_datasets"
+      "category": "knowledge_datasets",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "knowledge"
     },
     {
       "id": "s10-013",
@@ -5138,7 +7126,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L -C - --create-dirs -o \"$AI\\10-glue\\kiwix\\wikipedia_en_all_nopic_2026-06.zim\" https://download.kiwix.org/zim/wikipedia/wikipedia_en_all_nopic_2026-06.zim",
       "custom": false,
-      "category": "knowledge_datasets"
+      "category": "knowledge_datasets",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "knowledge"
     },
     {
       "id": "s10-014",
@@ -5168,7 +7163,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L -C - --create-dirs -o \"$AI\\10-glue\\kiwix\\stackoverflow.com_en_all_2026-07.zim\" https://download.kiwix.org/zim/stack_exchange/stackoverflow.com_en_all_2026-07.zim",
       "custom": false,
-      "category": "knowledge_datasets"
+      "category": "knowledge_datasets",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "knowledge"
     },
     {
       "id": "s10-015",
@@ -5198,7 +7200,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L -C - --create-dirs -o \"$AI\\10-glue\\kiwix\\security.stackexchange.com_en_all_2026-10.zim\" https://download.kiwix.org/zim/stack_exchange/security.stackexchange.com_en_all_2026-10.zim",
       "custom": false,
-      "category": "knowledge_datasets"
+      "category": "knowledge_datasets",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "knowledge"
     },
     {
       "id": "s10-016",
@@ -5228,7 +7237,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L -C - --create-dirs -o \"$AI\\10-glue\\kiwix\\developer.mozilla.org_en_all_2026-11.zim\" https://download.kiwix.org/zim/zimit/developer.mozilla.org_en_all_2026-11.zim",
       "custom": false,
-      "category": "knowledge_datasets"
+      "category": "knowledge_datasets",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "knowledge"
     },
     {
       "id": "s10-017",
@@ -5258,7 +7274,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L -C - --create-dirs -o \"$AI\\10-glue\\kiwix\\devdocs_en_python_2026-10.zim\" https://download.kiwix.org/zim/devdocs/devdocs_en_python_2026-10.zim",
       "custom": false,
-      "category": "knowledge_datasets"
+      "category": "knowledge_datasets",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "knowledge"
     },
     {
       "id": "s10-018",
@@ -5288,7 +7311,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L -C - --create-dirs -o \"$AI\\10-glue\\kiwix\\devdocs_en_javascript_2026-10.zim\" https://download.kiwix.org/zim/devdocs/devdocs_en_javascript_2026-10.zim",
       "custom": false,
-      "category": "knowledge_datasets"
+      "category": "knowledge_datasets",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "knowledge"
     },
     {
       "id": "s10-019",
@@ -5318,7 +7348,14 @@
       "helper_command": null,
       "source_command": "curl.exe -L -C - --create-dirs -o \"$AI\\10-glue\\kiwix\\devdocs_en_html_2026-10.zim\" https://download.kiwix.org/zim/devdocs/devdocs_en_html_2026-10.zim",
       "custom": false,
-      "category": "knowledge_datasets"
+      "category": "knowledge_datasets",
+      "maker": "Kiwix",
+      "model_family": "Kiwix",
+      "related_makers": [
+        "Kiwix"
+      ],
+      "related_models": [],
+      "section": "knowledge"
     },
     {
       "id": "s03-014",
@@ -5349,7 +7386,14 @@
       "source_command": "curl.exe -L -C - --create-dirs -o \"$AI\\03-decision-jev\\jevos\\jevos-v5-q4_k_m.gguf\" https://github.com/feder-cr/jev/releases/download/jevos-v5/jevos-v5-q4_k_m.gguf",
       "custom": false,
       "latest_repo": "feder-cr/jev",
-      "category": "open_weight_model"
+      "category": "open_weight_model",
+      "maker": "jevos",
+      "model_family": "jevos",
+      "related_makers": [
+        "jevos"
+      ],
+      "related_models": [],
+      "section": "decision_models"
     }
   ],
   "packs": [
