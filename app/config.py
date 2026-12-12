@@ -24,6 +24,8 @@ DEFAULT_SETTINGS = {
     "retry_base_seconds": 5.0,
     "retry_cap_seconds": 300.0,
     "http_engine": "auto",
+    "updates_enabled": False,
+    "updates_interval_hours": 24,
 }
 
 
@@ -47,6 +49,11 @@ class AppConfig:
     downloader: object | None = None
     prereq_runner: object | None = None
     metadata_client: object | None = None
+    latest_fetch: object | None = None
+    checksum_fetch: object | None = None
+    update_fetch: object | None = None
+    updater: object | None = None
+    hf_whoami: object | None = None
     settings: dict = field(default_factory=lambda: dict(DEFAULT_SETTINGS))
 
     @classmethod

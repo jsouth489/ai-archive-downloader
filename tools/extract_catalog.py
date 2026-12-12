@@ -625,10 +625,11 @@ def extract(text: str) -> dict:
     items = apply_verified_resolutions(items)
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from app.categories import assign_category
+    from app.categories import assign_category, assign_taxonomy
 
     for item in items:
         item["category"] = assign_category(item)
+        item.update(assign_taxonomy(item))
     by_name = {item["name"]: item for item in items}
     if len(by_name) != len(items):
         raise ParseError("duplicate item names")
