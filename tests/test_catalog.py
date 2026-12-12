@@ -8,7 +8,7 @@ from app.main import ROOT
 CATALOG_PATH = ROOT / "data" / "catalog.json"
 HF_OR_GH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
 HTTP_URL = re.compile(r"^https://[^\s]+$")
-EXPECTED_COUNTS = {1: 23, 2: 24, 3: 13, 4: 9, 5: 12, 6: 13, 7: 20, 8: 14, 9: 24, 10: 19}
+EXPECTED_COUNTS = {1: 23, 2: 24, 3: 14, 4: 9, 5: 12, 6: 13, 7: 20, 8: 14, 9: 24, 10: 19}
 SOLO_SRCS = {
     "Qwen/Qwen4-35B-A3B",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -34,10 +34,12 @@ def catalog():
 def test_catalog_has_every_verified_item():
     data = catalog()
     items = data["items"]
-    assert len(items) == 171
-    assert data["item_count"] == 171
-    assert len({item["id"] for item in items}) == 171
-    assert len({item["catalog_key"] for item in items}) == 171
+    assert len(items) == 172
+    assert data["item_count"] == 172
+    assert len({item["id"] for item in items}) == 172
+    assert len({item["catalog_key"] for item in items}) == 172
+    assert data["unverified"] == []
+    assert all(item.get("category") for item in items)
     counts = {}
     for item in items:
         counts[item["suite"]] = counts.get(item["suite"], 0) + 1
@@ -64,8 +66,8 @@ def test_sources_and_urls_are_well_formed():
         if item["suite"] == 3 and item["method"].startswith("hf"):
             assert item["include"] == []
     urls = [item["download_url"] for item in items if item["method"] == "http"]
-    assert len(urls) == 27
-    assert len(set(urls)) == 27
+    assert len(urls) == 31
+    assert len(set(urls)) == 31
     hosts = {url.split("/")[2] for url in urls}
     assert hosts <= {"github.com", "download.kiwix.org"}
 
@@ -77,8 +79,8 @@ def test_started_gated_manual_and_solo_packs():
     assert [item["src"] for item in started] == ["Qwen/Qwen4-35B-A3B"]
     assert {item["src"] for item in items if item["gated"]} == {"Lightricks/LTX-2.5"}
     manual = [item["name"] for item in items if item["method"] == "manual"]
-    assert len(manual) == 8
-    assert any(name.startswith("7-Zip") for name in manual)
+    assert len(manual) == 5
+    assert not any(name.startswith("7-Zip") for name in manual)
     assert any(name.startswith("LM Studio") for name in manual)
     by_id = {item["id"]: item for item in items}
     packs_for = {}

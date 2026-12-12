@@ -34,7 +34,7 @@ def test_parse_repo_inputs():
 
 def test_snapshot_started_item_and_settings(client):
     snap = client.get("/api/snapshot").json()
-    assert snap["totals"]["builtin_items"] == 171
+    assert snap["totals"]["builtin_items"] == 172
     items = client.get("/api/items", params={"status": "started", "q": "Qwen4-35B-A3B"}).json()["items"]
     assert any(item["src"] == "Qwen/Qwen4-35B-A3B" and item["status"] == "started" for item in items)
     saved = client.post("/api/settings", json={"max_concurrent": 3, "throttle_enabled": True, "throttle_mbps": 12}).json()
@@ -46,8 +46,8 @@ def test_snapshot_started_item_and_settings(client):
 
 def test_manual_hash_presets_export_and_token_is_not_stored(client, app, tmp_path):
     manual = client.get("/api/manual").json()["items"]
-    seven = next(item for item in manual if item["name"].startswith("7-Zip"))
-    assert client.post(f"/api/manual/{seven['id']}", json={"checked": True}).json()["checked"] is True
+    studio = next(item for item in manual if item["name"].startswith("LM Studio"))
+    assert client.post(f"/api/manual/{studio['id']}", json={"checked": True}).json()["checked"] is True
     folder = tmp_path / "nas" / "01-llms"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "note.txt").write_text("hello\n", encoding="utf-8")
@@ -61,7 +61,7 @@ def test_manual_hash_presets_export_and_token_is_not_stored(client, app, tmp_pat
     assert again["changed"] == ["note.txt"]
     outside = client.post("/api/hash/generate", json={"path": "../outside"})
     assert outside.status_code == 400
-    client.post("/api/presets", json={"name": "laptop", "item_ids": [seven["id"]]})
+    client.post("/api/presets", json={"name": "laptop", "item_ids": [studio["id"]]})
     token = client.post("/api/auth/token", json={"token": SECRET})
     assert token.json()["token_set"] is True
     exported = client.get("/api/export").json()
@@ -69,7 +69,7 @@ def test_manual_hash_presets_export_and_token_is_not_stored(client, app, tmp_pat
     assert SECRET not in blob
     state_text = (tmp_path / "nas" / "_archive_state.json").read_text(encoding="utf-8")
     assert SECRET not in state_text
-    assert "7-Zip" not in state_text or seven["id"] in state_text
+    assert studio["id"] in state_text
     client.post("/api/import", json={"manual_checks": {}, "presets": [{"name": "laptop", "item_ids": []}]})
     assert client.get("/api/export").json()["manual_checks"] == {}
 
