@@ -10,6 +10,7 @@ from app.catalog import filter_items, item_status
 from app.categories import CATEGORIES, SECTIONS
 from app.config import DEFAULT_BASE_DIR
 from app.queue_manager import QueueError
+from app.risk import item_risk, matches
 from app.security import inject_token
 from app.util import license_group
 
@@ -69,6 +70,7 @@ def register(app: FastAPI) -> None:
         model: str | None = None,
         section: str | None = None,
         q: str | None = None,
+        risk: str | None = None,
     ):
         catalog = app.state.catalog
         custom_items = app.state.custom.items()
@@ -90,6 +92,9 @@ def register(app: FastAPI) -> None:
         rows = []
         for item in selected:
             record = records.get(item["id"])
+            labels = item_risk(item, record)
+            if risk and not matches(labels, risk):
+                continue
             rows.append(
                 {
                     **item,
@@ -105,6 +110,7 @@ def register(app: FastAPI) -> None:
                     "drift": bool((record or {}).get("drift")),
                     "second_opinion": (record or {}).get("second_opinion") or "",
                     "second_opinion_detail": (record or {}).get("second_opinion_detail") or "",
+                    "risk": labels,
                 }
             )
         return {"items": rows, "count": len(rows)}

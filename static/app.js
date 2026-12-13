@@ -345,6 +345,8 @@ function passesFilters(item, ignore) {
   if (!skip.tier && tier !== "all" && item.tier !== tier) return false;
   if (!skip.license && license !== "all" && item.license_group !== license && item.license !== license) return false;
   if (!skip.status && status !== "all" && statusOf(item) !== status) return false;
+  const risk = document.getElementById("risk-filter") ? document.getElementById("risk-filter").value : "all";
+  if (!skip.risk && risk !== "all" && !riskMatches(item.risk, risk)) return false;
   if (!skip.search && query) {
     const hay = [item.name, item.src, item.note, item.license, item.download_url, item.maker, item.model_family]
       .concat(item.related_makers || [], item.related_models || [])
@@ -353,6 +355,27 @@ function passesFilters(item, ignore) {
     if (!hay.includes(query)) return false;
   }
   return true;
+}
+
+function riskMatches(risk, wanted) {
+  if (!risk) return false;
+  if (wanted === "safe_formats") return risk.pickle === false && (risk.formats || []).length > 0;
+  if (wanted === "open_license") return risk.license_kind === "open";
+  return (risk.labels || []).includes(wanted);
+}
+
+function riskBadges(item) {
+  const risk = item.risk || {};
+  const out = [];
+  const where = risk.source === "local" ? "Found in the download" : "From the catalog's file patterns";
+  if (risk.pickle === true) {
+    out.push(el("span", { class: "badge bad", "data-testid": "risk-pickle-" + item.id, title: where + ". Pickle files can run code when loaded.", text: "Pickle files" }));
+  } else if (risk.pickle === false && (risk.formats || []).length) {
+    out.push(el("span", { class: "badge ok", title: where + ".", text: (risk.formats || []).join(", ") }));
+  }
+  if (risk.license_kind === "restricted") out.push(el("span", { class: "badge moved", text: "Non-commercial" }));
+  else if (risk.license_kind === "custom") out.push(el("span", { class: "badge moved", title: item.license || "", text: "Custom license" }));
+  return out;
 }
 
 function renderBanners(visible) {
@@ -384,6 +407,7 @@ function filtersNarrowed() {
     || document.getElementById("tier-filter").value !== "all"
     || document.getElementById("status-filter").value !== "all"
     || document.getElementById("license-filter").value !== "all"
+    || (document.getElementById("risk-filter") && document.getElementById("risk-filter").value !== "all")
     || search.length > 0;
 }
 
@@ -445,6 +469,7 @@ function renderItemRow(item) {
     if (item.companion_group) title.append(el("span", { class: "badge", text: "Companion set" }));
     if (item.bundles_companions) title.append(el("span", { class: "badge", text: "Includes encoder and VAE" }));
     if (item.custom) title.append(el("span", { class: "badge", text: "Custom" }));
+    riskBadges(item).forEach((badge) => title.append(badge));
     title.append(el("div", { class: "meta", text: item.src }));
     row.append(title);
     row.append(el("div", { text: "Suite " + item.suite }));
@@ -1065,13 +1090,13 @@ document.getElementById("add-repo-pack").addEventListener("change", () => {
   const field = document.getElementById("add-repo-new-pack");
   field.hidden = document.getElementById("add-repo-pack").value !== "__new__";
 });
-["suite-filter", "tier-filter", "status-filter", "license-filter"].forEach((id) => {
+["suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter"].forEach((id) => {
   document.getElementById(id).addEventListener("change", renderCatalog);
 });
 document.getElementById("search").addEventListener("input", renderCatalog);
 document.getElementById("clear-filters").addEventListener("click", () => {
   state.category = "all";
-  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter"].forEach((id) => {
+  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter"].forEach((id) => {
     const node = document.getElementById(id);
     if (node) node.value = "all";
   });

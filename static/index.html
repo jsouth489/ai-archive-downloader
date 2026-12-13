@@ -229,6 +229,16 @@
           <option value="manual">Manual</option>
         </select></label>
         <label>License <select id="license-filter" data-testid="license-filter"></select></label>
+        <label>Safety <select id="risk-filter" data-testid="risk-filter">
+          <option value="all">Any</option>
+          <option value="pickle">Has pickle files</option>
+          <option value="pickle_unknown">Formats not known yet</option>
+          <option value="safe_formats">Safetensors, GGUF or ONNX only</option>
+          <option value="gated">Gated</option>
+          <option value="license_custom">Custom license terms</option>
+          <option value="license_restricted">Non-commercial license</option>
+          <option value="open_license">Open license</option>
+        </select></label>
         <label class="grow">Search <input id="search" data-testid="search" type="search" placeholder="name, repo, maker, license, note"></label>
       </div>
       <pre id="command-output" data-testid="command-output" hidden></pre>

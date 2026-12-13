@@ -15,6 +15,7 @@ from app.checksums import checksum_outcome, local_path, verify_item
 from app.downloaders import build_spec, write_complete_marker
 from app.notifications import NotificationCenter
 from app.revisions import resolve_local_revision
+from app.risk import scan_formats
 from app.schedule import window_is_open, window_message
 from app.throttle import RateLimiter
 from app.util import backoff_seconds, is_transient_error
@@ -724,6 +725,9 @@ class QueueManager:
             self._verifier.submit(self._background_finish, item_id, merged, verify)
             return
         self._capture_revision(item_id, merged)
+        formats = self._scan_formats(merged)
+        if formats is not None:
+            self.state.update_record(item_id, local_formats=formats)
         if verify:
             merged.setdefault("resolved_revision", (self.state.snapshot()["items"].get(item_id) or {}).get("resolved_revision"))
             result = self._check_checksums(merged)
@@ -742,11 +746,14 @@ class QueueManager:
                     item = {**item, "resolved_revision": found["sha"]}
                 result = self._check_checksums(item)
             second = self._run_second_opinion(item, result) if verify else None
+            formats = self._scan_formats(item)
             with self._lock:
                 record = self.state.snapshot()["items"].get(item_id) or {}
                 if record.get("status") != "verifying":
                     return  # cancelled or changed while hashing
                 self._record_revision(item_id, found)
+                if formats is not None:
+                    self.state.update_record(item_id, local_formats=formats)
                 if verify:
                     self._record_second_opinion(item_id, second)
                     self._apply_verification(item_id, result)
@@ -803,6 +810,13 @@ class QueueManager:
             return {"report": verify_item(item, self.state.base_dir, fetch, token, compute_local=True), "item": item}
         except Exception as exc:  # noqa: BLE001
             return {"error": str(exc), "item": item}
+
+    def _scan_formats(self, item: dict) -> dict | None:
+        """Count downloaded files by format so the catalog can say whether pickle files arrived."""
+        try:
+            return scan_formats(local_path(self.state.base_dir, item))
+        except OSError:
+            return None
 
     def _run_second_opinion(self, item: dict, result: dict | None) -> dict | None:
         """Run hf cache verify after our own check. Skipped when our check already found a bad file."""

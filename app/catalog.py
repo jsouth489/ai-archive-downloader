@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from app.categories import matches_maker, matches_model, matches_section, search_blob
+from app.risk import item_risk, pickle_warning
 from app.util import license_group
 
 DONE_STATUSES = {"completed", "on_nas"}
@@ -133,6 +134,9 @@ def queue_warnings(catalog: Catalog, custom_items: list[dict], item_ids: list[st
         warnings.append(
             "Plain http download, so nothing protects it in transit and no checksum may be available: " + ", ".join(plain[:5])
         )
+    risky = [item["name"] for item in selected if item_risk(item, records.get(item["id"]))["pickle"]]
+    if risky:
+        warnings.append(pickle_warning(risky))
     seen_groups = set()
     id_set = set(item_ids)
     doneish = set()
