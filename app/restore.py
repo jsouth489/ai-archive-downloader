@@ -109,7 +109,8 @@ def drill(base_dir: str, mirror_dir: str, data_dir=None, *, cancel=None, progres
             bad.append({"path": rel, "item_id": entry.get("item_id"), "reason": "size or SHA-256 does not match the manifest"})
     absent = [name for name in REQUIRED_FILES if not (mirror / name).is_file()]
     signature = verify_signature(str(mirror), data_dir)
-    signature_ok = signature.get("status") in {"valid", "valid_untrusted"}
+    # Same rule as restore(): only a manifest signed by this computer's key passes.
+    signature_ok = signature.get("status") == "valid"
     manifest_current = True
     if (base / MANIFEST_NAME).is_file() and (mirror / MANIFEST_NAME).is_file():
         manifest_current = _digest_bytes(base / MANIFEST_NAME) == _digest_bytes(mirror / MANIFEST_NAME)

@@ -81,7 +81,7 @@ def _run(app):
     return queue.state.record("custom-checksum")
 
 
-def test_disagreement_is_recorded_and_announced_without_failing(tmp_path, clock, disk):
+def test_disagreement_retries_then_blocks_completion(tmp_path, clock, disk):
     calls = []
 
     def opinion(item, base_dir, token):
@@ -90,13 +90,30 @@ def test_disagreement_is_recorded_and_announced_without_failing(tmp_path, clock,
 
     app = _app(tmp_path, clock, disk, opinion)
     record = _run(app)
-    assert calls == ["custom-checksum"]
-    assert record["status"] == "completed"
-    assert record["checksum_status"] == "verified"
+    # One retry (checksum_max_retries is 1), then the item fails instead of completing.
+    assert calls == ["custom-checksum", "custom-checksum"]
+    assert record["status"] == "failed"
+    assert record["checksum_status"] == "disagreement"
     assert record["second_opinion"] == "mismatch"
-    assert any(event["event"] == "check_warning" for event in app.state.notifications.events)
+    assert "disagrees" in record["error"]
+    events = [event["event"] for event in app.state.notifications.events]
+    assert "check_warning" in events and "item_failed" in events
     snapshot = app.state.queue.snapshot()
     assert snapshot["item_status"]["custom-checksum"]["second_opinion"] == "mismatch"
+    # The file the primary check matched is still on disk.
+    assert any(path.is_file() for path in tmp_path.rglob("*") if path.name != "_archive_state.json")
+
+
+def test_agreeing_second_check_completes(tmp_path, clock, disk):
+    app = _app(tmp_path, clock, disk, lambda item, base, token: {"status": "ok", "detail": ""})
+    record = _run(app)
+    assert record["status"] == "completed" and record["checksum_status"] == "verified"
+
+
+def test_missing_hf_binary_does_not_fail_the_item(tmp_path, clock, disk):
+    app = _app(tmp_path, clock, disk, lambda item, base, token: {"status": "unavailable", "detail": "hf not found"})
+    record = _run(app)
+    assert record["status"] == "completed" and record["second_opinion"] == "unavailable"
 
 
 def test_setting_off_skips_the_second_check(tmp_path, clock, disk):

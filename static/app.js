@@ -611,11 +611,24 @@ function renderCatalog() {
   });
 }
 
+const CHECK_FAILURES = {
+  mismatch: "Checksum mismatch",
+  incomplete: "Incomplete",
+  disagreement: "Checks disagree",
+  error: "Check failed",
+  scrub_mismatch: "Changed on disk",
+};
+
+function checkFailureLabel(status) {
+  return CHECK_FAILURES[status] || "";
+}
+
 function secondOpinionBadge(row, testPrefix) {
   const second = row.second_opinion || "";
   const own = row.checksum_status || "";
   if (!second) return null;
   const attrs = { "data-testid": testPrefix + row.id, title: row.second_opinion_detail || "" };
+  if (own === "disagreement") return null;
   if ((own === "verified" && second === "mismatch") || (own === "mismatch" && second === "ok")) {
     return el("span", { ...attrs, class: "badge bad", text: "Checks disagree" });
   }
@@ -636,7 +649,8 @@ function revisionBlock(item, prefix) {
   const label = revisionLabel(item);
   if (label) block.append(el("span", { text: label + " " }));
   if (item.drift) block.append(el("span", { class: "badge moved", "data-testid": (prefix || "") + "drift-badge-" + item.id, text: "Upstream moved" }));
-  if (item.checksum_status === "mismatch") block.append(el("span", { class: "badge bad", "data-testid": (prefix || "cat-") + "checksum-badge-" + item.id, text: "Checksum mismatch" }));
+  const checkBad = checkFailureLabel(item.checksum_status);
+  if (checkBad) block.append(el("span", { class: "badge bad", "data-testid": (prefix || "cat-") + "checksum-badge-" + item.id, text: checkBad }));
   else if (item.checksum_status === "verified") block.append(el("span", { class: "badge ok", text: "Checksum verified" }));
   else if (item.checksum_status === "retrying") block.append(el("span", { class: "badge", text: "Checksum retry" }));
   else if (item.checksum_status === "unverified") block.append(el("span", { class: "badge", text: "No upstream checksum" }));
@@ -675,7 +689,8 @@ function renderQueue() {
     const card = el("article", { class: "queue-row", "data-testid": "queue-row-" + row.id });
     const title = el("div", {});
     title.append(el("span", { text: row.name || row.id }));
-    if (row.checksum_status === "mismatch") title.append(el("span", { class: "badge bad", "data-testid": "checksum-badge-" + row.id, text: "Checksum mismatch" }));
+    const rowBad = checkFailureLabel(row.checksum_status);
+    if (rowBad) title.append(el("span", { class: "badge bad", "data-testid": "checksum-badge-" + row.id, text: rowBad }));
     else if (row.checksum_status === "verified") title.append(el("span", { class: "badge ok", text: "Checksum verified" }));
     else if (row.checksum_status === "retrying") title.append(el("span", { class: "badge", text: "Checksum retry" }));
     else if (row.checksum_status === "unverified") title.append(el("span", { class: "badge", text: "No upstream checksum" }));

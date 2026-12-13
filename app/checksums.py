@@ -106,6 +106,7 @@ def _hf_files(item: dict, fetch, token: str | None) -> list[dict]:
     if not isinstance(tree, list):
         return []
     patterns = list(item.get("include") or [])
+    skipped = list(item.get("exclude") or [])
     rows = []
     for entry in tree:
         if not isinstance(entry, dict) or entry.get("type") == "directory":
@@ -115,6 +116,8 @@ def _hf_files(item: dict, fetch, token: str | None) -> list[dict]:
             continue
         if patterns and not any(fnmatch(path, pattern) or fnmatch(Path(path).name, pattern) for pattern in patterns):
             continue
+        if skipped and any(fnmatch(path, pattern) or fnmatch(Path(path).name, pattern) for pattern in skipped):
+            continue  # the download leaves these out, so they are not owed
         lfs = entry.get("lfs") or {}
         sha = lfs.get("sha256") or ""
         oid = lfs.get("oid") or entry.get("oid") or ""
@@ -271,16 +274,28 @@ def verify_item(item: dict, base_dir: str, fetch, token: str | None = None, comp
             "local_sha256": local,
             "status": "local_only" if local else "unknown",
         })
-    return {"id": item.get("id"), "name": item.get("name"), "files": rows}
+    report = {"id": item.get("id"), "name": item.get("name"), "files": rows}
+    report["outcome"] = checksum_outcome(report)["status"]
+    return report
 
 
 def checksum_outcome(report: dict) -> dict:
-    """Classify a verify_item report. Only an upstream digest that disagrees fails."""
+    """Classify a verify_item report.
+
+    A digest that disagrees fails the item. So does a selected file that upstream lists with
+    a digest but that is not on disk: a partial snapshot must not pass because one file matched.
+    Files that only have a git blob id (small non-LFS files) never fail the item by themselves,
+    and a source that publishes no digests at all still completes as unverified.
+    """
     files = list((report or {}).get("files") or [])
     mismatches = [row for row in files if row.get("status") == "mismatch"]
+    missing = [row for row in files if row.get("status") == "source_ready"]
     matches = [row for row in files if row.get("status") == "match"]
     if mismatches:
         status = "mismatch"
+        ok = False
+    elif missing:
+        status = "incomplete"
         ok = False
     elif matches:
         status = "verified"
@@ -288,7 +303,7 @@ def checksum_outcome(report: dict) -> dict:
     else:
         status = "unverified"
         ok = True
-    return {"ok": ok, "status": status, "mismatches": mismatches, "matches": matches}
+    return {"ok": ok, "status": status, "mismatches": mismatches, "missing": missing, "matches": matches}
 
 
 class ChecksumCache:
