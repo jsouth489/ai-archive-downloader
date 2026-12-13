@@ -186,10 +186,17 @@ def run_sync_command(args) -> int:
 
 
 def sync_with_config(config, args) -> int:
+    import dataclasses
+
     from app.main import create_app
     from app.sync import run_sync
 
+    config = dataclasses.replace(config, lock_kind="sync")
     app = create_app(config)
+    if not args.no_download and not app.state.state.writable:
+        app.state.queue.shutdown()
+        print(app.state.state.archive_lock.message(), file=sys.stderr)
+        return 4
     max_seconds = args.max_hours * 3600 if args.max_hours else None
     try:
         code, report = run_sync(app, no_download=args.no_download, export_manifest=args.export_manifest, max_seconds=max_seconds)

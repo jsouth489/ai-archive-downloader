@@ -49,7 +49,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     tokens = TokenStore(TokenVault(config.data_dir))
     civitai_tokens = TokenStore(TokenVault(config.data_dir, filename=CIVITAI_TOKEN_FILE))
     started = [item["id"] for item in catalog.items.values() if item.get("started")]
-    state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen)
+    state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen, lock_kind=config.lock_kind)
     if config.settings:
         state.update_settings(config.settings)
     stored = read_json(config.user_config_path) or {}

@@ -8,6 +8,7 @@ import time
 from copy import deepcopy
 from datetime import UTC, datetime
 
+from app.archive_lock import ArchiveLock
 from app.config import DEFAULT_SETTINGS
 from app.paths import join_path
 from app.util import atomic_write_json, read_json
@@ -20,8 +21,11 @@ def _now() -> str:
 
 
 class StateStore:
-    def __init__(self, base_dir: str, started_ids: list[str] | None = None, chosen: bool = True):
+    def __init__(self, base_dir: str, started_ids: list[str] | None = None, chosen: bool = True, lock_kind: str = "app"):
         self._lock = threading.RLock()
+        # One writer per archive folder; see app/archive_lock.py.
+        self.archive_lock = ArchiveLock(kind=lock_kind)
+        self._blocked = False
         # False until the user picks a folder: state then lives in memory only.
         self.chosen = chosen
         self._last_save = 0.0
@@ -104,9 +108,27 @@ class StateStore:
         base.update(kwargs)
         return base
 
+    @property
+    def writable(self) -> bool:
+        """False while another copy of the app or a sync holds this archive."""
+        return not self.chosen or self.archive_lock.held
+
+    def release_lock(self) -> None:
+        with self._lock:
+            self.archive_lock.release()
+
+    def _take_lock(self) -> bool:
+        held = self.archive_lock.acquire(self.base_dir)
+        self._blocked = not held
+        if not held:
+            self.warning = self.archive_lock.message()
+        return held
+
     def set_base(self, base_dir: str) -> None:
         with self._lock:
             pending = self.data if not self.chosen else None
+            if self.chosen and base_dir != self.base_dir:
+                self.archive_lock.release()
             self.base_dir = base_dir
             self.chosen = True
             self.load()
@@ -131,6 +153,7 @@ class StateStore:
                 self.warning = None
                 return
             self.warning = None
+            self._take_lock()
             try:
                 loaded = self._read_state()
             except OSError as exc:
@@ -139,7 +162,8 @@ class StateStore:
                 return
             if not loaded:
                 self.data = self._empty()
-                self.save()
+                if self.archive_lock.held:
+                    self.save()
                 return
             loaded.setdefault("items", {})
             loaded.setdefault("queue", [])
@@ -179,6 +203,16 @@ class StateStore:
             self._last_save = time.monotonic()
             self.data["updated_at"] = _now()
             if not self.chosen:
+                return
+            was_blocked = self._blocked
+            if not self.archive_lock.heartbeat():
+                self._blocked = True
+                self.warning = self.archive_lock.message()
+                return
+            self._blocked = False
+            if was_blocked:
+                # The other copy stopped. Its writes are on disk, so read them before writing ours.
+                self.load()
                 return
             try:
                 path = self._path()

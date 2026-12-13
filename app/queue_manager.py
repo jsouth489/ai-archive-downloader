@@ -33,6 +33,7 @@ RETRY_WORDS = {
 }
 
 logger = logging.getLogger("archive.queue")
+HEARTBEAT_RETRY_SECONDS = 15.0
 
 
 class SpaceRequired(Exception):
@@ -140,7 +141,9 @@ class QueueManager:
                 except Exception:
                     logger.exception("cancel during shutdown")
             self._handles.clear()
-            self.state.save()
+            if self.state.writable:
+                self.state.save()
+            self.state.release_lock()
 
     def _loop(self) -> None:
         while not self._stop:
@@ -165,6 +168,11 @@ class QueueManager:
 
     def tick(self) -> None:
         with self._lock:
+            if not self.state.writable:
+                # Another copy holds this archive. Nothing downloads here; the save below only
+                # renews the attempt to take the archive once that copy stops.
+                self.state.save_if_due(HEARTBEAT_RETRY_SECONDS)
+                return
             before = self._status_signature()
             self._poll()
             self._resume_checks()
@@ -527,6 +535,7 @@ class QueueManager:
                     ),
                 },
                 "state_warning": self.state.warning,
+                "archive_lock": self.state.archive_lock.status() if self.state.chosen else {"held_by_other": False, "message": ""},
                 "custom_warning": self.custom.warning,
                 "manual_checks": data["manual_checks"],
                 "presets": data["presets"],

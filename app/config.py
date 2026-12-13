@@ -145,6 +145,7 @@ class AppConfig:
     fake_downloads: bool = False
     fake_polls: int = 8
     autostart: bool = True
+    lock_kind: str = "app"  # "sync" for offline-ai-archive sync, shown to another copy that finds the lock
     hf_api_base: str = "https://huggingface.co"
     github_api_base: str = "https://api.github.com"
     host: str = "127.0.0.1"
