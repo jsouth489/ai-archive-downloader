@@ -1,0 +1,148 @@
+"""Space an item takes, and removing an item's files or the files upstream dropped.
+
+Every delete stays inside the item's own folder under the archive, never follows a link,
+and refuses when another catalog item keeps files in the same place.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import stat
+import sys
+import time
+from pathlib import Path
+
+from app.paths import join_path
+
+SIDE_SUFFIXES = (".partial", ".partial.validator", ".download-complete.json")
+SPACE_SECONDS = 5.0
+
+
+class ItemFilesError(ValueError):
+    pass
+
+
+def _target(base_dir: str, item: dict) -> Path:
+    rel = (item.get("relpath") or "").replace("\\", "/").strip("/")
+    if not rel:
+        raise ItemFilesError("This item has no folder in the archive.")
+    try:
+        target = Path(join_path(base_dir, rel))
+    except ValueError as exc:
+        raise ItemFilesError("This item's folder name is not safe to use.") from exc
+    base = Path(base_dir).resolve()
+    resolved = target.resolve() if target.exists() else target.parent.resolve() / target.name
+    if resolved == base or base not in resolved.parents:
+        raise ItemFilesError("This item's folder is not inside the archive folder.")
+    return target
+
+
+def item_space(base_dir: str, item: dict, seconds: float = SPACE_SECONDS) -> dict:
+    """Bytes and files on disk for one item. measured is False when the time ran out."""
+    try:
+        target = _target(base_dir, item)
+    except ItemFilesError:
+        return {"bytes": 0, "files": 0, "measured": True, "exists": False}
+    deadline = time.monotonic() + seconds
+    total = files = 0
+    try:
+        for side in SIDE_SUFFIXES:
+            extra = Path(str(target) + side)
+            if extra.is_file():
+                total += extra.stat().st_size
+        if target.is_file():
+            return {"bytes": total + target.stat().st_size, "files": 1, "measured": True, "exists": True}
+        if not target.is_dir():
+            return {"bytes": total, "files": 0, "measured": True, "exists": False}
+        for current, dirs, names in os.walk(target):
+            dirs[:] = [name for name in dirs if not os.path.islink(os.path.join(current, name))]
+            for name in names:
+                if time.monotonic() > deadline:
+                    return {"bytes": total, "files": files, "measured": False, "exists": True}
+                path = os.path.join(current, name)
+                try:
+                    info = os.lstat(path)
+                except OSError:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    total += info.st_size
+                    files += 1
+    except OSError:
+        return {"bytes": total, "files": files, "measured": False, "exists": True}
+    return {"bytes": total, "files": files, "measured": True, "exists": True}
+
+
+def sharing_items(item: dict, items: list[dict]) -> list[dict]:
+    """Other items whose folder is this one, inside it, or holds it."""
+    mine = (item.get("relpath") or "").replace("\\", "/").strip("/")
+    out = []
+    for other in items:
+        if other.get("id") == item.get("id"):
+            continue
+        theirs = (other.get("relpath") or "").replace("\\", "/").strip("/")
+        if theirs and (theirs == mine or theirs.startswith(mine + "/") or mine.startswith(theirs + "/")):
+            out.append(other)
+    return out
+
+
+def _writable_then_retry(function, path, _excinfo):
+    # Windows marks git objects read-only, which stops a plain delete.
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        function(path)
+    except OSError:
+        pass
+
+
+def delete_item_files(base_dir: str, item: dict, items: list[dict]) -> dict:
+    target = _target(base_dir, item)
+    shared = sharing_items(item, items)
+    if shared:
+        names = ", ".join(str(row.get("name") or row.get("id")) for row in shared[:3])
+        raise ItemFilesError(f"Other items keep files in the same folder ({names}), so this folder was left alone.")
+    space = item_space(base_dir, item, seconds=30)
+    if target.is_symlink():
+        raise ItemFilesError("This item's folder is a link, so it was left alone. Remove the link yourself.")
+    if target.is_dir():
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(target, onexc=_writable_then_retry)
+        else:  # pragma: no cover - Python 3.11
+            shutil.rmtree(target, onerror=_writable_then_retry)
+    elif target.is_file():
+        target.unlink()
+    for side in SIDE_SUFFIXES:
+        extra = Path(str(target) + side)
+        if extra.is_file():
+            extra.unlink()
+    if target.exists():
+        raise ItemFilesError("Some files could not be deleted. They may be open in another program.")
+    return {"freed_bytes": space["bytes"], "files": space["files"]}
+
+
+def prune_files(base_dir: str, item: dict, paths: list[str], allowed: set[str]) -> dict:
+    """Delete files upstream removed. Only paths in allowed, inside the item's folder."""
+    target = _target(base_dir, item)
+    if not target.is_dir():
+        raise ItemFilesError("This item is a single file, so there is nothing to prune.")
+    root = target.resolve()
+    freed = removed = 0
+    skipped = []
+    for rel in paths:
+        clean = str(rel or "").replace("\\", "/").strip("/")
+        if clean not in allowed:
+            skipped.append(clean)
+            continue
+        try:
+            path = Path(join_path(str(target), clean))
+        except ValueError:
+            skipped.append(clean)
+            continue
+        if path.is_symlink() or not path.is_file() or root not in path.resolve().parents:
+            skipped.append(clean)
+            continue
+        size = path.stat().st_size
+        path.unlink()
+        freed += size
+        removed += 1
+    return {"removed": removed, "freed_bytes": freed, "skipped": skipped}

@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
 from app.api import CaptureIn, ItemMetaIn, ManualIn, UrlOverrideIn, _open_path, _require_item
 from app.commands import SHELLS, default_shell, display_command
 from app.paths import join_path
+from app.queue_manager import QueueError
 from app.toolchain import CaptureError, capture, url_override_problem
 from app.util import license_group
+
+
+class DeleteFilesIn(BaseModel):
+    confirm: str = Field(default="", max_length=200)
+
 
 CAPTURE_KEYS = ("captured_relpath", "captured_sha256", "captured_bytes", "captured_files", "url_override")
 
@@ -55,6 +62,24 @@ def register(app: FastAPI) -> None:
             app.state.state.save()
         record = app.state.state.record(item_id)
         return {"id": item_id, "user_note": record.get("user_note") or "", "user_tags": list(record.get("user_tags") or [])}
+
+    @app.get("/api/items/{item_id}/space")
+    def item_space_route(item_id: str):
+        from app.item_files import item_space
+
+        item = _require_item(app, item_id)
+        return {"id": item_id, **item_space(app.state.state.base_dir, item)}
+
+    @app.post("/api/items/{item_id}/delete-files")
+    def delete_files(item_id: str, body: DeleteFilesIn):
+        _require_item(app, item_id)
+        if body.confirm != item_id:
+            raise HTTPException(400, "Type the item id to confirm. Deleting files cannot be undone.")
+        try:
+            result = app.state.queue.delete_files(item_id)
+        except QueueError as exc:
+            raise HTTPException(400, exc.message) from exc
+        return {"id": item_id, **result}
 
     @app.get("/api/items/{item_id}/logs")
     def logs(item_id: str):

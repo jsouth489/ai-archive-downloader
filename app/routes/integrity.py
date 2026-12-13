@@ -176,6 +176,28 @@ def register(app: FastAPI) -> None:
     def upstream_diff(item_id: str):
         return _diff(item_id)
 
+    @app.post("/api/items/{item_id}/prune")
+    def prune(item_id: str, body: dict):
+        """Delete files that upstream removed, as a fresh diff lists them. Nothing else."""
+        from app.item_files import ItemFilesError, prune_files
+
+        paths = body.get("paths") if isinstance(body, dict) else None
+        if not isinstance(paths, list) or not paths or len(paths) > 10000 or not all(isinstance(p, str) for p in paths):
+            raise HTTPException(400, "List the files to delete.")
+        if not app.state.state.writable:
+            raise HTTPException(409, "Another copy of the app holds this archive, so nothing was deleted.")
+        item = _require_item(app, item_id)
+        if item.get("method") == "git":
+            raise HTTPException(400, "Git repos track their own files. Run git pull in the folder instead.")
+        result = _diff(item_id)
+        allowed = {str(row.get("path") or "") for row in result.get("removed") or []}
+        try:
+            done = prune_files(app.state.state.base_dir, item, paths, allowed)
+        except ItemFilesError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        app.state.queue.note(item_id, f"Pruned {done['removed']} file(s) that upstream removed.")
+        return {"id": item_id, **done}
+
     @app.post("/api/items/{item_id}/apply-update")
     def apply_update(item_id: str, body: ApplyUpdateIn):
         from app.queue_manager import SpaceRequired

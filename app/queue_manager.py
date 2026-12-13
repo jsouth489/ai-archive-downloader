@@ -412,6 +412,34 @@ class QueueManager:
             self._logs.pop(item_id, None)
             self.state.save()
 
+    def delete_files(self, item_id: str) -> dict:
+        """Remove an item's files from the archive and forget its record. The catalog row stays."""
+        from app.item_files import ItemFilesError, delete_item_files
+
+        with self._lock:
+            item = self._item(item_id)
+            if item is None:
+                raise QueueError(f"Unknown item {item_id}")
+            if item.get("method") == "manual":
+                raise QueueError("Manual installers are tracked on the Manual tab.")
+            if not self.state.writable:
+                raise QueueError("Another copy of the app holds this archive, so nothing was deleted.")
+            record = self.state.snapshot()["items"].get(item_id)
+            if item_status(item, record) in {"downloading", "verifying"}:
+                raise QueueError("This item is downloading now. Cancel it first, then delete its files.")
+            handle = self._handles.pop(item_id, None)
+            if handle:
+                handle.cancel()
+            self.state.set_queue([row for row in self.state.queue() if row != item_id])
+            try:
+                result = delete_item_files(self.state.base_dir, item, self.catalog.all_items(self.custom.items()))
+            except (ItemFilesError, OSError) as exc:
+                raise QueueError(str(exc)) from exc
+            self.state.delete_record(item_id)
+            self._append_logs(item_id, [f"Deleted {result['files']} file(s) from the archive."])
+            self.state.save()
+            return result
+
     def note(self, item_id: str, line: str) -> None:
         """Add one line to an item's log, such as who queued it."""
         with self._lock:

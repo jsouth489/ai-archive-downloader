@@ -644,6 +644,12 @@ function renderItemRow(item) {
     if ((item.risk || {}).pickle === true && (status === "completed" || status === "on_nas")) {
       actions.append(el("button", { type: "button", "data-action": "scan-item", "data-id": item.id, "data-testid": "scan-" + item.id, text: "Scan now" }));
     }
+    if (item.method !== "manual" && !["not_started", "queued", "downloading", "verifying"].includes(status)) {
+      actions.append(el("button", { type: "button", "data-action": "item-space", "data-id": item.id, "data-testid": "space-" + item.id, text: "Space used" }));
+      if (roleAtLeast("admin")) {
+        actions.append(el("button", { type: "button", class: "danger", "data-action": "delete-files", "data-id": item.id, "data-testid": "delete-files-" + item.id, text: "Delete files" }));
+      }
+    }
     row.append(actions);
     return row;
 }
@@ -1532,6 +1538,7 @@ document.getElementById("diff-close").addEventListener("click", () => {
   document.getElementById("diff-modal").hidden = true;
   state.pendingDiff = null;
 });
+document.getElementById("diff-prune").addEventListener("click", pruneDiff);
 document.getElementById("diff-apply").addEventListener("click", async (event) => {
   const confirmSpace = event.currentTarget.dataset.confirm === "1";
   event.currentTarget.dataset.confirm = "";
@@ -2114,6 +2121,7 @@ async function openDiff(itemId) {
   list.replaceChildren();
   summary.textContent = "Comparing with upstream.";
   apply.hidden = true;
+  document.getElementById("diff-prune").hidden = true;
   modal.hidden = false;
   let diff;
   try {
@@ -2146,6 +2154,24 @@ async function openDiff(itemId) {
       + (diff.removed && diff.removed.length ? " " + diff.removed.length + " files were removed upstream and stay in your archive." : "") + note;
   }
   apply.hidden = diff.files_to_fetch === 0 && diff.baseline_revision === diff.latest_revision;
+  const prune = document.getElementById("diff-prune");
+  const removed = (diff.removed || []).map((row) => row.path);
+  state.pendingDiff.removed = removed;
+  prune.hidden = diff.method === "git" || !removed.length || !roleAtLeast("admin");
+}
+
+async function pruneDiff() {
+  const pending = state.pendingDiff;
+  if (!pending || !(pending.removed || []).length) return;
+  if (!confirm("Delete " + pending.removed.length + " files that upstream removed? This cannot be undone.")) return;
+  try {
+    const result = await api("/api/items/" + encodeURIComponent(pending.id) + "/prune", jsonOptions({ paths: pending.removed }));
+    document.getElementById("diff-summary").textContent = "Deleted " + result.removed + " files and freed " + formatBytes(result.freed_bytes) + "."
+      + (result.skipped.length ? " " + result.skipped.length + " files were left alone." : "");
+    document.getElementById("diff-prune").hidden = true;
+  } catch (err) {
+    document.getElementById("diff-summary").textContent = err.message;
+  }
 }
 
 async function applyDiff(confirmSpace) {
@@ -2547,6 +2573,16 @@ document.body.addEventListener("click", async (event) => {
     } else if (action === "scan-item") {
       const result = await api("/api/items/" + encodeURIComponent(id) + "/scan", { method: "POST" });
       flash(result.summary || ("Scan finished: " + (result.verdict || "done") + "."));
+      await refreshItems();
+    } else if (action === "item-space") {
+      const space = await api("/api/items/" + encodeURIComponent(id) + "/space");
+      if (!space.exists) flash("No files for this item are in the archive.");
+      else flash("This item uses " + formatBytes(space.bytes) + " in " + space.files + " files" + (space.measured ? "." : " so far. The count stopped before the end."));
+    } else if (action === "delete-files") {
+      const typed = window.prompt("Deleting files cannot be undone. Type the item id to delete its files from the archive: " + id);
+      if (typed === null) return;
+      const result = await api("/api/items/" + encodeURIComponent(id) + "/delete-files", jsonOptions({ confirm: typed.trim() }));
+      flash("Deleted " + result.files + " files and freed " + formatBytes(result.freed_bytes) + ".");
       await refreshItems();
     } else if (action === "edit-custom") editCustom(id);
     else if (action === "delete-custom") {
