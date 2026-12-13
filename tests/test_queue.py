@@ -1,6 +1,8 @@
+from fastapi.testclient import TestClient
+
 from app.downloaders import FakeDownloader
 from app.main import create_app
-from tests.conftest import make_config
+from tests.conftest import AUTH, make_config
 
 
 def _item(app, src=None, name=None):
@@ -177,3 +179,33 @@ def test_companion_warning_for_split_image_files(tmp_path, clock, disk):
     vae = _item(app, name="FLUX.2 klein 4B VAE")
     full = app.state.queue.enqueue([encoder["id"], vae["id"]])
     assert not any("Companion files" in warning for warning in full["warnings"])
+
+
+def test_weekday_window_rules():
+    from app.schedule import window_is_open, window_message
+
+    # 2026-12-15 is a Tuesday (weekday 1).
+    assert window_is_open(23, 22, 7, True, False, 1, [1])
+    assert window_is_open(3, 22, 7, True, False, 2, [1])  # early Wednesday belongs to Tuesday's window
+    assert not window_is_open(23, 22, 7, True, False, 2, [1])
+    assert not window_is_open(12, 22, 7, True, False, 2, [1])
+    assert not window_is_open(3, 22, 7, True, False, 1, [1])  # early Tuesday belongs to Monday
+    assert window_is_open(9, 8, 17, True, False, 1, [1]) and not window_is_open(9, 8, 17, True, False, 2, [1])
+    for days in (None, [], [0, 1, 2, 3, 4, 5, 6]):
+        assert window_is_open(23, 22, 7, True, False, 2, days)
+    assert window_is_open(12, 22, 7, True, True, 2, [1])  # override still wins
+    assert "Tue" in window_message(12, 22, 7, True, False, 2, [1])
+    assert "Tue" not in window_message(12, 22, 7, True, False, 2, None)
+
+
+def test_schedule_days_setting_is_validated_and_defaults_to_every_day(tmp_path):
+    from app.config import DEFAULT_SETTINGS
+
+    assert DEFAULT_SETTINGS["schedule_days"] == [0, 1, 2, 3, 4, 5, 6]
+    app = create_app(make_config(tmp_path))
+    with TestClient(app, headers=AUTH) as client:
+        assert client.post("/api/settings", json={"schedule_days": [7]}).status_code == 400
+        assert client.post("/api/settings", json={"schedule_days": [True]}).status_code in {400, 422}
+        ok = client.post("/api/settings", json={"schedule_days": [3, 1, 1]})
+        assert ok.status_code == 200, ok.text
+        assert app.state.state.settings()["schedule_days"] == [1, 3]

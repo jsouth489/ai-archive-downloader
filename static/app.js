@@ -905,6 +905,8 @@ function fillSettingsOnce() {
   document.getElementById("schedule-enabled").checked = !!settings.schedule_enabled;
   document.getElementById("schedule-start").value = settings.schedule_start_hour;
   document.getElementById("schedule-end").value = settings.schedule_end_hour;
+  const days = (settings.schedule_days && settings.schedule_days.length) ? settings.schedule_days.map(Number) : [0, 1, 2, 3, 4, 5, 6];
+  document.querySelectorAll("input[name=schedule-day]").forEach((box) => { box.checked = days.includes(Number(box.value)); });
   document.getElementById("schedule-override").checked = !!settings.schedule_override;
   document.getElementById("max-retries").value = settings.max_retries;
   document.getElementById("retry-base").value = settings.retry_base_seconds;
@@ -1435,6 +1437,7 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     schedule_enabled: document.getElementById("schedule-enabled").checked,
     schedule_start_hour: Number(document.getElementById("schedule-start").value),
     schedule_end_hour: Number(document.getElementById("schedule-end").value),
+    schedule_days: Array.from(document.querySelectorAll("input[name=schedule-day]:checked")).map((box) => Number(box.value)),
     schedule_override: document.getElementById("schedule-override").checked,
     max_retries: Number(document.getElementById("max-retries").value),
     retry_base_seconds: Number(document.getElementById("retry-base").value),

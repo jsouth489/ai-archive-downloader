@@ -673,6 +673,16 @@
               <label>Window end hour
                 <input id="schedule-end" data-testid="schedule-end" type="number" min="0" max="23" value="7">
               </label>
+              <fieldset class="span-2 schedule-days" data-testid="schedule-days">
+                <legend>Window days (a window past midnight belongs to the day it starts)</legend>
+                <label class="check"><input type="checkbox" name="schedule-day" value="0" data-testid="schedule-day-0" checked> Mon</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="1" data-testid="schedule-day-1" checked> Tue</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="2" data-testid="schedule-day-2" checked> Wed</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="3" data-testid="schedule-day-3" checked> Thu</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="4" data-testid="schedule-day-4" checked> Fri</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="5" data-testid="schedule-day-5" checked> Sat</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="6" data-testid="schedule-day-6" checked> Sun</label>
+              </fieldset>
               <label>Max attempts
                 <input id="max-retries" data-testid="max-retries" type="number" min="0" max="20" value="5">
               </label>

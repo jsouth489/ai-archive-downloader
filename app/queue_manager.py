@@ -522,6 +522,8 @@ class QueueManager:
                         int(settings["schedule_end_hour"]),
                         bool(settings["schedule_enabled"]),
                         bool(settings["schedule_override"]),
+                        self.clock.now().weekday(),
+                        settings.get("schedule_days"),
                     ),
                 },
                 "state_warning": self.state.warning,
@@ -840,6 +842,8 @@ class QueueManager:
             int(settings.get("schedule_end_hour") or 0),
             bool(settings.get("schedule_enabled")),
             bool(settings.get("schedule_override")),
+            self.clock.now().weekday(),
+            settings.get("schedule_days"),
         )
 
     def _measure_speed(self, item_id: str, done: int, total: int | None) -> tuple[float, float | None]:

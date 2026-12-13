@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 from app.config import static_dir
 from app.custom_items import build_custom_item, find_duplicate
@@ -56,6 +56,7 @@ class SettingsIn(BaseModel):
     schedule_start_hour: int | None = None
     schedule_end_hour: int | None = None
     schedule_override: bool | None = None
+    schedule_days: list[StrictInt] | None = None
     max_retries: int | None = None
     retry_base_seconds: float | None = None
     retry_cap_seconds: float | None = None
@@ -267,6 +268,11 @@ def _validate_settings(values: dict) -> None:
     for key in ("schedule_start_hour", "schedule_end_hour"):
         if key in values and not 0 <= int(values[key]) <= 23:
             raise HTTPException(400, "Schedule hours must be 0 through 23.")
+    if "schedule_days" in values:
+        days = values["schedule_days"]
+        if not isinstance(days, list) or len(days) > 7 or any(isinstance(day, bool) or not isinstance(day, int) or not 0 <= day <= 6 for day in days):
+            raise HTTPException(400, "Schedule days must be weekday numbers 0 (Monday) through 6 (Sunday).")
+        values["schedule_days"] = sorted(set(days))
     if "max_retries" in values and not 0 <= int(values["max_retries"]) <= 20:
         raise HTTPException(400, "Retries must be from 0 to 20.")
     if "http_engine" in values and values["http_engine"] not in {"auto", "python", "curl", "aria2"}:

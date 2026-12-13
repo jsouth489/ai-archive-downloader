@@ -27,6 +27,7 @@ DEFAULT_SETTINGS = {
     "schedule_start_hour": 22,
     "schedule_end_hour": 7,
     "schedule_override": False,
+    "schedule_days": [0, 1, 2, 3, 4, 5, 6],  # weekday numbers, Monday is 0; empty means every day
     "max_retries": 5,
     "retry_base_seconds": 5.0,
     "retry_cap_seconds": 300.0,
