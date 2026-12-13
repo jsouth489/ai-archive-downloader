@@ -119,6 +119,11 @@ class DriftIn(BaseModel):
     item_ids: list[str] = Field(default_factory=list)
 
 
+class ApplyUpdateIn(BaseModel):
+    revision: str
+    confirm_space: bool = False
+
+
 class BatchTextIn(BaseModel):
     text: str = ""
     suite: int = 1

@@ -213,8 +213,32 @@ class QueueManager:
             handle = self._handles.pop(item_id, None)
             if handle:
                 handle.cancel()
-            self.state.update_record(item_id, status="cancelled", auto_retry=False, error=None)
+            self.state.update_record(item_id, status="cancelled", auto_retry=False, error=None, update_plan=None)
             self.state.save()
+
+    def apply_update(self, item_id: str, plan: dict, *, confirm_space: bool = False) -> dict:
+        """Queue only the files an upstream diff found, at the newest revision. Never deletes files."""
+        with self._lock:
+            item = self._item(item_id)
+            if item is None:
+                raise QueueError(f"Unknown item {item_id}")
+            record = self.state.snapshot()["items"].get(item_id) or {}
+            if record.get("pinned_revision") or item.get("pinned_revision"):
+                raise QueueError("This item is pinned to a revision. Unpin it first, then update it.")
+            if item_status(item, record) in {"downloading", "verifying"}:
+                raise QueueError("This item is downloading now. Update it once it finishes.")
+            if not plan.get("include"):
+                self.state.update_record(item_id, resolved_revision=plan.get("revision") or record.get("resolved_revision"), drift=False, update_plan=None)
+                self.state.save()
+                return {"queued": [], "skipped": [], "warnings": [], "message": "Nothing to fetch. The archive already has every file."}
+            self.state.update_record(item_id, update_plan=plan)
+            try:
+                result = self.enqueue([item_id], confirm_space=confirm_space, force=True)
+            except Exception:
+                self.state.update_record(item_id, update_plan=None)
+                raise
+            self._append_logs(item_id, [f"Update queued: {plan.get('files', len(plan['include']))} files at revision {plan.get('revision')}."])
+            return result
 
     def retry(self, item_id: str) -> None:
         with self._lock:
@@ -337,6 +361,7 @@ class QueueManager:
                     "drift": bool(record.get("drift")),
                     "second_opinion": record.get("second_opinion") or "",
                     "second_opinion_detail": record.get("second_opinion_detail") or "",
+                    "update_pending": bool(record.get("update_plan")),
                 }
                 if item.get("method") == "manual":
                     continue
@@ -618,6 +643,10 @@ class QueueManager:
         record = self.state.snapshot()["items"].get(item_id) or {}
         if record.get("pinned_revision"):
             item["pinned_revision"] = record["pinned_revision"]
+        plan = record.get("update_plan")
+        if isinstance(plan, dict) and plan.get("include") and plan.get("revision"):
+            # An upstream update fetches only the files the diff found, at that exact commit.
+            item.update(include=list(plan["include"]), exclude=[], pinned_revision=plan["revision"])
         settings = self.state.settings()
         try:
             spec = build_spec(item, self.state.base_dir, settings)
@@ -718,6 +747,9 @@ class QueueManager:
         record = self.state.snapshot()["items"].get(item_id) or {}
         if record.get("pinned_revision"):
             merged["pinned_revision"] = record["pinned_revision"]
+        plan = record.get("update_plan")
+        if isinstance(plan, dict) and plan.get("revision"):
+            merged["pinned_revision"] = plan["revision"]  # check the files against the commit just fetched
         verify = bool(self.state.settings().get("auto_verify_checksums", True))
         if self._verifier is not None:
             self.state.update_record(item_id, status="verifying", speed_bps=0, eta_seconds=None)
@@ -768,6 +800,11 @@ class QueueManager:
                 self.state.save()
 
     def _mark_completed(self, item_id: str) -> None:
+        record = self.state.snapshot()["items"].get(item_id) or {}
+        plan = record.get("update_plan")
+        if isinstance(plan, dict) and plan.get("revision"):
+            self.state.update_record(item_id, update_plan=None, resolved_revision=plan["revision"], drift=False)
+            self._append_logs(item_id, [f"Updated to revision {plan['revision']}."])
         self.state.update_record(item_id, status="completed", error=None, auto_retry=False, speed_bps=0, eta_seconds=0)
         self._drop_from_queue(item_id)
         self._after_terminal()

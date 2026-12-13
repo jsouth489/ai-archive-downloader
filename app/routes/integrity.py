@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 
-from app.api import DriftIn, HashIn, PinIn, _checksum, _hash_folder, _require_item
+from app.api import ApplyUpdateIn, DriftIn, HashIn, PinIn, _checksum, _hash_folder, _require_item
 from app.hashing import generate_sums, verify_sums
 from app.latest import check_latest
 from app.queue_manager import QueueError
@@ -174,6 +174,39 @@ def register(app: FastAPI) -> None:
             )
         app.state.state.save()
         return {"items": rows, "drifted": sum(1 for row in rows if row.get("drift"))}
+
+    def _diff(item_id: str) -> dict:
+        from app.upstream_diff import DiffError, diff_item
+
+        item = _require_item(app, item_id)
+        record = app.state.state.record(item_id)
+        try:
+            result = diff_item(item, record, app.state.state.base_dir, app.state.checksum_fetch, app.state.tokens.get())
+        except DiffError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        baseline = result["baseline_revision"]
+        app.state.state.update_record(item_id, upstream_revision=result["latest_revision"], drift=bool(baseline) and baseline != result["latest_revision"])
+        return result
+
+    @app.post("/api/items/{item_id}/diff")
+    def upstream_diff(item_id: str):
+        return _diff(item_id)
+
+    @app.post("/api/items/{item_id}/apply-update")
+    def apply_update(item_id: str, body: ApplyUpdateIn):
+        from app.queue_manager import SpaceRequired
+        from app.upstream_diff import update_plan
+
+        result = _diff(item_id)
+        if body.revision != result["latest_revision"]:
+            raise HTTPException(409, "Upstream moved again since you looked. Review the changes again before updating.")
+        try:
+            queued = app.state.queue.apply_update(item_id, update_plan(result), confirm_space=body.confirm_space)
+        except SpaceRequired as exc:
+            raise HTTPException(409, {"message": exc.preflight.get("message"), "preflight": exc.preflight}) from exc
+        except QueueError as exc:
+            raise HTTPException(400, exc.message) from exc
+        return {**queued, "diff": result}
 
     @app.post("/api/manifest/export")
     def manifest_export():

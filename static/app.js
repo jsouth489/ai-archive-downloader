@@ -590,6 +590,9 @@ function revisionBlock(item, prefix) {
   block.append(el("button", { type: "button", "data-action": "pin-revision", "data-id": item.id, "data-prefix": prefix || "", "data-testid": (prefix || "") + "pin-" + item.id, text: "Pin revision" }));
   block.append(el("button", { type: "button", "data-action": "unpin-revision", "data-id": item.id, "data-testid": (prefix || "") + "unpin-" + item.id, text: "Unpin" }));
   block.append(el("button", { type: "button", "data-action": "check-drift", "data-id": item.id, "data-testid": (prefix || "") + "drift-" + item.id, text: "Check upstream drift" }));
+  if ((item.method === "hf_snapshot" || item.method === "hf_files") && (item.resolved_revision || item.drift)) {
+    block.append(el("button", { type: "button", "data-action": "review-diff", "data-id": item.id, "data-testid": (prefix || "") + "diff-" + item.id, text: "Review upstream changes" }));
+  }
   return block;
 }
 
@@ -1111,6 +1114,16 @@ document.getElementById("clear-pack-filters").addEventListener("click", () => {
   renderPacks();
 });
 
+document.getElementById("diff-close").addEventListener("click", () => {
+  document.getElementById("diff-modal").hidden = true;
+  state.pendingDiff = null;
+});
+document.getElementById("diff-apply").addEventListener("click", async (event) => {
+  const confirmSpace = event.currentTarget.dataset.confirm === "1";
+  event.currentTarget.dataset.confirm = "";
+  await applyDiff(confirmSpace);
+});
+
 document.getElementById("pause-all").addEventListener("click", async () => {
   await api("/api/queue/pause-all", { method: "POST" });
   await refreshSoon();
@@ -1355,6 +1368,58 @@ async function queueBodyFromPreset() {
 });
 
 const STATUS_WORD = { match: "Verified Match", mismatch: "Mismatch", source_ready: "Source Checksum Ready (Not Downloaded Yet)", verify_local: "Verify Local File", local_only: "Local file only", unknown: "No checksum yet" };
+
+async function openDiff(itemId) {
+  const modal = document.getElementById("diff-modal");
+  const list = document.getElementById("diff-list");
+  const summary = document.getElementById("diff-summary");
+  const apply = document.getElementById("diff-apply");
+  list.replaceChildren();
+  summary.textContent = "Comparing with Hugging Face.";
+  apply.hidden = true;
+  modal.hidden = false;
+  let diff;
+  try {
+    diff = await api("/api/items/" + encodeURIComponent(itemId) + "/diff", { method: "POST" });
+  } catch (err) {
+    summary.textContent = err.message;
+    return;
+  }
+  state.pendingDiff = { id: itemId, revision: diff.latest_revision };
+  const groups = [["added", "Added"], ["changed", "Changed"], ["missing", "Missing here"], ["removed", "Removed upstream (kept)"]];
+  groups.forEach(([key, label]) => {
+    (diff[key] || []).slice(0, 200).forEach((row) => {
+      list.append(el("li", { text: label + ": " + row.path + " (" + formatBytes(row.size) + ")" }));
+    });
+  });
+  if (diff.up_to_date) {
+    summary.textContent = "Your archive matches the newest commit " + String(diff.latest_revision).slice(0, 12) + ".";
+    return;
+  }
+  summary.textContent = diff.files_to_fetch + " files to download (" + formatBytes(diff.bytes_to_fetch) + ") to reach commit " + String(diff.latest_revision).slice(0, 12) + "."
+    + (diff.removed && diff.removed.length ? " " + diff.removed.length + " files were removed upstream and stay in your archive." : "");
+  apply.hidden = diff.files_to_fetch === 0 && diff.baseline_revision === diff.latest_revision;
+}
+
+async function applyDiff(confirmSpace) {
+  const pending = state.pendingDiff;
+  if (!pending) return;
+  try {
+    const result = await api("/api/items/" + encodeURIComponent(pending.id) + "/apply-update", jsonOptions({ revision: pending.revision, confirm_space: Boolean(confirmSpace) }));
+    flash(result.message || "Update queued.");
+    document.getElementById("diff-modal").hidden = true;
+    state.pendingDiff = null;
+    await refreshItems();
+    await refreshSoon();
+  } catch (err) {
+    if (err.status === 409 && err.payload && err.payload.detail && err.payload.detail.preflight) {
+      document.getElementById("diff-summary").textContent = err.message + " Press the button again to queue it anyway.";
+      document.getElementById("diff-apply").dataset.confirm = "1";
+      return;
+    }
+    document.getElementById("diff-summary").textContent = err.message;
+  }
+}
 
 async function openPack(packId, computeLocal) {
   state.openPackId = packId;
@@ -1614,6 +1679,8 @@ document.body.addEventListener("click", async (event) => {
       await refreshSoon();
       const modal = document.getElementById("pack-modal");
       if (state.openPackId && modal && !modal.hidden) await openPack(state.openPackId);
+    } else if (action === "review-diff") {
+      await openDiff(id);
     } else if (action === "check-drift-pack") {
       const pack = (state.snapshot.packs || []).find((row) => row.id === id);
       const result = await api("/api/revisions/check-drift", jsonOptions({ item_ids: (pack && pack.item_ids) || [] }));
