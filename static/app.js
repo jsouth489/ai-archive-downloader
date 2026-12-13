@@ -194,6 +194,7 @@ function renderPrereqs() {
   const tools = [
     ["hf", "hf CLI"],
     ["git", "git"],
+    ["git_lfs", "Git LFS"],
     ["curl", "curl"],
     ["docker", "docker"],
     ["aria2", "aria2c"],
@@ -202,6 +203,7 @@ function renderPrereqs() {
     const row = snap.prereqs[key];
     if (!row) return;
     if (key === "aria2" && !(snap.settings && snap.settings.http_engine === "aria2")) return;
+    if (key === "git_lfs" && !(snap.prereqs.git && snap.prereqs.git.ok)) return;
     const ok = !!row.ok;
     const extra = row.optional ? " optional" : "";
     const pill = el("button", {

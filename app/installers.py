@@ -55,6 +55,11 @@ def install_plan(tool: str, env: dict | None = None) -> dict:
         return plan
     if tool == "git":
         return _package_plan("git", "Git.Git", system, managers, cask=False)
+    if tool == "git_lfs":
+        if system == "Windows":
+            # Git for Windows ships git-lfs, so installing Git is the supported way to get it.
+            return _package_plan("git", "Git.Git", system, managers, cask=False)
+        return _package_plan("git-lfs", "", system, managers, cask=False)
     if tool == "curl":
         if system == "Windows":
             return {

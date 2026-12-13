@@ -535,6 +535,8 @@ class QueueManager:
             )
             if progress.paused or progress.cancelled:
                 continue
+            if getattr(progress, "record", None):
+                self.state.update_record(item_id, **progress.record)
             if progress.finished:
                 spec = self._handles[item_id].spec if hasattr(handle, "spec") else None
                 if spec is not None:

@@ -51,6 +51,7 @@ class Progress:
     transient: bool | None = None
     error: str | None = None
     logs: list[str] = field(default_factory=list)
+    record: dict = field(default_factory=dict)  # extra facts for the item's state record
 
 
 class Control:
@@ -245,8 +246,11 @@ class RealDownloader:
         if spec.method == "docker":
             env = os.environ.copy()
             return DockerHandle(spec, self.runner, env)
-        if spec.method == "git" and spec.revision:
+        if spec.method == "git":
             env = os.environ.copy()
+            # Fetch LFS objects in one pull after the clone, not one by one during checkout,
+            # so a dropped connection cannot leave a half-written object that looks finished.
+            env["GIT_LFS_SKIP_SMUDGE"] = "1"
             parent = str(Path(spec.dest).parent)
             try:
                 Path(parent).mkdir(parents=True, exist_ok=True)
@@ -580,29 +584,100 @@ def docker_pull_ref(spec: DownloadSpec) -> str:
     return revision
 
 
-class GitCheckoutHandle(Handle):
-    """Clone a git repo, then check out a pinned commit. One process at a time."""
+LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1"
+LFS_POINTER_MAX_BYTES = 1024
 
-    def __init__(self, spec: DownloadSpec, runner, env: dict):
+
+def _git_base(dest: str) -> list[str]:
+    """git -C <dest>, with long paths turned on for this repo on Windows."""
+    if os.name == "nt":
+        return ["git", "-c", "core.longpaths=true", "-C", dest]
+    return ["git", "-C", dest]
+
+
+def git_clone_argv(spec: DownloadSpec) -> list[str]:
+    argv = ["git", "clone"]
+    if os.name == "nt":
+        argv += ["-c", "core.longpaths=true"]  # saved into the new clone's own config only
+    return argv + ["--", safe_arg(spec.git_url, "git URL"), spec.dest]
+
+
+def uses_lfs(root: str | Path) -> bool:
+    """True when any .gitattributes in the work tree routes files through Git LFS."""
+    base = Path(root)
+    if not base.is_dir():
+        return False
+    for folder, dirs, files in os.walk(base):
+        dirs[:] = [name for name in dirs if name != ".git"]
+        if ".gitattributes" in files:
+            try:
+                text = (Path(folder) / ".gitattributes").read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if "filter=lfs" in text:
+                return True
+    return False
+
+
+def lfs_pointer_files(root: str | Path, limit: int = 50) -> list[str]:
+    """Work-tree files that are still Git LFS pointers instead of the real bytes."""
+    base = Path(root)
+    found: list[str] = []
+    if not base.is_dir():
+        return found
+    for folder, dirs, files in os.walk(base):
+        dirs[:] = [name for name in dirs if name != ".git"]
+        for name in files:
+            path = Path(folder) / name
+            try:
+                if path.is_symlink() or path.stat().st_size > LFS_POINTER_MAX_BYTES:
+                    continue
+                with path.open("rb") as handle:
+                    head = handle.read(len(LFS_POINTER_PREFIX))
+            except OSError:
+                continue
+            if head == LFS_POINTER_PREFIX:
+                found.append(path.relative_to(base).as_posix())
+                if len(found) >= limit:
+                    return found
+    return found
+
+
+def lfs_binary() -> str | None:
+    return shutil.which("git-lfs")
+
+
+class GitCheckoutHandle(Handle):
+    """Clone or update a git repo, check out a pinned commit, then pull Git LFS objects.
+
+    The item finishes only when no LFS pointer file is left in the work tree.
+    """
+
+    def __init__(self, spec: DownloadSpec, runner, env: dict, lfs_finder=None):
         self.spec = spec
         self.runner = runner
         self.env = env
         self.control = Control()
         self.logs: list[str] = []
+        self.lfs_finder = lfs_finder or lfs_binary
         git_dir = Path(spec.dest) / ".git"
-        if git_dir.exists():
+        if git_dir.exists() and spec.revision:
             # An older clone may not have the pinned commit yet, so fetch before checking out.
             self.phase = "fetch"
             self.logs.append("git fetch --tags origin")
-            self.proc = runner.start(["git", "-C", spec.dest, "fetch", "--tags", "origin"], env)
+            self.proc = runner.start(_git_base(spec.dest) + ["fetch", "--tags", "origin"], env)
+        elif git_dir.exists():
+            self.phase = "pull"
+            self.logs.append("git pull --ff-only")
+            self.proc = runner.start(_git_base(spec.dest) + ["pull", "--ff-only"], env)
         else:
             self.phase = "clone"
             self.logs.append(f"git clone {spec.git_url}")
-            self.proc = runner.start(["git", "clone", "--", safe_arg(spec.git_url, "git URL"), spec.dest], env)
+            self.proc = runner.start(git_clone_argv(spec), env)
 
     def _start_checkout(self) -> None:
         self.logs.append(f"git checkout {self.spec.revision}")
-        self.proc = self.runner.start(["git", "-C", self.spec.dest, "checkout", "--detach", safe_arg(self.spec.revision, "revision")], self.env)
+        self.proc = self.runner.start(_git_base(self.spec.dest) + ["checkout", "--detach", safe_arg(self.spec.revision, "revision")], self.env)
 
     def pause(self) -> None:
         self.control.pause.set()
@@ -611,6 +686,30 @@ class GitCheckoutHandle(Handle):
     def cancel(self) -> None:
         self.control.cancel.set()
         self.proc.stop()
+
+    def _after_tree(self) -> Progress | None:
+        """Start the LFS pull when the repo needs one. Returns a Progress when it fails or is running."""
+        if not uses_lfs(self.spec.dest):
+            return None
+        if not self.lfs_finder():
+            error = "This repo stores files with Git LFS, and git-lfs is not installed. Install Git with LFS (Git for Windows includes it), then retry."
+            self.logs.append(error)
+            return Progress(failed=True, transient=False, error=error, logs=list(self.logs), record={"lfs_status": "unavailable"})
+        self.phase = "lfs"
+        self.logs.append("git lfs pull")
+        self.proc = self.runner.start(_git_base(self.spec.dest) + ["lfs", "pull"], self.env)
+        return Progress(bytes_total=self.spec.bytes_total or None, logs=list(self.logs))
+
+    def _finish(self, logs: list[str]) -> Progress:
+        pointers = lfs_pointer_files(self.spec.dest)
+        if pointers:
+            shown = ", ".join(pointers[:5]) + (f" and {len(pointers) - 5} more" if len(pointers) > 5 else "")
+            error = f"Git LFS files are still pointers, not the real files: {shown}."
+            # A pull that stopped early can leave pointers, so that case retries.
+            return Progress(failed=True, transient=self.phase == "lfs", error=error, logs=logs + [error], record={"lfs_status": "pointers"})
+        status = "ok" if uses_lfs(self.spec.dest) else None
+        record = {"lfs_status": status} if status else {}
+        return Progress(finished=True, bytes_done=self.spec.bytes_total or 1, bytes_total=self.spec.bytes_total or 1, logs=logs + ["finished"], record=record)
 
     def poll(self) -> Progress:
         logs = list(self.logs) + list(getattr(self.proc, "logs", []))
@@ -623,11 +722,15 @@ class GitCheckoutHandle(Handle):
         if self.proc.returncode() != 0:
             error = "\n".join(logs[-8:]) or "git failed"
             return Progress(failed=True, transient=is_transient_error(error), error=error, logs=logs)
-        if self.phase in {"clone", "fetch"}:
+        if self.phase in {"clone", "fetch"} and self.spec.revision:
             self.phase = "checkout"
             self._start_checkout()
             return Progress(bytes_total=self.spec.bytes_total or None, logs=self.logs)
-        return Progress(finished=True, bytes_done=self.spec.bytes_total or 1, bytes_total=self.spec.bytes_total or 1, logs=logs + ["finished"])
+        if self.phase in {"clone", "fetch", "pull", "checkout"}:
+            started = self._after_tree()
+            if started is not None:
+                return started
+        return self._finish(logs)
 
 
 class DockerHandle(Handle):
