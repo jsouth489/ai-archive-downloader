@@ -5,6 +5,7 @@
     offline-ai-archive mcp             run the MCP server on stdin and stdout
     offline-ai-archive verify PATH     check an archive's manifest offline
     offline-ai-archive sync            download everything queued, then exit (no browser, no listener)
+    offline-ai-archive tray            start with a tray icon (needs pystray and Pillow; otherwise the same as no command)
     offline-ai-archive --version
 
 The app only listens on this computer (127.0.0.1) unless --allow-network is given or
@@ -48,6 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     smoke.add_argument("--offline", action="store_true", help="Run local checks only (the only mode; kept so the drill command reads plainly)")
     smoke.add_argument("--report", action="store_true", help="Also write smoke-report.json in the app data folder")
     smoke.add_argument("--json", action="store_true", help="Print the full result as JSON")
+    sub.add_parser("tray", help="Start the app with a tray icon: Open, Pause queue, Quit")
     from app.sync import SCHEDULE_HELP
 
     sync = sub.add_parser(
@@ -210,6 +212,10 @@ def main(argv: list[str] | None = None) -> int:
             return run_sync_command(args)
         if args.command == "smoke":
             return run_smoke_command(args)
+        if args.command == "tray":
+            from app.tray import run_tray
+
+            return run_tray(args)
         return run_server(args)
     except CliError as exc:
         print(str(exc), file=sys.stderr)

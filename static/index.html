@@ -844,6 +844,18 @@
             <p id="feed-status" data-testid="feed-status" class="meta" role="status"></p>
           </div>
           <div class="card">
+            <h3>App version</h3>
+            <p class="help">Checks this app's GitHub releases for a newer version. Nothing is downloaded or replaced, and the archive folder is not touched.</p>
+            <p id="app-update-status" data-testid="app-update-status" class="meta" role="status"></p>
+            <label>The app's GitHub repo (owner/name)
+              <input id="app-update-repo" data-testid="app-update-repo" type="text" autocomplete="off" placeholder="owner/name">
+            </label>
+            <div class="row">
+              <button type="button" class="primary" id="app-update-check" data-testid="app-update-check" data-role-min="operator">Check for app update</button>
+              <a id="app-update-link" data-testid="app-update-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open the release page</a>
+            </div>
+          </div>
+          <div class="card">
             <h3>Edition and license</h3>
             <p class="help">Everything in the app is free today. A license file only adds your organization's name and support details.</p>
             <p id="edition-status" data-testid="edition-status" class="meta" role="status"></p>

@@ -3604,6 +3604,33 @@ function describeEdition(info) {
   return parts.join(" ");
 }
 
+function showAppUpdate(info) {
+  const parts = ["Running version " + info.current + "."];
+  if (info.message) parts.push(info.message);
+  if (info.checked_at) parts.push("Last checked " + new Date(info.checked_at * 1000).toLocaleString() + ".");
+  setText("app-update-status", parts.join(" "));
+  const repo = byId("app-update-repo");
+  if (repo && document.activeElement !== repo) repo.value = info.repo || "";
+  const link = byId("app-update-link");
+  const url = String(info.page_url || "");
+  link.hidden = !(info.newer && url.startsWith("https://github.com/"));
+  link.href = link.hidden ? "#" : url;
+}
+
+async function loadAppUpdate() {
+  showAppUpdate(await api("/api/app/update"));
+}
+
+byId("app-update-check").addEventListener("click", async () => {
+  setText("app-update-status", "Checking GitHub for a newer version...");
+  try {
+    if (roleAtLeast("admin")) await api("/api/settings", jsonOptions({ app_update_repo: byId("app-update-repo").value.trim() }));
+    showAppUpdate(await api("/api/app/update/check", { method: "POST" }));
+  } catch (err) {
+    setText("app-update-status", err.message);
+  }
+});
+
 async function loadEdition() {
   setText("edition-status", describeEdition(await api("/api/edition")));
 }
@@ -3669,7 +3696,7 @@ async function loadAudit(offset) {
 }
 
 async function loadSettingsExtras() {
-  const tasks = [loadFeed(), loadEdition(), loadTeam()];
+  const tasks = [loadFeed(), loadEdition(), loadTeam(), loadAppUpdate()];
   if (roleAtLeast("admin")) tasks.push(loadAudit(state.auditOffset));
   const results = await Promise.allSettled(tasks);
   const failed = results.find((row) => row.status === "rejected");

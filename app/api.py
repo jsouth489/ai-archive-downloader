@@ -83,6 +83,7 @@ class SettingsIn(BaseModel):
     wheel_platform: str | None = None
     scrub_interval_hours: int | None = None
     parity_percent: StrictInt | None = None
+    app_update_repo: str | None = None
     auto_export_manifest: bool | None = None
     mirror_interval_hours: int | None = None
     mirror_target: str | None = None
@@ -286,6 +287,13 @@ def _validate_settings(values: dict) -> None:
         raise HTTPException(400, "Upstream check interval must be from 0 to 168 hours (0 turns it off).")
     from app.wheels import PLATFORMS, PYTHONS
 
+    if "app_update_repo" in values:
+        from app.self_update import REPO_PATTERN
+
+        repo = str(values["app_update_repo"] or "").strip()
+        if repo and not REPO_PATTERN.match(repo):
+            raise HTTPException(400, "The app's GitHub repo must look like owner/name.")
+        values["app_update_repo"] = repo
     if "parity_percent" in values and not 0 <= int(values["parity_percent"]) <= 30:
         raise HTTPException(400, "Repair file size must be from 0 to 30 percent (0 turns it off).")
     if "scrub_interval_hours" in values and not 0 <= int(values["scrub_interval_hours"]) <= 2160:

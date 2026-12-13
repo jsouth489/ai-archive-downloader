@@ -33,8 +33,13 @@ offline-ai-archive mcp                # MCP server for AI agents, on stdin and s
 offline-ai-archive verify /path/to/archive
 offline-ai-archive sync --archive "<archive folder>"   # download everything queued, then exit
 offline-ai-archive smoke --archive "<archive folder>" --offline   # local checks before the air-gap drill
+offline-ai-archive tray               # start with a tray icon: Open, Pause queue, Quit
 offline-ai-archive --version
 ```
+
+The tray icon needs the optional `pystray` and `Pillow` packages. Without them, or with no display, `tray` starts the app the usual way. The Windows build starts in tray mode when you double-click it.
+
+**Settings, App version** shows the running version and checks the app's GitHub releases for a newer one. It only reports and links the release page. Nothing is downloaded or replaced, and the archive folder is not touched.
 
 Put `--data-dir` before a subcommand: `offline-ai-archive --data-dir D:\archive-data mcp`.
 

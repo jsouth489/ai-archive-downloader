@@ -35,6 +35,7 @@ from app.search_index import SearchIndex
 from app.second_opinion import run_second_opinion
 from app.secretbox import CIVITAI_TOKEN_FILE, TokenVault
 from app.security import LocalGuard, build_allowed_hosts, new_api_token
+from app.self_update import SelfUpdate
 from app.state import StateStore
 from app.team import TeamService
 from app.update_watch import UpdateWatch
@@ -149,6 +150,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.meta = meta
     app.state.drift = drift
     app.state.scrub = scrubber
+    app.state.app_update = SelfUpdate(config.data_dir, lambda: state.settings().get("app_update_repo", ""), fetch=config.latest_fetch)
     app.state.parity = Parity(lambda: state.base_dir, lambda: state.settings().get("parity_percent", 0), queue._has_active_work)
     app.state.agent = agent
     app.state.runtimes = Runtimes(config.data_dir, lambda: state.base_dir, state.settings)

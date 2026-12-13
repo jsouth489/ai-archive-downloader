@@ -104,6 +104,14 @@ def register(app: FastAPI) -> None:
         app.state.prereqs.invalidate()
         return {"provider": provider, "token_set": False, "remembered": False}
 
+    @app.get("/api/app/update")
+    def app_update_status():
+        return app.state.app_update.status()
+
+    @app.post("/api/app/update/check")
+    def app_update_check():
+        return app.state.app_update.check()
+
     @app.get("/api/prereqs")
     def prereqs():
         return app.state.prereqs.check(force=True)
