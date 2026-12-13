@@ -19,7 +19,7 @@ Before a gated download such as LTX-2.5, accept the license on Hugging Face, the
 ## What you can do
 
 - Queue a numbered pack, or queue single items. Filter by suite, tier, status, license, and search.
-- `Qwen/Qwen4-35B-A3B` starts marked Started. Mark anything already copied as On NAS.
+- Mark anything you already copied by hand as On NAS, so the queue skips it.
 - Pause, resume, cancel, retry, and reorder the queue. Pause all and resume all.
 - Set how many downloads run at once, and a global MB/s cap.
 - Limit pulls to a clock window (for example 22:00 to 07:00) or override it.
@@ -60,7 +60,7 @@ The top prerequisite buttons install `hf`, `git`, `curl`, or Docker with the pac
 
 Compared with JDownloader 2, Aria2/Motrix, IDM, Steam, and LM Studio's model downloader, this app includes the controls that matter for a multi-TB archive: concurrency, a global speed cap, live throughput and ETA, queue reorder, pause all / resume all, exponential backoff, a download window, a free-space check, custom URLs, and checksums.
 
-It does not split one HTTP file across multiple connections the way IDM or aria2 can. Hugging Face snapshots and git clones are single streams, and one resumable stream is safer on SMB. Browser capture, captcha solving, and Steam-style game patching are out of scope.
+Plain file URLs can use aria2 to split one file across several connections (see Version 5). Hugging Face snapshots and git clones stay single streams, and one resumable stream is the default because it is safer on SMB. Browser capture, captcha solving, and Steam-style game patching are out of scope.
 
 ## Version 4
 
@@ -72,6 +72,30 @@ It does not split one HTTP file across multiple connections the way IDM or aria2
 - **Batch import.** In Add Repo / Model, Batch Import accepts one Hugging Face repo id, GitHub URL, or direct URL per line, shows valid, duplicate, and invalid lines, then saves and queues the valid ones together.
 
 The speed cap is exact for the built-in Python and curl HTTP downloads. Hugging Face, git and Docker downloads run at full speed, because stopping and restarting them to slow them down wasted work.
+
+## Version 5
+
+- **Second checksum check.** After our own SHA256 check passes on a Hugging Face download, the app also runs `hf cache verify` on the folder. If the two checks disagree, the row shows a Checks disagree badge and a notification fires. Turn it off in Settings with **Also run hf cache verify**. A missing `hf` CLI is shown as unavailable, never as a failure.
+- **Release checksum files.** For GitHub release assets without an API digest, the app reads `SHA256SUMS`, `checksums.txt` or `<file>.sha256` from the same release and checks the file against it.
+- **Safety labels.** Each row shows its file formats, a Pickle files warning for `.bin`, `.pt`, `.ckpt` and `.pkl` weights (these can run code when loaded), gated access, and Non-commercial or Custom license labels. The **Safety** filter narrows the catalog to one of these. After a download the labels come from the files on disk, not the catalog's guess. Queuing a pack with pickle files adds a warning.
+- **Review upstream changes.** When an item's upstream has moved, **Review upstream changes** lists the files that were added, changed or removed and how much would be downloaded. **Download these changes** fetches only those files and moves the item to the new revision. Pinned items are never updated; unpin first.
+- **Signed manifest.** Export Archive Manifest also writes `ARCHIVE-MANIFEST.json.sig` and `ARCHIVE-MANIFEST.pub`, signed with an Ed25519 key that stays in the app's data folder (`data/signing/`, never in the archive). Offline Verify Mode checks the signature too. To check an archive on another computer: `python -m app.signing "<archive folder>"`.
+- **Mirror to a second drive.** In Integrity, pick a target folder and **Mirror now**. It copies every file in the manifest, skips files that already match, checks each copy's SHA256, and never deletes anything on the target. It refuses to start if the manifest signature does not match.
+- **aria2 engine.** Choose aria2 in Settings for plain file URLs, with 1 to 16 connections per file. If `aria2c` is not installed, that download falls back to the built-in Python downloader and says so in the log. The prerequisites bar can install aria2.
+- **License report.** Integrity has **Download License Report**: a CSV of each item's license, license type, gated access and pickle risk, for the items in your archive or the whole catalog.
+- **Agent access over MCP (read-only).** `app/mcp_server.py` lets an AI agent such as Claude Desktop list and look up what is in the archive. It cannot download, delete or change anything. Add it to the agent's MCP config:
+
+```json
+{
+  "mcpServers": {
+    "offline-ai-archive": {
+      "command": "python",
+      "args": ["-m", "app.mcp_server", "--archive", "D:\\AI Archive"],
+      "cwd": "C:\\path\\to\\ai-archive-downloader"
+    }
+  }
+}
+```
 
 ## Security
 
