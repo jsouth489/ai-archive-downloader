@@ -19,7 +19,7 @@ def test_argv_resumes_splits_and_keeps_the_url_last(tmp_path):
     argv = aria2_argv(_spec(tmp_path), 2 * 1024 * 1024, 8)
     assert argv[0] == "aria2c" and "--continue=true" in argv and "--auto-file-renaming=false" in argv
     assert "--max-connection-per-server=8" in argv and "--split=8" in argv
-    assert f"--dir={tmp_path / 'out'}" in argv and "--out=model.gguf" in argv
+    assert f"--dir={tmp_path / 'out'}" in argv and "--out=model.gguf.partial" in argv
     assert "--max-overall-download-limit=2048K" in argv
     assert argv[-1] == "https://example.com/files/model.gguf"
     assert "--max-connection-per-server=16" in aria2_argv(_spec(tmp_path), 0, 99)

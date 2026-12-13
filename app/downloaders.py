@@ -121,9 +121,51 @@ def git_argv(spec: DownloadSpec) -> list[str]:
     return ["git", "clone", "--", safe_arg(spec.git_url, "git URL"), spec.dest]
 
 
+def partial_path(dest: str) -> str:
+    """Where a direct download writes until it finishes. The final name only ever holds a whole file."""
+    return str(dest) + ".partial"
+
+
+def publish_partial(dest: str) -> bool:
+    """Move a finished .partial onto the final name. True when something was moved."""
+    from app.paths import long_path
+
+    partial = Path(long_path(partial_path(dest)))
+    if not partial.is_file():
+        return False
+    _fsync_path(partial)
+    os.replace(partial, long_path(str(dest)))
+    return True
+
+
+def _fsync_path(path: Path) -> None:
+    with open(path, "rb+") as handle:
+        os.fsync(handle.fileno())
+
+
+SMB_WRITE_TRIES = 3
+
+
+def _retry_io(action, what: str):
+    """Run one read or write, retrying a transient share error a few times before giving up."""
+    last: OSError | None = None
+    for attempt in range(SMB_WRITE_TRIES):
+        try:
+            return action()
+        except OSError as exc:
+            if not is_transient_error(str(exc)) and getattr(exc, "errno", None) not in TRANSIENT_ERRNOS:
+                raise
+            last = exc
+            time.sleep(0.2 * (attempt + 1))
+    raise OSError(f"{what} failed {SMB_WRITE_TRIES} times on the archive share: {last}")
+
+
+TRANSIENT_ERRNOS = {5, 11, 64, 110, 112, 121}  # EIO, EAGAIN, and Windows network-name and timeout codes
+
+
 def curl_argv(spec: DownloadSpec, limit_bps: float) -> list[str]:
     binary = "curl.exe" if os.name == "nt" else "curl"
-    argv = [binary, "-L", "--fail", "--retry", "3", "-C", "-", "--create-dirs", "-o", spec.dest]
+    argv = [binary, "-L", "--fail", "--retry", "3", "-C", "-", "--create-dirs", "-o", partial_path(spec.dest)]
     if limit_bps and limit_bps > 0:
         kilobytes = max(1, int(limit_bps / 1024))
         argv.extend(["--limit-rate", f"{kilobytes}K"])
@@ -154,7 +196,7 @@ def aria2_argv(spec: DownloadSpec, limit_bps: float, connections: int = 4, binar
         "--console-log-level=warn",
         "--download-result=hide",
         f"--dir={dest.parent}",
-        f"--out={dest.name}",
+        f"--out={dest.name}.partial",
     ]
     if limit_bps and limit_bps > 0:
         argv.append(f"--max-overall-download-limit={max(1, int(limit_bps / 1024))}K")
@@ -354,6 +396,12 @@ class ProcDownloadHandle(Handle):
             return Progress(bytes_done=done, bytes_total=self.spec.bytes_total or None, logs=logs)
         code = self.proc.returncode()
         if code == 0:
+            if self.spec.method == "http":
+                try:
+                    publish_partial(self.spec.dest)
+                except OSError as exc:
+                    error = f"The download finished but could not be moved into place, so it stays as .partial: {exc}"
+                    return Progress(failed=True, transient=True, error=error, logs=logs + [error])
             _touch_dest_if_needed(self.spec)
             record: dict = {}
             if self.spec.method == "pip":
@@ -438,9 +486,11 @@ def retry_after_seconds(value) -> float:
 
 
 def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, progress: Progress) -> None:
-    dest = Path(spec.dest)
+    from app.paths import long_path
+
+    dest = Path(long_path(spec.dest))
     dest.parent.mkdir(parents=True, exist_ok=True)
-    partial = Path(str(dest) + ".partial")
+    partial = Path(long_path(partial_path(spec.dest)))
     done = partial.stat().st_size if partial.exists() else 0
     headers = {"User-Agent": "offline-ai-archive/1.0"}
     if done:
@@ -492,12 +542,37 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
 
                 time.sleep(0.05)
                 continue
-            chunk = response.read(allowed)
+            try:
+                chunk = response.read(allowed)
+            except OSError as exc:
+                progress.failed = True
+                progress.transient = True
+                progress.error = f"connection error while reading: {exc}"
+                progress.bytes_done = done
+                progress.logs.append(progress.error)
+                return
             if not chunk:
                 break
-            handle.write(chunk)
+            try:
+                _retry_io(lambda data=chunk: handle.write(data), "Writing the download")
+            except OSError as exc:
+                progress.failed = True
+                progress.transient = True
+                progress.error = str(exc)
+                progress.bytes_done = done
+                progress.logs.append(progress.error)
+                return
             done += len(chunk)
             progress.bytes_done = done
+        try:
+            handle.flush()
+            os.fsync(handle.fileno())
+        except OSError as exc:
+            progress.failed = True
+            progress.transient = True
+            progress.error = f"The archive share did not confirm the write, so the file stays as .partial: {exc}"
+            progress.logs.append(progress.error)
+            return
     os.replace(partial, dest)
     progress.bytes_done = dest.stat().st_size
     progress.finished = True

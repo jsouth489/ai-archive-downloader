@@ -70,7 +70,7 @@ To sign the Windows build, add the repository secrets `WINDOWS_CERT_PFX` (the `.
 ## Quick start
 
 1. Start the app. It opens on **Home**, and the first time it shows **Set up your archive**.
-2. **Choose a folder.** Pick the drive or folder where the archive will live, such as `D:\AI Archive` or `\\nas\share\AI Archive`. Nothing is written until you pick one. You can also set `AI_ARCHIVE_BASE` before starting.
+2. **Choose a folder.** Pick the drive or folder where the archive will live, such as `D:\AI Archive` or `\\nas\share\AI Archive`. Nothing is written until you pick one. You can also set `AI_ARCHIVE_BASE` before starting. If Windows asks for the share's user name and password, that prompt comes from Windows, not from the app. Deep folders past the old 260 character limit work on Windows, and direct downloads only appear under their final name once the share has confirmed the whole file.
 3. **Pick what to get.** Choose a starter set (a survival kit, chat and coding on a GPU, images and video, a security lab, a workstation or the full archive), or open **Plan a drive** to size a plan to your drive, your GPU memory and your RAM.
 4. **Download.** Start the downloads and watch them in **Queue**. Downloads resume after a restart or a dropped connection.
 5. **Verify and prove.** When they finish, open **Verify and prove** and export the archive manifest, the AI bill of materials and the attestations. They are signed, so the archive can be checked on any computer, even one with no network.

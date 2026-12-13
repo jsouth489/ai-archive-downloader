@@ -37,6 +37,38 @@ def join_path(base: str, rel: str) -> str:
     return os.path.join(base, *parts)
 
 
+LONG_PATH_LIMIT = 240
+_LOCAL_PREFIX = "\\\\?\\"
+_UNC_PREFIX = "\\\\?\\UNC\\"
+
+
+def long_path(path: str, nt: bool | None = None) -> str:
+    r"""The form Windows file calls need for a path past the old 260 character limit.
+
+    Local paths get the \\?\ prefix and shares get \\?\UNC\. Other systems, short paths and
+    paths that already carry the prefix come back unchanged. Only file I/O uses this form.
+    The UI and stored relative paths keep the plain form.
+    """
+    text = str(path or "")
+    windows = os.name == "nt" if nt is None else nt
+    if not windows or len(text) <= LONG_PATH_LIMIT or text.startswith(_LOCAL_PREFIX):
+        return text
+    normalized = text.replace("/", "\\")
+    if is_unc(normalized):
+        return _UNC_PREFIX + normalized.lstrip("\\")
+    return _LOCAL_PREFIX + normalized
+
+
+def display_path(path: str) -> str:
+    """Drop a long-path prefix so people see the path they typed."""
+    text = str(path or "")
+    if text.startswith(_UNC_PREFIX):
+        return "\\\\" + text[len(_UNC_PREFIX):]
+    if text.startswith(_LOCAL_PREFIX):
+        return text[len(_LOCAL_PREFIX):]
+    return text
+
+
 def sanitize_segment(name: str, fallback: str = "item") -> str:
     cleaned = _INVALID.sub("-", name or "").strip(" .")
     cleaned = re.sub(r"\s+", " ", cleaned)
