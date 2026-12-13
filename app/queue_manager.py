@@ -259,11 +259,14 @@ class QueueManager:
         free = self.disk.free_bytes(self.state.base_dir)
         base = {"need_bytes": need, "already_bytes": already, "reserve_bytes": reserve}
         if free is None:
+            # Unmeasured is not the same as enough: ask before queueing, the same way as a short drive.
             return {
-                "ok": True,
+                "ok": False,
+                "unmeasured": True,
                 "free_bytes": None,
                 **base,
-                "message": "Free space could not be measured. The archive folder may be offline. You can still queue the pack.",
+                "message": "Free space could not be measured, so this app cannot tell whether the selection fits. "
+                "The archive folder may be offline. Check the drive, or queue anyway.",
             }
         ok = free >= need + reserve
         if ok:

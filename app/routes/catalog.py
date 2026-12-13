@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException, Request
+from typing import Annotated
+
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from app.api import STATIC, OverlapDismissIn, _command_allowed
@@ -230,6 +232,29 @@ def register(app: FastAPI) -> None:
             "token_url": "https://huggingface.co/settings/tokens",
             "token_set": app.state.tokens.is_set(),
         }
+
+    @app.get("/api/setup/check")
+    def setup_check_route(pack_id: str | None = None, starter_id: str | None = None, item_id: Annotated[list[str] | None, Query()] = None):
+        from app.setup_check import setup_check
+        from app.starter_packs import get_starter_pack, plan_starter_pack
+
+        ids: list[str] = []
+        if starter_id:
+            starter = get_starter_pack(starter_id)
+            if starter is None:
+                raise HTTPException(404, "Unknown starter pack.")
+            every = app.state.catalog.all_items(app.state.custom.items())
+            ids.extend(plan_starter_pack(starter, every, app.state.state.snapshot()["items"], app.state.catalog.data.get("suites") or [])["download_ids"])
+        if pack_id:
+            try:
+                ids.extend(app.state.queue.resolve_pack(pack_id))
+            except QueueError as exc:
+                raise HTTPException(404, exc.message) from exc
+        ids.extend(item_id or [])
+        lookup = {item["id"]: item for item in app.state.catalog.all_items(app.state.custom.items())}
+        items = [lookup[i] for i in dict.fromkeys(ids) if i in lookup]
+        records = app.state.state.snapshot()["items"]
+        return setup_check(items, records, app.state.prereqs.check(), app.state.state.base_dir)
 
     @app.get("/api/preflight")
     def preflight(pack_id: str | None = None, item_id: str | None = None):

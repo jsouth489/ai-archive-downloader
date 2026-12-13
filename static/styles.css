@@ -378,3 +378,9 @@ table.data tr:last-child td { border-bottom: 0; }
 
 .schedule-days { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .schedule-days legend { font-size: 0.85em; padding: 0 4px; }
+
+.setup-check { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.8rem; margin: 0.6rem 0; }
+.setup-check[hidden] { display: none; }
+.setup-check-title { font-weight: 600; margin: 0 0 0.3rem; }
+.setup-check-list { margin: 0; padding-left: 1.2rem; }
+.setup-check-list li.bad { color: var(--bad); }

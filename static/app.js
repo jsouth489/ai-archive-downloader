@@ -3122,7 +3122,40 @@ function showWizardStep(step) {
       ? "Ready to download " + pack.title + ": " + (pack.item_count || 0) + " item(s), about " + gbText(pack.download_gb ?? pack.total_gb) + ", into " + snap.base_dir + ". You can pause or cancel any item from the queue."
       : "Pick a starter set first.");
     byId("wizard-queue").disabled = !pack;
+    if (pack) loadSetupCheck("starter_id=" + encodeURIComponent(pack.id), "wizard-check").catch(() => {});
   }
+}
+
+// What would stop these items before they start: missing tools, gated terms, a FAT32 drive.
+async function loadSetupCheck(query, boxId) {
+  const box = byId(boxId);
+  box.hidden = true;
+  box.textContent = "";
+  const result = await api("/api/setup/check?" + query);
+  const lines = (result.problems || []).map((text) => ({ text, bad: true })).concat((result.notes || []).map((text) => ({ text, bad: false })));
+  if (!lines.length) return result;
+  box.append(el("p", { class: "setup-check-title", text: result.ok ? "Before you start" : "Fix these first, or some items will fail" }));
+  const list = el("ul", { class: "setup-check-list" });
+  lines.forEach((line) => list.append(el("li", { class: line.bad ? "bad" : "", text: line.text })));
+  (result.missing_tools || []).forEach((row) => {
+    if (row.fix) list.append(el("li", { class: "meta", text: row.label + ": " + row.fix }));
+  });
+  box.append(list);
+  if ((result.gated || []).length) {
+    const terms = el("details", { class: "setup-check-gated" });
+    terms.append(el("summary", { text: "Gated items to accept on Hugging Face (" + result.gated.length + ")" }));
+    const links = el("ul");
+    result.gated.forEach((row) => {
+      const li = el("li");
+      if (row.page_url) li.append(el("a", { href: row.page_url, target: "_blank", rel: "noopener noreferrer", text: row.name || row.id }));
+      else li.append(document.createTextNode(row.name || row.id));
+      links.append(li);
+    });
+    terms.append(links);
+    box.append(terms);
+  }
+  box.hidden = false;
+  return result;
 }
 
 function onFolderChosen() {
