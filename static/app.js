@@ -457,7 +457,7 @@ function isUncensored(item) {
 
 function riskMatches(risk, wanted) {
   if (!risk) return false;
-  if (wanted === "safe_formats") return risk.pickle === false && (risk.formats || []).length > 0;
+  if (wanted === "safe_formats") return risk.pickle === false && (risk.formats || []).length > 0 && !(risk.formats || []).includes("keras") && !risk.remote_code;
   if (wanted === "open_license") return risk.license_kind === "open";
   if (wanted === "pickle_cleared") return risk.pickle === false || risk.pickle_scan === "clean";
   return (risk.labels || []).includes(wanted);
@@ -477,7 +477,14 @@ function riskBadges(item) {
   if (risk.pickle === true) {
     out.push(el("span", { class: "badge bad", "data-testid": "risk-pickle-" + item.id, title: where + ". Pickle files can run code when loaded.", text: "Pickle files" }));
   } else if (risk.pickle === false && (risk.formats || []).length) {
-    out.push(el("span", { class: "badge ok", title: where + ".", text: (risk.formats || []).join(", ") }));
+    const safe = (risk.formats || []).filter((name) => name !== "keras");
+    if (safe.length) out.push(el("span", { class: "badge ok", title: where + ".", text: safe.join(", ") }));
+  }
+  if ((risk.formats || []).includes("keras")) {
+    out.push(el("span", { class: "badge bad", "data-testid": "risk-keras-" + item.id, title: where + ". Keras files can hold Lambda layers that run code when the model loads.", text: "Keras code" }));
+  }
+  if (risk.remote_code) {
+    out.push(el("span", { class: "badge bad", "data-testid": "risk-remote-code-" + item.id, title: "This repo ships its own Python code (auto_map or modeling files). Loading it with trust_remote_code runs that code.", text: "Runs repo code" }));
   }
   const verdict = PICKLE_VERDICTS[risk.pickle_scan || ""];
   if (verdict) {

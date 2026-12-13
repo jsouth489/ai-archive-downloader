@@ -1,7 +1,10 @@
 """Plain labels for what a download can do to the computer that loads it, and what its license allows.
 
-Pickle-format weights (.bin, .pt, .pth, .ckpt, .pkl) can run code when a program loads them.
-Safetensors, GGUF and ONNX hold data only. Licenses are sorted into open, restricted
+Pickle-format files (.bin, .pt, .pth, .ckpt, .pkl, .joblib, .dill, and NumPy .npy or .npz that
+hold Python objects) can run code when a program loads them. Keras files (.keras, .h5) can carry
+Lambda layers that run code. Safetensors, GGUF and ONNX hold data only. A repo whose config names
+its own Python classes (auto_map) or ships modeling_*.py files runs that code when loaded with
+trust_remote_code. Licenses are sorted into open, restricted
 (non-commercial or research only) and custom terms that need reading.
 """
 
@@ -11,8 +14,12 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
-PICKLE_EXT = frozenset({".bin", ".pt", ".pth", ".ckpt", ".pkl", ".pickle"})
+PICKLE_EXT = frozenset({".bin", ".pt", ".pth", ".ckpt", ".pkl", ".pickle", ".joblib", ".dill", ".npy", ".npz"})
+# Only a pickle stream belongs in these, so one the scanner cannot read is not cleared.
+STRICT_PICKLE_EXT = (".pkl", ".pickle", ".joblib", ".dill")
 DATA_EXT = {".safetensors": "safetensors", ".gguf": "gguf", ".onnx": "onnx"}
+# Keras saves Lambda layers as Python bytecode, which runs when the model loads.
+KERAS_EXT = frozenset({".keras", ".h5", ".hdf5"})
 MODEL_METHODS = frozenset({"hf_snapshot", "hf_files"})
 SKIP_DIRS = frozenset({".git", ".cache", "__pycache__"})
 MAX_SCAN_FILES = 50_000
@@ -29,7 +36,29 @@ def format_of(name: str) -> str:
         return DATA_EXT[suffix]
     if suffix in PICKLE_EXT:
         return "pickle"
+    if suffix in KERAS_EXT:
+        return "keras"
     return "other"
+
+
+def is_remote_code_file(name: str) -> bool:
+    """A Python file a transformers repo loads with trust_remote_code."""
+    leaf = name.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    return leaf.endswith(".py") and leaf.startswith(("modeling_", "configuration_", "tokenization_", "processing_", "image_processing_"))
+
+
+CONFIG_NAMES = frozenset({"config.json", "tokenizer_config.json", "preprocessor_config.json", "processor_config.json"})
+
+
+def _has_auto_map(path: Path) -> bool:
+    import json
+
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.loads(handle.read(2_000_000))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and bool(data.get("auto_map"))
 
 
 def license_kind(text: str) -> str:
@@ -81,6 +110,9 @@ def scan_formats(root: str | os.PathLike | None) -> dict[str, int] | None:
         for name in files:
             kind = format_of(name)
             counts[kind] = counts.get(kind, 0) + 1
+            # Code the repo runs when loaded with trust_remote_code: its own .py files, or a config auto_map.
+            if is_remote_code_file(name) or (name in CONFIG_NAMES and _has_auto_map(Path(_current) / name)):
+                counts["remote_code"] = counts.get("remote_code", 0) + 1
             seen += 1
             if seen >= MAX_SCAN_FILES:
                 return counts
@@ -90,7 +122,7 @@ def scan_formats(root: str | os.PathLike | None) -> dict[str, int] | None:
 def item_risk(item: dict, record: dict | None = None) -> dict:
     local = (record or {}).get("local_formats")
     if isinstance(local, dict):
-        formats = sorted(kind for kind, count in local.items() if count and kind != "other")
+        formats = sorted(kind for kind, count in local.items() if count and kind not in {"other", "remote_code"})
         pickle = bool(local.get("pickle"))
         source = "local"
     else:
@@ -110,6 +142,11 @@ def item_risk(item: dict, record: dict | None = None) -> dict:
         labels.append("pickle_unknown")
     if scan in SCAN_LABELS:
         labels.append(SCAN_LABELS[scan])
+    if "keras" in formats:
+        labels.append("keras_code")
+    remote = bool(isinstance(local, dict) and local.get("remote_code")) or bool(item.get("trust_remote_code"))
+    if remote:
+        labels.append("remote_code")
     if item.get("gated"):
         labels.append("gated")
     if kind in {"restricted", "custom"}:
@@ -123,6 +160,7 @@ def item_risk(item: dict, record: dict | None = None) -> dict:
         "labels": labels,
         "pickle_scan": scan,
         "pickle_scan_detail": str((record or {}).get("pickle_scan_detail") or ""),
+        "remote_code": remote,
     }
 
 
@@ -130,7 +168,7 @@ def matches(risk: dict, wanted: str) -> bool:
     if wanted in {"", "all"}:
         return True
     if wanted == "safe_formats":
-        return risk["pickle"] is False and bool(risk["formats"])
+        return risk["pickle"] is False and bool(risk["formats"]) and "keras" not in risk["formats"] and not risk.get("remote_code")
     if wanted == "open_license":
         return risk["license_kind"] == "open"
     if wanted == "pickle_cleared":
@@ -141,6 +179,6 @@ def matches(risk: dict, wanted: str) -> bool:
 
 def pickle_warning(names: list[str]) -> str:
     return (
-        "These items include pickle-format weights (.bin, .pt, .ckpt), which can run code when a program loads them. "
+        "These items include pickle-format files (.bin, .pt, .ckpt, .pkl, .joblib, .npy), which can run code when a program loads them. "
         "Load them only with tools you trust, or use a safetensors or GGUF copy: " + ", ".join(names[:5])
     )

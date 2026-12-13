@@ -26,7 +26,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.risk import PICKLE_EXT, SKIP_DIRS
+from app.risk import PICKLE_EXT, SKIP_DIRS, STRICT_PICKLE_EXT
 
 VERDICT_ORDER = {"none": 0, "not_pickle": 1, "clean": 2, "error": 3, "suspicious": 4, "dangerous": 5}
 MAX_FILES = 2_000
@@ -363,16 +363,51 @@ def _verdict(imports: list[tuple[str, str]], error: str) -> dict:
     return {"verdict": verdict, "imports": seen, "dangerous": dangerous, "unknown": unknown, "error": error}
 
 
+NPY_MAGIC = b"\x93NUMPY"
+NOT_PICKLE = {"verdict": "not_pickle", "imports": [], "dangerous": [], "unknown": [], "error": ""}
+
+
+def _scan_npy(stream, max_seconds: float) -> dict:
+    """A NumPy .npy file is a text header, then raw data. Only object arrays hold a pickle."""
+    if stream.read(6) != NPY_MAGIC:
+        return dict(NOT_PICKLE)
+    version = stream.read(2)
+    if len(version) != 2:
+        return {**NOT_PICKLE, "verdict": "error", "error": "a cut-off NumPy header"}
+    width = 2 if version[0] == 1 else 4
+    raw = stream.read(width)
+    if len(raw) != width:
+        return {**NOT_PICKLE, "verdict": "error", "error": "a cut-off NumPy header"}
+    size = int.from_bytes(raw, "little")
+    if size > 1_000_000:
+        return {**NOT_PICKLE, "verdict": "error", "error": "a NumPy header too large to read"}
+    header = stream.read(size).decode("latin-1", "replace")
+    compact = header.replace(" ", "")
+    if "'descr':" not in compact:
+        return {**NOT_PICKLE, "verdict": "error", "error": "a NumPy header without a data type"}
+    # NumPy writes the keys in order: descr, fortran_order, shape. An object field is written as 'O' or '|O'.
+    descr = compact.split("'descr':", 1)[1].split("'fortran_order'", 1)[0]
+    if "O'" not in descr:
+        return dict(NOT_PICKLE)  # numbers or text only: data, no code
+    return scan_stream(stream, max_seconds=max_seconds)
+
+
 def scan_file(path: str | os.PathLike, max_seconds: float = MAX_SECONDS) -> dict:
-    """Scan one file. Zip files (the PyTorch format) have every .pkl member scanned."""
+    """Scan one file. Zip files (the PyTorch format, .npz) have every pickle member scanned."""
     target = Path(path)
     try:
         with target.open("rb") as handle:
-            magic = handle.read(4)
+            magic = handle.read(6)
             handle.seek(0)
-            if magic == b"PK\x03\x04":
+            if magic[:4] == b"PK\x03\x04":
                 return _scan_zip(target, max_seconds)
-            return scan_stream(handle, max_seconds=max_seconds)
+            if magic == NPY_MAGIC:
+                return _scan_npy(handle, max_seconds)
+            result = scan_stream(handle, max_seconds=max_seconds)
+            if result["verdict"] == "not_pickle" and target.name.lower().endswith(STRICT_PICKLE_EXT):
+                # A .joblib or .dill that is not a plain pickle may be compressed, so it is not cleared.
+                return {**result, "verdict": "error", "error": "not a plain pickle stream (it may be compressed), so it could not be checked"}
+            return result
     except OSError as exc:
         return {"verdict": "error", "imports": [], "dangerous": [], "unknown": [], "error": f"Could not open the file: {exc}"}
 
@@ -426,9 +461,12 @@ def _scan_zip(path, max_seconds: float, depth: int = 0) -> dict:
             if not lower.endswith(tuple(PICKLE_EXT)):
                 continue
             with archive.open(info) as member:
-                result = scan_stream(member, max_seconds=max_seconds)
+                if magic == NPY_MAGIC[:4]:
+                    result = _scan_npy(member, max_seconds)
+                else:
+                    result = scan_stream(member, max_seconds=max_seconds)
             if result["verdict"] == "not_pickle":
-                if lower.endswith((".pkl", ".pickle")):
+                if lower.endswith(STRICT_PICKLE_EXT):
                     found = True
                     errors.append(f"{info.filename}: not a pickle")
                 continue
