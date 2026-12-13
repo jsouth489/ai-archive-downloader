@@ -11601,6 +11601,46 @@
       ],
       "related_models": [],
       "section": "open_weight_models"
+    },
+    {
+      "id": "s12-015",
+      "catalog_key": "12:ARTEX-Ultra source",
+      "suite": 12,
+      "name": "ARTEX-Ultra source",
+      "src": "markmini1234/ARTEX-Ultra",
+      "kind": "gh",
+      "license": "AGPL-3.0",
+      "gb": 0.3,
+      "size_bytes_est": 300000000,
+      "tier": "opt",
+      "note": "Multi-agent penetration testing platform with its own guardrails (Go and Next.js), a fork of the ARTEX project. Source only: its Docker setup pulls a container image from another account, which is not archived here. It calls cloud LLMs by default, so point it at a local OpenAI-compatible endpoint to run offline. Use it only on systems you are allowed to test. Size is an estimate.",
+      "include": [],
+      "exclude": [],
+      "leaf": "ARTEX-Ultra",
+      "relpath": "12-cyber-security/ARTEX-Ultra",
+      "download_url": null,
+      "method": "git",
+      "started": false,
+      "estimated": true,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "harness_runtime",
+      "maker": "ARTEX",
+      "model_family": "ARTEX",
+      "related_makers": [
+        "ARTEX"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
     }
   ],
   "packs": [
@@ -12821,10 +12861,22 @@
         "s12-014"
       ],
       "gb": 755.66
+    },
+    {
+      "id": "p86",
+      "number": 86,
+      "title": "Cyber security tools",
+      "suite": 12,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s12-015"
+      ],
+      "gb": 0.3
     }
   ],
   "unverified": [],
   "setup_powershell": "$AI = \"{archive}\"\npython -m pip install -U \"huggingface_hub[cli]\" hf_xet\nhf auth login   # only for gated repos such as LTX-2.5; accept the terms on its Hugging Face page first",
   "folder_tree": "{archive}\\\n  01-llms\\               Suite 1 weights and GGUFs\n  02-coding-security\\    models, opencode\\, vsix\\\n  03-decision-jev\\       decider weights, AnyJev, CLM, jevos\n  04-ocr-vision\\\n  05-rag-embeddings\\\n  06-speech-music\\\n  07-image\\              comfyui\\, models, custom node clones\n  08-video\\\n  09-runtimes\\           llama.cpp\\, ollama\\, vllm\\, sglang\\, whisper.cpp\\, open-webui\\\n  10-glue\\\n    wheels\\  wheels-apps\\  kiwix\\  vs-buildtools-layout\\  installers\\\n  11-uncensored\\          uncensored and abliterated weights, OBLITERATUS and Heretic\n  12-cyber-security\\      security, pentest and threat analysis models\n  SHA256SUMS-INDEX.txt   hash of every per-folder SHA256SUMS file",
-  "item_count": 288
+  "item_count": 289
 }

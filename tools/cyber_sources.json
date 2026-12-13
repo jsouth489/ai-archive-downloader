@@ -1,6 +1,6 @@
 {
  "verified_on": "2026-12-13",
- "source": "the Offensive Security AI Models list on GitHub",
+ "source": "the Offensive Security AI Models list on GitHub, plus ARTEX-Ultra added by request",
  "models": [
   {
    "repo": "DeepHat/DeepHat-V1-7B",
@@ -232,6 +232,23 @@
    "include": [],
    "exclude": [],
    "bytes": 755656659693,
+   "gated": false,
+   "uncensored": false,
+   "estimated": true,
+   "base_model": null
+  },
+  {
+   "repo": "markmini1234/ARTEX-Ultra",
+   "name": "ARTEX-Ultra source",
+   "kind": "gh",
+   "leaf": "ARTEX-Ultra",
+   "license": "AGPL-3.0",
+   "tier": "opt",
+   "note": "Multi-agent penetration testing platform with its own guardrails (Go and Next.js), a fork of the ARTEX project. Source only: its Docker setup pulls a container image from another account, which is not archived here. It calls cloud LLMs by default, so point it at a local OpenAI-compatible endpoint to run offline. Use it only on systems you are allowed to test. Size is an estimate.",
+   "method": "git",
+   "include": [],
+   "exclude": [],
+   "bytes": 300000000,
    "gated": false,
    "uncensored": false,
    "estimated": true,

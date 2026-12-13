@@ -373,8 +373,8 @@ def test_batch_import_classifies_lines(tmp_path, clock, disk):
 def test_readme_matches_catalog_count_and_assets_are_versioned():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     catalog = json.loads((ROOT / "data" / "catalog.json").read_text(encoding="utf-8"))
-    assert "288-item" in readme
-    assert catalog["item_count"] == 288
+    assert "289-item" in readme
+    assert catalog["item_count"] == 289
     assert "ARCHIVE-MANIFEST" in readme
     assert "Auto-verify upstream checksums" in readme
     assert "Batch Import" in readme

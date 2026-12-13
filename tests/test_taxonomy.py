@@ -225,7 +225,7 @@ def _items():
 
 def test_every_catalog_item_has_the_reviewed_mapping():
     items = _items()
-    assert len(items) == 288
+    assert len(items) == 289
     assert len(EXPECTED) == 172
     for item in items:
         if item["suite"] == 12:
@@ -270,7 +270,7 @@ def test_dropdown_facets_have_no_empty_options_and_filters_combine():
         assert filter_items(items, {}, model=family), family
     for section in sections:
         assert filter_items(items, {}, section=section), section
-    assert len(filter_items(items, {})) == 288
+    assert len(filter_items(items, {})) == 289
     assert filter_items(items, {}, maker="DeepSeek", model="FLUX.2") == []
 
     qwen = [item["name"] for item in filter_items(items, {}, maker="Qwen")]

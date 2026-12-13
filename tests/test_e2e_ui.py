@@ -393,7 +393,7 @@ def test_filters_tabs_and_modals(page):
     assert style and "v=13" in style
 
     tab.get_by_test_id("tab-catalog").click()
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 288 of 288")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 289 of 289")
     for select_id in ("maker-filter", "model-filter", "section-filter"):
         labels = tab.get_by_test_id(select_id).locator("option").all_text_contents()
         assert labels
@@ -412,7 +412,7 @@ def test_filters_tabs_and_modals(page):
     expect(tab.get_by_test_id("item-list").get_by_text("DeepSeek V4", exact=False).first).to_be_visible()
     expect(tab.get_by_test_id("item-list").get_by_text("Qwen3-Coder-Next")).to_have_count(0)
     tab.get_by_test_id("clear-filters").click()
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 288 of 288")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 289 of 289")
     expect(tab.get_by_test_id("maker-filter")).to_have_value("all")
     expect(tab.get_by_test_id("model-filter")).to_have_value("all")
 
@@ -425,7 +425,7 @@ def test_filters_tabs_and_modals(page):
 
     tab.get_by_test_id("search").fill("bartowski")
     expect(tab.get_by_test_id("item-list").get_by_text("Nanbeige4.3-33B Q4_K_M GGUF")).to_be_visible()
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 1 of 288")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 1 of 289")
     tab.get_by_test_id("search").fill("unsloth")
     expect(tab.get_by_test_id("item-list").get_by_text("Gemma 4 31B Q4_K_M GGUF")).to_be_visible()
     tab.get_by_test_id("clear-filters").click()
@@ -434,11 +434,11 @@ def test_filters_tabs_and_modals(page):
     expect(tab.get_by_test_id("companion-warning")).to_be_visible()
     tab.get_by_test_id("tier-filter").select_option("core")
     tab.get_by_test_id("status-filter").select_option("not_started")
-    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 288 of 288")
-    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 0 of 288")
+    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 289 of 289")
+    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 0 of 289")
     tab.get_by_test_id("clear-filters").click()
     tab.get_by_test_id("status-filter").select_option("started")
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 0 of 288")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 0 of 289")
     tab.get_by_test_id("clear-filters").click()
     tab.get_by_test_id("section-filter").select_option("knowledge")
     expect(tab.get_by_test_id("item-list").get_by_text("Wikipedia English", exact=False).first).to_be_visible()
@@ -446,9 +446,9 @@ def test_filters_tabs_and_modals(page):
     tab.get_by_test_id("license-filter").select_option("Apache-2.0")
     tab.get_by_test_id("clear-filters").click()
     tab.get_by_test_id("category-pill-open_weight_model").click()
-    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 288 of 288")
+    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 289 of 289")
     tab.get_by_test_id("category-pill-all").click()
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 288 of 288")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 289 of 289")
 
     for name in ALL_VIEWS:
         tab.get_by_test_id(f"tab-{name}").click()

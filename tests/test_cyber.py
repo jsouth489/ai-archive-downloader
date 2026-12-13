@@ -11,7 +11,7 @@ SUITE = [item for item in ITEMS if item["suite"] == 12]
 
 
 def test_cyber_suite_rows_are_tagged_licensed_and_warned():
-    assert len(SUITE) == len(SOURCES["models"]) == 14
+    assert len(SUITE) == len(SOURCES["models"]) == 15
     assert any(row["n"] == 12 and row["dir"] == "12-cyber-security" for row in DATA["suites"])
     assert DATA["warnings"]["12"]
     for item in SUITE:
@@ -50,7 +50,7 @@ def test_collection_filter_shows_every_cyber_row(client):
     rows = client.get("/api/items", params={"collection": "tag:cyber-security"}).json()["items"]
     want = {item["id"] for item in ITEMS if "cyber-security" in item["tags"]}
     assert {row["id"] for row in rows} == want
-    assert len(want) == 20
+    assert len(want) == 21
 
 
 def test_rebuild_is_stable():
@@ -59,3 +59,12 @@ def test_rebuild_is_stable():
     again = apply(json.loads(CATALOG.read_text(encoding="utf-8")), SOURCES)
     assert again["items"] == ITEMS
     assert again["packs"] == DATA["packs"]
+
+
+def test_artex_ultra_is_a_git_source_row_in_its_own_pack():
+    row = next(item for item in SUITE if item["src"] == "markmini1234/ARTEX-Ultra")
+    assert (row["kind"], row["method"], row["license"]) == ("gh", "git", "AGPL-3.0")
+    assert row["relpath"] == "12-cyber-security/ARTEX-Ultra"
+    assert row["maker"] == "ARTEX" and row["estimated"]
+    packs = [pack for pack in DATA["packs"] if row["id"] in pack["item_ids"]]
+    assert [pack["title"] for pack in packs] == ["Cyber security tools"]

@@ -1,6 +1,6 @@
 # Offline AI Archive
 
-A local app that builds and looks after an offline archive of open AI models, runtimes, tools and knowledge bases. It downloads a 288-item catalog (or your own repos) into a folder you choose, on this computer, an external drive or a NAS share. It checks every file, signs what it holds, and helps you move it, back it up and run it with no network.
+A local app that builds and looks after an offline archive of open AI models, runtimes, tools and knowledge bases. It downloads a 289-item catalog (or your own repos) into a folder you choose, on this computer, an external drive or a NAS share. It checks every file, signs what it holds, and helps you move it, back it up and run it with no network.
 
 The app runs on your computer at http://127.0.0.1:8765 and only answers that address unless you say otherwise.
 
@@ -125,7 +125,7 @@ The app is a small web server written in Python (FastAPI). Start it and it serve
 
 ### The catalog
 
-`data/catalog.json` ships with the app and lists 288 items in 12 suites, from frontier LLMs to runtimes, tools and knowledge bases. Each suite has its own numbered folder in the archive, such as `01-llms` or `12-cyber-security`. Each item says where it comes from (a Hugging Face repo, a GitHub repo, a file URL, a pip package, a Docker image, ModelScope, Ollama or Civitai), how to fetch it, its license, size, tier and tags, and the folder it lands in. Packs are numbered groups of items that you can queue in one go. Repos you add yourself are kept in `custom_items.json` and behave like catalog items. A newer signed catalog from the feed replaces the shipped one only after you apply it.
+`data/catalog.json` ships with the app and lists 289 items in 12 suites, from frontier LLMs to runtimes, tools and knowledge bases. Each suite has its own numbered folder in the archive, such as `01-llms` or `12-cyber-security`. Each item says where it comes from (a Hugging Face repo, a GitHub repo, a file URL, a pip package, a Docker image, ModelScope, Ollama or Civitai), how to fetch it, its license, size, tier and tags, and the folder it lands in. Packs are numbered groups of items that you can queue in one go. Repos you add yourself are kept in `custom_items.json` and behave like catalog items. A newer signed catalog from the feed replaces the shipped one only after you apply it.
 
 ### The life of a download
 

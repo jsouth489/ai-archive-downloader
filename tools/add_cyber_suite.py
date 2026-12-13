@@ -48,6 +48,8 @@ SUITE_ROW = {
 
 
 def _pack_key(item: dict) -> str:
+    if item["kind"] == "gh":
+        return "Cyber security tools"
     if item["gb"] >= GIANT_GB:
         return "solo"
     if item["gb"] >= 40:
@@ -62,14 +64,15 @@ def build_rows(sources: dict) -> list[dict]:
     for index, spec in enumerate(sources["models"], 1):
         nbytes = int(spec["bytes"])
         tags = [TAG] + ([UNCENSORED] if spec.get("uncensored") else [])
-        leaf = spec["repo"].split("/", 1)[1]
+        leaf = spec.get("leaf") or spec["repo"].split("/", 1)[1]
+        kind = spec.get("kind") or "hf"
         item = {
             "id": f"s{SUITE:02d}-{index:03d}",
             "catalog_key": f"{SUITE}:{spec['name']}",
             "suite": SUITE,
             "name": spec["name"],
             "src": spec["repo"],
-            "kind": "hf",
+            "kind": kind,
             "license": spec["license"],
             "gb": round(nbytes / 1e9, 2),
             "size_bytes_est": nbytes,
