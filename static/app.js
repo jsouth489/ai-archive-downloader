@@ -115,6 +115,7 @@ async function api(path, options) {
     const detail = body && body.detail;
     let message = response.statusText;
     if (typeof detail === "string") message = detail;
+    else if (Array.isArray(detail)) message = validationText(detail);
     else if (detail && detail.message) message = detail.message;
     const error = new Error(message);
     error.status = response.status;
@@ -123,6 +124,15 @@ async function api(path, options) {
     throw error;
   }
   return body;
+}
+
+// FastAPI sends a list of problems when a form value is the wrong type or size.
+function validationText(rows) {
+  const parts = rows.slice(0, 5).map((row) => {
+    const where = (row.loc || []).filter((part) => part !== "body" && part !== "query").join(" ");
+    return (where ? where.replace(/_/g, " ") + ": " : "") + (row.msg || "is not valid");
+  });
+  return parts.length ? "Please check: " + parts.join("; ") + "." : "Some values are not valid.";
 }
 
 function jsonOptions(payload) {
@@ -163,6 +173,7 @@ function showTab(name, keepHash) {
   if (name === "integrity" && typeof loadDriftWatch === "function") loadDriftWatch();
   if (name === "integrity" && typeof loadScrub === "function") loadScrub();
   if (name === "backup" && typeof loadMirrorSchedule === "function") loadMirrorSchedule();
+  if (name === "settings" && typeof loadSigning === "function") loadSigning();
   if (typeof onViewShown === "function") onViewShown(name);
 }
 
@@ -1707,6 +1718,90 @@ document.getElementById("drift-watch-run").addEventListener("click", async () =>
 });
 document.getElementById("export-manifest").addEventListener("click", () => exportManifest("manifest-result"));
 document.getElementById("export-manifest-settings").addEventListener("click", () => exportManifest("notify-status"));
+
+async function loadSigning() {
+  const line = document.getElementById("signing-key-id");
+  const list = document.getElementById("signing-trusted");
+  try {
+    const status = await api("/api/signing");
+    line.textContent = status.key_id ? "This computer's key ID: " + status.key_id : "No key yet. One is made the first time you export a manifest or back up the key.";
+    list.textContent = "";
+    (status.trusted || []).forEach((row) => {
+      const item = el("li", { text: row.key_id + (row.label ? " (" + row.label + ")" : "") + " " });
+      const remove = el("button", { type: "button", text: "Stop Trusting", "data-testid": "signing-untrust-" + row.key_id });
+      remove.addEventListener("click", async () => {
+        try {
+          await api("/api/signing/trusted/" + encodeURIComponent(row.key_id), { method: "DELETE" });
+          await loadSigning();
+        } catch (err) {
+          document.getElementById("signing-status").textContent = err.message;
+        }
+      });
+      item.append(remove);
+      list.append(item);
+    });
+    if (!list.children.length) list.append(el("li", { text: "None yet." }));
+  } catch (err) {
+    line.textContent = err.message;
+  }
+}
+
+document.getElementById("signing-backup").addEventListener("click", async () => {
+  const status = document.getElementById("signing-status");
+  try {
+    const backup = await api("/api/signing/backup", jsonOptions({ passphrase: document.getElementById("signing-passphrase").value }));
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
+    link.download = "signing-key-" + backup.key_id + ".json";
+    link.click();
+    status.textContent = "Backup saved for key " + backup.key_id + ". Keep the passphrase somewhere other than the backup file.";
+    await loadSigning();
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
+
+document.getElementById("signing-restore-file").addEventListener("change", async (event) => {
+  const status = document.getElementById("signing-status");
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    const backup = JSON.parse(await file.text());
+    const result = await api("/api/signing/restore", jsonOptions({ backup, passphrase: document.getElementById("signing-passphrase").value }));
+    status.textContent = "Restored key " + result.key_id + "." + (result.replaced ? " The key it replaced (" + result.replaced + ") stays trusted." : "");
+    await loadSigning();
+  } catch (err) {
+    status.textContent = err instanceof SyntaxError ? "That file is not a key backup." : err.message;
+  }
+});
+
+document.getElementById("signing-rotate").addEventListener("click", async () => {
+  const status = document.getElementById("signing-status");
+  if (!confirm("Make a new signing key? The old key stays trusted so older archives still check. Back up the new key afterwards.")) return;
+  try {
+    const result = await api("/api/signing/rotate", { method: "POST" });
+    status.textContent = "New key " + result.key_id + ". The old key " + result.retired + " is kept as trusted. Back up the new key now.";
+    await loadSigning();
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
+
+document.getElementById("signing-trust-add").addEventListener("click", async () => {
+  const status = document.getElementById("signing-status");
+  try {
+    const result = await api("/api/signing/trusted", jsonOptions({
+      public_key_pem: document.getElementById("signing-trust-pem").value,
+      label: document.getElementById("signing-trust-label").value,
+    }));
+    status.textContent = "Now trusting key " + result.key_id + ".";
+    document.getElementById("signing-trust-pem").value = "";
+    await loadSigning();
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
 document.getElementById("license-report").addEventListener("click", async () => {
   const status = document.getElementById("license-report-status");
   const scope = document.getElementById("license-report-scope").value;

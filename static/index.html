@@ -792,6 +792,29 @@
             </div>
             <p id="notify-status" data-testid="notify-status" role="status"></p>
           </div>
+          <div class="card" id="signing-card" data-testid="signing-card">
+            <h3>Signing key</h3>
+            <p class="help">The app signs each archive manifest with a key kept on this computer. Back it up with a passphrase and keep the file somewhere safe, such as next to the archive. If this computer is lost, restore the backup on the new one and your archives still check as signed by you. Rotating makes a new key and keeps the old one trusted.</p>
+            <p id="signing-key-id" data-testid="signing-key-id"></p>
+            <div class="row">
+              <input id="signing-passphrase" data-testid="signing-passphrase" type="password" autocomplete="new-password" placeholder="Passphrase, at least 12 characters" aria-label="Signing key passphrase">
+              <button type="button" id="signing-backup" data-testid="signing-backup" data-role-min="admin">Back Up Key</button>
+              <label class="file-btn">Restore From Backup <input id="signing-restore-file" data-testid="signing-restore-file" type="file" accept=".json,application/json"></label>
+              <button type="button" id="signing-rotate" data-testid="signing-rotate" data-role-min="admin">Rotate Key</button>
+            </div>
+            <details>
+              <summary>Trusted keys from other computers</summary>
+              <ul id="signing-trusted" data-testid="signing-trusted"></ul>
+              <label>Public key to trust (the ARCHIVE-MANIFEST.pub file of another archive)
+                <textarea id="signing-trust-pem" data-testid="signing-trust-pem" rows="4" spellcheck="false"></textarea>
+              </label>
+              <div class="row">
+                <input id="signing-trust-label" data-testid="signing-trust-label" type="text" maxlength="80" placeholder="Label, such as Lab NAS" aria-label="Label for the trusted key">
+                <button type="button" id="signing-trust-add" data-testid="signing-trust-add" data-role-min="admin">Trust Key</button>
+              </div>
+            </details>
+            <p id="signing-status" data-testid="signing-status" role="status"></p>
+          </div>
           <div class="card">
             <h3>Access tokens and gated repos</h3>
             <p class="help">Used for gated repos such as LTX-2.5. By default the token stays in memory only. Tick Remember to keep it on this computer for the next start. The archive folder and the NAS never receive it. On Windows only the same Windows user can read it back, so a scheduled task must run as that user. On macOS and Linux it is saved in a file that only your user account can read.</p>
