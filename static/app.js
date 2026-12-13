@@ -1285,6 +1285,23 @@ document.getElementById("notify-test").addEventListener("click", async () => {
 });
 document.getElementById("export-manifest").addEventListener("click", () => exportManifest("manifest-result"));
 document.getElementById("export-manifest-settings").addEventListener("click", () => exportManifest("notify-status"));
+document.getElementById("license-report").addEventListener("click", async () => {
+  const status = document.getElementById("license-report-status");
+  const scope = document.getElementById("license-report-scope").value;
+  try {
+    const response = await fetch("/api/reports/licenses.csv?scope=" + encodeURIComponent(scope), { headers: { "X-Archive-Token": ARCHIVE_TOKEN } });
+    const text = await response.text();
+    if (!response.ok) throw new Error(text || response.statusText);
+    const rows = Math.max(0, text.split("\r\n").filter((line) => line).length - 1);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+    link.download = scope === "all" ? "catalog-licenses.csv" : "archive-licenses.csv";
+    link.click();
+    status.textContent = "License report ready (" + rows + " items).";
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
 document.getElementById("offline-verify").addEventListener("click", async () => {
   const box = document.getElementById("manifest-result");
   try {

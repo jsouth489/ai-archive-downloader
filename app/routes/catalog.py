@@ -10,6 +10,7 @@ from app.catalog import filter_items, item_status
 from app.categories import CATEGORIES, SECTIONS
 from app.config import DEFAULT_BASE_DIR
 from app.queue_manager import QueueError
+from app.reports import license_rows, to_csv
 from app.risk import item_risk, matches
 from app.security import inject_token
 from app.util import license_group
@@ -114,6 +115,19 @@ def register(app: FastAPI) -> None:
                 }
             )
         return {"items": rows, "count": len(rows)}
+
+    @app.get("/api/reports/licenses.csv")
+    def license_report(scope: str = "archive"):
+        if scope not in {"archive", "all"}:
+            raise HTTPException(400, "scope must be archive or all.")
+        records = app.state.state.snapshot()["items"]
+        rows = license_rows(app.state.catalog.all_items(app.state.custom.items()), records, scope)
+        name = "archive-licenses.csv" if scope == "archive" else "catalog-licenses.csv"
+        return Response(
+            to_csv(rows),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+        )
 
     @app.get("/api/gated")
     def gated_items():
