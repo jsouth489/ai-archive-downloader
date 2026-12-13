@@ -18,7 +18,7 @@ from pathlib import Path
 
 from app.dedupe import sha256_file
 from app.manifest import MANIFEST_NAME
-from app.paths import join_path
+from app.paths import is_os_junk, join_path
 from app.util import atomic_write_json, read_json
 
 logger = logging.getLogger(__name__)
@@ -92,7 +92,7 @@ class Scrubber:
             except OSError:
                 continue
             for path in paths:
-                if path.name in SKIP_NAMES:
+                if path.name in SKIP_NAMES or is_os_junk(path.relative_to(root) if root.is_dir() else path.name):
                     continue
                 rel = path.relative_to(Path(base)).as_posix() if path.is_relative_to(Path(base)) else str(path)
                 rows.setdefault(rel, {"path": rel, "id": item["id"], "sha256": str(baseline.get(rel) or ""), "baseline": True})

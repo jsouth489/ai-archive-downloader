@@ -48,11 +48,34 @@ HF_PACKAGES = ("huggingface_hub[cli]>=2.7,<3", "hf_xet>=1.8,<2")
 HF_FIX = "python -m pip install -U " + " ".join(f'"{name}"' for name in HF_PACKAGES)
 GIT_FIX = "winget install --id Git.Git -e"
 CURL_FIX = "curl ships with Windows 11. If it is missing: winget install curl"
+# The same fixes for macOS and Linux, picked by fix_for() on those systems.
+POSIX_FIXES = {
+    "hf": {"darwin": HF_FIX.replace("python -m", "python3 -m", 1), "linux": HF_FIX.replace("python -m", "python3 -m", 1)},
+    "git": {"darwin": "xcode-select --install, or brew install git", "linux": "sudo apt install git, or sudo dnf install git"},
+    "curl": {"darwin": "curl ships with macOS. If it is missing: brew install curl", "linux": "sudo apt install curl, or sudo dnf install curl"},
+    "aria2": {
+        "darwin": "Optional, for the aria2 download engine: brew install aria2",
+        "linux": "Optional, for the aria2 download engine: sudo apt install aria2",
+    },
+    "docker": {
+        "darwin": "Install Docker Desktop for Mac if you want the optional image packs.",
+        "linux": "Install Docker Engine (sudo apt install docker.io) if you want the optional image packs.",
+    },
+}
 LOGIN_FIX = "hf auth login"
 DOCKER_FIX = "Install Docker Desktop if you want the optional image packs."
 GIT_LFS_FIX = "Git for Windows includes Git LFS. Elsewhere: brew install git-lfs, or apt install git-lfs. Then run git lfs install once."
 PAR2_FIX = "Optional, for repair files: brew install par2, or apt install par2. On Windows, put par2.exe from par2cmdline on your PATH."
 ARIA2_FIX = "Optional, for the aria2 download engine: winget install aria2.aria2, brew install aria2, or apt install aria2"
+
+
+def fix_for(tool: str, default: str, platform: str | None = None) -> str:
+    """The install hint for this computer. Windows keeps the default text."""
+    import sys
+
+    platform = platform or sys.platform
+    family = "darwin" if platform == "darwin" else "linux" if platform.startswith("linux") else ""
+    return POSIX_FIXES.get(tool, {}).get(family, default)
 
 
 class PrereqChecker:
@@ -68,13 +91,13 @@ class PrereqChecker:
         now = time.monotonic()
         if self._cache is None or force or now - self._cache_at > 15:
             self._cache = {
-                "hf": self._tool("hf", HF_FIX),
-                "git": self._tool("git", GIT_FIX),
+                "hf": self._tool("hf", fix_for("hf", HF_FIX)),
+                "git": self._tool("git", fix_for("git", GIT_FIX)),
                 # Only repos that store files with Git LFS need it, and those fail without it.
                 "git_lfs": {**self._tool("git-lfs", GIT_LFS_FIX), "optional": True},
-                "curl": self._tool("curl", CURL_FIX),
-                "docker": {**self._tool("docker", DOCKER_FIX), "optional": True},
-                "aria2": {**self._tool("aria2c", ARIA2_FIX), "optional": True},
+                "curl": self._tool("curl", fix_for("curl", CURL_FIX)),
+                "docker": {**self._tool("docker", fix_for("docker", DOCKER_FIX)), "optional": True},
+                "aria2": {**self._tool("aria2c", fix_for("aria2", ARIA2_FIX)), "optional": True},
                 "par2": {**self._tool("par2", PAR2_FIX), "optional": True},
             }
             self._cache_at = now

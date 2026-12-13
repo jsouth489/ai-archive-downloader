@@ -794,7 +794,7 @@
           </div>
           <div class="card">
             <h3>Access tokens and gated repos</h3>
-            <p class="help">Used for gated repos such as LTX-2.5. By default the token stays in memory only. Tick Remember to keep it on this computer for the next start. The archive folder and the NAS never receive it. On Windows only the same Windows user can read it back, so a scheduled task must run as that user.</p>
+            <p class="help">Used for gated repos such as LTX-2.5. By default the token stays in memory only. Tick Remember to keep it on this computer for the next start. The archive folder and the NAS never receive it. On Windows only the same Windows user can read it back, so a scheduled task must run as that user. On macOS and Linux it is saved in a file that only your user account can read.</p>
             <p><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="hf-token-link">Get a token on Hugging Face</a></p>
             <div class="row">
               <input id="hf-token" data-testid="hf-token" type="password" autocomplete="off" placeholder="hf_..." aria-label="Hugging Face token">

@@ -14,9 +14,14 @@ SCHTASKS_EXAMPLE = (
     'schtasks /Create /TN "Offline AI Archive sync" /SC DAILY /ST 01:00 '
     '/TR "\\"C:\\path\\to\\venv\\Scripts\\python.exe\\" -m app sync --archive \\"\\\\NAS\\share\\AI Models\\" --export-manifest"'
 )
+# macOS and Linux: one line for crontab -e, as your own user. On macOS, cron may need Full Disk Access
+# (System Settings > Privacy & Security) to reach a folder on an external drive or a share under /Volumes.
+CRON_EXAMPLE = "0 1 * * * /path/to/venv/bin/python -m app sync --archive '/Volumes/share/AI Models' --export-manifest"
 SCHEDULE_HELP = (
-    "To run it every night, create the task yourself in a Command Prompt, as your own user (not SYSTEM), "
-    "so a remembered Hugging Face token can still be read. The app never creates the task for you:\n  " + SCHTASKS_EXAMPLE
+    "To run it every night, create the task yourself, as your own user (not SYSTEM or root), "
+    "so a remembered Hugging Face token can still be read. The app never creates the task for you.\n"
+    "Windows, in a Command Prompt:\n  " + SCHTASKS_EXAMPLE + "\n"
+    "macOS or Linux, as a line added with crontab -e:\n  " + CRON_EXAMPLE
 )
 
 

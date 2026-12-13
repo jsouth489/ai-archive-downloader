@@ -47,6 +47,23 @@ Put `--data-dir` before a subcommand: `offline-ai-archive --data-dir D:\archive-
 
 Download `OfflineAIArchive-Setup-<version>.exe` from the GitHub release and run it. It installs for your user only, so it needs no administrator rights, and adds a Start Menu shortcut and an uninstaller. A portable zip of the same build is attached too. The uninstaller leaves the data folder alone, so a reinstall keeps your folder choice and your signing key. Until the build is code signed, SmartScreen warns that the publisher is unknown.
 
+### macOS and Linux
+
+The app runs the same way on macOS (Apple silicon and Intel) and Linux. Use pipx with the wheel from the release, or `./start.sh` from a source folder. Things that differ from Windows:
+
+- **Python:** the `python3` that comes with the macOS command line tools is 3.9, which is too old. Install 3.11 or newer with `brew install python@3.13` or from python.org. `start.sh` looks for `python3.13`, `python3.12` and `python3.11` before `python3`, and `AI_ARCHIVE_PYTHON` picks one by path. On Debian and Ubuntu, also install `python3-venv`.
+- **pipx:** `brew install pipx` on macOS, `sudo apt install pipx` or `sudo dnf install pipx` on Linux.
+- **Archive on a NAS:** mount the share first. On macOS use Finder, Go, Connect to Server with `smb://nas/share`, and it appears under `/Volumes`. On Linux, mount it in your file manager or in `/etc/fstab`. The folder browser lists `/Volumes` on macOS, and `/media/<user>`, `/run/media/<user>`, `/mnt` and your desktop's network shares on Linux.
+- **Choose folder:** opens the macOS folder chooser. Linux uses `zenity` or `kdialog` when one is installed, and the app's own folder browser otherwise.
+- **Commands to copy:** shown in sh form, such as `AI='/Volumes/share/AI Archive'` and `"$AI/01-llms/..."`, with `curl` in place of `curl.exe`. Items that only run on Windows say so.
+- **Installing tools:** the Setup page uses Homebrew on macOS, and apt, dnf or pacman on Linux. It never asks for a password: if sudo needs one, it shows the command to run in a terminal.
+- **Saved Hugging Face token:** kept in a file in the data folder that only your user account can read.
+- **Desktop notifications:** macOS shows them through Script Editor, so allow Script Editor in System Settings, Notifications. Linux needs `notify-send` (the `libnotify-bin` package).
+- **Tray icon:** works on macOS. GNOME needs the AppIndicator extension to show it.
+- **Shut down when done:** macOS asks once for permission to control System Events. Linux runs `shutdown -h +2`, which some systems only allow for an administrator.
+- **Finder and Explorer files:** `.DS_Store`, the `._name` copies macOS leaves on shares and exFAT drives, Spotlight and Trash folders, `Thumbs.db` and `desktop.ini` are left out of checksums, the manifest and the scrub, so browsing the archive on a Mac never makes a check fail.
+- **Nightly sync:** `offline-ai-archive sync --help` shows a crontab line for macOS and Linux beside the Windows task.
+
 ### Docker
 
 ```
@@ -197,7 +214,7 @@ python -m pytest
 ruff check .
 ```
 
-GitHub Actions runs lint and tests on Windows and Ubuntu with Python 3.11 and 3.13, runs the browser tests, and audits the pinned packages. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`.
+GitHub Actions runs lint and tests on Windows, macOS and Ubuntu with Python 3.11 and 3.13, starts the app with `start.sh` and installs the wheel on macOS and Ubuntu, runs the browser tests, and audits the pinned packages. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`.
 
 ## Archive folder layout
 

@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 from app.api import STATIC, OverlapDismissIn, _command_allowed
 from app.catalog import filter_items, item_status
 from app.categories import CATEGORIES, SECTIONS, is_uncensored
+from app.commands import default_shell, setup_text
 from app.config import DEFAULT_BASE_DIR
 from app.queue_manager import QueueError
 from app.reports import license_rows, to_csv
@@ -54,7 +55,8 @@ def register(app: FastAPI) -> None:
             "license_groups": groups,
             "categories": [{"id": key, "label": label, "pill": pill} for key, label, pill in CATEGORIES],
             "sections": [{"id": key, "label": label} for key, label in SECTIONS],
-            "setup": _with_archive(catalog.data.get("setup_powershell"), app.state.state.base_dir),
+            "setup": setup_text(catalog.data.get("setup_powershell"), app.state.state.base_dir),
+            "shell": default_shell(),
             "post_queue_command_allowed": _command_allowed(app),
         }
 

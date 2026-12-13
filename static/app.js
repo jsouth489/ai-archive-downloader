@@ -2353,7 +2353,7 @@ document.body.addEventListener("click", async (event) => {
       showTab("catalog");
     } else if (action === "install-hf") {
       const result = await api("/api/prereqs/install-hf", { method: "POST" });
-      flash(result.ok ? "Hugging Face CLI install finished." : "Install did not succeed. Copy the fix command and run it in PowerShell.");
+      flash(result.ok ? "Hugging Face CLI install finished." : "Install did not succeed. Copy the fix command and run it in a terminal (PowerShell on Windows).");
       await refreshSoon();
     } else if (action === "scan-item") {
       const result = await api("/api/items/" + encodeURIComponent(id) + "/scan", { method: "POST" });
