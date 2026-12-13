@@ -12,7 +12,6 @@ import re
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -712,4 +711,4 @@ if __name__ == "__main__":
         raise SystemExit(main(sys.argv))
     except ParseError as exc:
         print(f"error: {exc}", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from None

@@ -16,7 +16,6 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from app.commands import git_clone_url
-from app.paths import looks_like_file
 from app.throttle import RateLimiter
 from app.util import is_transient_error, redact
 
@@ -72,7 +71,7 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
         item_id=item["id"],
         method=method,
         dest=dest,
-        is_file=method in {"http", "docker"} or looks_like_file(rel) and method == "http",
+        is_file=method in {"http", "docker"},
         label=item.get("name") or item["id"],
         bytes_total=int(item.get("size_bytes_est") or 0),
         repo_id=item.get("src") if method in {"hf_snapshot", "hf_files"} else None,
@@ -131,7 +130,7 @@ def pip_argv(spec: DownloadSpec) -> list[str]:
 
 
 class SubprocessRunner:
-    def start(self, argv: list[str], env: dict, cwd: str | None = None) -> "ProcHandle":
+    def start(self, argv: list[str], env: dict, cwd: str | None = None) -> ProcHandle:
         process = subprocess.Popen(
             argv,
             cwd=cwd,
@@ -202,7 +201,7 @@ class RealDownloader:
     def __init__(self, runner=None):
         self.runner = runner or SubprocessRunner()
 
-    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> "Handle":
+    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> Handle:
         if spec.method == "http" and spec.http_engine == "python":
             return PythonHttpHandle(spec, limiter, token)
         if spec.method == "docker":
@@ -351,7 +350,7 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
     headers = {"User-Agent": "offline-ai-archive/1.0"}
     if done:
         headers["Range"] = f"bytes={done}-"
-    request = Request(spec.url or "", headers=headers)
+    request = Request(spec.url or "", headers=headers)  # noqa: S310 - http(s) only, checked when the item is saved
     try:
         response = urlopen(request, timeout=60)  # noqa: S310 - user supplied http(s) only
     except HTTPError as exc:
@@ -449,7 +448,7 @@ class FakeDownloader:
         self.scripts = {key: list(value) for key, value in (scripts or {}).items()}
         self.polls = polls
 
-    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> "FakeHandle":
+    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> FakeHandle:
         script = self.scripts.get(spec.item_id, ["ok"])
         return FakeHandle(spec, script, self.polls, limiter, token)
 

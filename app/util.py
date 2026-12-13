@@ -108,10 +108,18 @@ def is_transient_error(message: str) -> bool:
         "smb",
         "network",
         "disconnected",
+        "500",
+        "504",
+        "connection",
+        "ssl",
+        "eof",
+        "incomplete",
     )
     if any(part in text for part in transient):
         return True
-    return True
+    # Unknown errors are not retried automatically, so a bad repo id or a full disk
+    # fails once with its message instead of looping through every retry.
+    return False
 
 
 def backoff_seconds(attempt: int, base: float, cap: float) -> float:

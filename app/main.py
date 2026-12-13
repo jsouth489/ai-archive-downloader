@@ -11,12 +11,13 @@ from fastapi import FastAPI
 
 from app.api import register_routes
 from app.catalog import Catalog
-from app.config import ROOT, AppConfig
+from app.catalog_updater import CatalogUpdater
+from app.checksums import ChecksumCache
+from app.checksums import default_fetch as checksum_fetch
+from app.config import ROOT, AppConfig  # noqa: F401 - ROOT is re-exported for tests and tools
 from app.custom_items import CustomStore
 from app.disk import SystemDisk
 from app.downloaders import FakeDownloader, RealDownloader
-from app.catalog_updater import CatalogUpdater
-from app.checksums import ChecksumCache, default_fetch as checksum_fetch
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
 from app.notifications import NotificationCenter

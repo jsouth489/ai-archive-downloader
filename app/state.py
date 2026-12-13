@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.config import DEFAULT_SETTINGS
 from app.paths import join_path
@@ -13,7 +13,7 @@ from app.util import atomic_write_json, read_json
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 class StateStore:

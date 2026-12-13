@@ -1,0 +1,139 @@
+"""The page itself and the read-only catalog views."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse, Response
+
+from app.api import STATIC, _command_allowed
+from app.catalog import filter_items, item_status
+from app.categories import CATEGORIES, SECTIONS
+from app.queue_manager import QueueError
+from app.security import inject_token
+from app.util import license_group
+
+
+def register(app: FastAPI) -> None:
+    @app.get("/")
+    def index():
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
+        return HTMLResponse(inject_token(html, app.state.api_token), headers={"Cache-Control": "no-store"})
+
+    @app.get("/favicon.ico")
+    def favicon():
+        return Response(status_code=204)
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True}
+
+    @app.get("/api/meta")
+    def meta():
+        catalog = app.state.catalog
+        groups = sorted({license_group(item["license"]) for item in catalog.items.values()})
+        return {
+            "suites": catalog.data["suites"],
+            "warnings": catalog.data["warnings"],
+            "unverified": catalog.data["unverified"],
+            "dirs": catalog.data["dirs"],
+            "folder_tree": catalog.data["folder_tree"],
+            "default_base_dir": catalog.data["default_base_dir"],
+            "license_groups": groups,
+            "categories": [{"id": key, "label": label, "pill": pill} for key, label, pill in CATEGORIES],
+            "sections": [{"id": key, "label": label} for key, label in SECTIONS],
+            "setup": catalog.data.get("setup_powershell"),
+            "post_queue_command_allowed": _command_allowed(app),
+        }
+
+    @app.get("/api/snapshot")
+    def snapshot():
+        payload = app.state.queue.snapshot()
+        payload["prereqs"] = app.state.prereqs.check()
+        payload["token_set"] = app.state.tokens.is_set()
+        return payload
+
+    @app.get("/api/items")
+    def items(
+        suite: str | None = None,
+        tier: str | None = None,
+        status: str | None = None,
+        license_name: str | None = None,
+        category: str | None = None,
+        maker: str | None = None,
+        model: str | None = None,
+        section: str | None = None,
+        q: str | None = None,
+    ):
+        catalog = app.state.catalog
+        custom_items = app.state.custom.items()
+        records = app.state.state.snapshot()["items"]
+        merged = catalog.all_items(custom_items)
+        selected = filter_items(
+            merged,
+            records,
+            suite=suite,
+            tier=tier,
+            status=status,
+            license_name=license_name,
+            category=category,
+            maker=maker,
+            model=model,
+            section=section,
+            q=q,
+        )
+        rows = []
+        for item in selected:
+            record = records.get(item["id"])
+            rows.append(
+                {
+                    **item,
+                    "license_group": license_group(item.get("license") or ""),
+                    "status": item_status(item, record),
+                    "bytes_done": int((record or {}).get("bytes_done") or 0),
+                    "error": (record or {}).get("error"),
+                    "checksum_status": (record or {}).get("checksum_status") or "",
+                    "checksum_retries": int((record or {}).get("checksum_retries") or 0),
+                    "pinned_revision": (record or {}).get("pinned_revision") or item.get("pinned_revision") or "",
+                    "resolved_revision": (record or {}).get("resolved_revision") or "",
+                    "upstream_revision": (record or {}).get("upstream_revision") or "",
+                    "drift": bool((record or {}).get("drift")),
+                }
+            )
+        return {"items": rows, "count": len(rows)}
+
+    @app.get("/api/gated")
+    def gated_items():
+        rows = []
+        for item in app.state.catalog.all_items(app.state.custom.items()):
+            if not item.get("gated"):
+                continue
+            src = item.get("src") or ""
+            page = src if src.startswith("http") else (f"https://huggingface.co/{src}" if "/" in src else "")
+            rows.append({
+                "id": item["id"],
+                "name": item.get("name"),
+                "src": src,
+                "pack_id": item.get("pack_id"),
+                "category": item.get("category"),
+                "section": item.get("section"),
+                "maker": item.get("maker"),
+                "status": item_status(item, app.state.state.snapshot()["items"].get(item["id"])),
+                "page_url": page,
+            })
+        return {
+            "items": rows,
+            "token_url": "https://huggingface.co/settings/tokens",
+            "token_set": app.state.tokens.is_set(),
+        }
+
+    @app.get("/api/preflight")
+    def preflight(pack_id: str | None = None, item_id: str | None = None):
+        ids: list[str] = []
+        if pack_id:
+            try:
+                ids.extend(app.state.queue.resolve_pack(pack_id))
+            except QueueError as exc:
+                raise HTTPException(404, exc.message) from exc
+        if item_id:
+            ids.append(item_id)
+        return app.state.queue.preflight(ids)

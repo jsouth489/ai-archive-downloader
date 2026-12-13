@@ -32,7 +32,9 @@ class TokenStore:
         return self.get() is not None
 
 
-HF_FIX = 'python -m pip install -U "huggingface_hub[cli]" hf_xet'
+# Known-good ranges. Raise them after testing a new release, so a broken upstream release cannot break installs.
+HF_PACKAGES = ("huggingface_hub[cli]>=2.7,<3", "hf_xet>=1.8,<2")
+HF_FIX = "python -m pip install -U " + " ".join(f'"{name}"' for name in HF_PACKAGES)
 GIT_FIX = "winget install --id Git.Git -e"
 CURL_FIX = "curl ships with Windows 11. If it is missing: winget install curl"
 LOGIN_FIX = "hf auth login"
@@ -63,7 +65,7 @@ class PrereqChecker:
         return result
 
     def install_hf(self) -> dict:
-        argv = [sys.executable, "-m", "pip", "install", "-U", "huggingface_hub[cli]", "hf_xet"]
+        argv = [sys.executable, "-m", "pip", "install", "-U", *HF_PACKAGES]
         code, out, err = self._run(argv)
         self.invalidate()
         return {"ok": code == 0, "command": " ".join(argv), "output": (out + "\n" + err).strip()}

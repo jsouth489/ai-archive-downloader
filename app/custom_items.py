@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 import uuid
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.paths import join_path, sanitize_segment
@@ -16,7 +16,7 @@ from app.util import atomic_write_json, read_json
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 class CustomStore:

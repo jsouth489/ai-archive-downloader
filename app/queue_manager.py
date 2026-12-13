@@ -7,7 +7,7 @@ import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.catalog import DONE_STATUSES, item_status, queue_warnings
@@ -801,7 +801,7 @@ class QueueManager:
     def _verify_outcome(self, item_id: str, result: dict) -> str:
         if result.get("error") is not None:
             self._append_logs(item_id, [f"Upstream checksum check skipped: {result['error']}"])
-            self.state.update_record(item_id, checksum_status="skipped", checksum_error=result["error"])
+            self.state.update_record(item_id, checksum_status="unverified", checksum_error=result["error"])
             return "ok"
         report = result["report"]
         outcome = checksum_outcome(report)
@@ -850,7 +850,7 @@ class QueueManager:
         limit = int(settings.get("checksum_max_retries") or 0)
         history = list(record.get("checksum_mismatch_history") or [])
         parts = []
-        stamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        stamp = datetime.now(UTC).replace(microsecond=0).isoformat()
         for row in mismatches:
             expected = str(row.get("sha256") or "").lower()
             actual = str(row.get("local_sha256") or "").lower()

@@ -13,7 +13,7 @@ import os
 import shlex
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -21,7 +21,7 @@ HOOKS = {"none", "webhook_only", "custom_command", "shutdown_when_done"}
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 def _plain(value: str) -> str:
@@ -90,7 +90,7 @@ def default_runner(argv: list[str]) -> int:
 
 def default_poster(url: str, payload: dict) -> int:
     body = json.dumps(payload).encode("utf-8")
-    request = Request(
+    request = Request(  # noqa: S310 - the webhook URL is checked to be http(s)
         url,
         data=body,
         headers={"Content-Type": "application/json", "User-Agent": "offline-ai-archive/1.0"},

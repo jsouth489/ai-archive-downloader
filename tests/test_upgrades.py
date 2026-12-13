@@ -78,6 +78,7 @@ def test_check_latest_skips_release_candidates_and_vendor_pages():
 
 def test_relational_qwen_and_checksums_and_updates(tmp_path, clock, disk):
     import hashlib
+
     from fastapi.testclient import TestClient
 
     digest = hashlib.sha256(b"data").hexdigest()

@@ -12,7 +12,6 @@ from urllib.request import Request, urlopen
 
 from app.paths import join_path
 
-
 HF_HOSTS = frozenset({"huggingface.co", "hf.co"})
 MAX_TREE_PAGES = 200
 _NEXT_LINK = re.compile(r'<([^>]+)>\s*;\s*rel="?next"?')
@@ -38,8 +37,11 @@ def default_fetch(url: str, token: str | None = None):
             headers["Authorization"] = f"Bearer {token}"
         request = Request(url, headers=headers)  # noqa: S310 - https URLs built by this module
         with urlopen(request, timeout=30) as response:  # noqa: S310
-            body = json.loads(response.read().decode())
+            raw = response.read().decode()
             link = response.headers.get("Link")
+        if url.endswith(".sha256"):
+            return {"text": raw[:4096]}
+        body = json.loads(raw)
         if not isinstance(body, list):
             return body
         rows.extend(body)
@@ -68,7 +70,28 @@ def upstream_files(item: dict, fetch, token: str | None = None) -> list[dict]:
     url = item.get("download_url") or ""
     if "github.com/" in url and "/releases/download/" in url:
         return _github_asset(item, fetch)
+    if _is_kiwix(url):
+        return _kiwix_file(item, url, fetch)
     return []
+
+
+def _is_kiwix(url: str) -> bool:
+    parts = urlsplit(url)
+    return parts.scheme == "https" and (parts.hostname or "").lower() == "download.kiwix.org" and parts.path.endswith(".zim")
+
+
+_HEX64 = re.compile(r"\b([A-Fa-f0-9]{64})\b")
+
+
+def _kiwix_file(item: dict, url: str, fetch) -> list[dict]:
+    """Kiwix publishes a .sha256 file next to every ZIM."""
+    body = fetch(url + ".sha256", None)
+    text = body.get("text") if isinstance(body, dict) else body if isinstance(body, str) else ""
+    match = _HEX64.search(text or "")
+    if not match:
+        return []
+    name = Path(urlsplit(url).path).name
+    return [{"path": name, "sha256": match.group(1).lower(), "oid": "", "size": int(item.get("size_bytes_est") or 0), "source": "kiwix"}]
 
 
 def _hf_files(item: dict, fetch, token: str | None) -> list[dict]:
@@ -201,7 +224,7 @@ def checksum_outcome(report: dict) -> dict:
         status = "verified"
         ok = True
     else:
-        status = "skipped"
+        status = "unverified"
         ok = True
     return {"ok": ok, "status": status, "mismatches": mismatches, "matches": matches}
 

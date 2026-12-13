@@ -3,11 +3,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from app.downloaders import Control, DownloadSpec, PythonHttpHandle, RateLimiter, download_http
-from app.downloaders import Progress
+from app.downloaders import Control, DownloadSpec, Progress, download_http
 from app.queue_manager import SystemClock
 from app.throttle import RateLimiter as Limiter
-
 
 PAYLOAD = b"abcdefghijklmnopqrstuvwxyz" * 4000
 

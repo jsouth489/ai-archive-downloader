@@ -13,3 +13,20 @@ dependencies = [
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 160
+target-version = "py311"
+extend-exclude = ["data", "static"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "S", "UP", "I"]
+ignore = [
+  "S101",  # assert is fine in tests
+  "S603",  # subprocess calls use argument lists built in code, never a shell
+  "S607",  # tools such as hf, git and curl are found on PATH on purpose
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B011", "E501"]
+"tools/**" = ["S", "E501"]

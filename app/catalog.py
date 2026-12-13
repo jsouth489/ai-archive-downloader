@@ -8,7 +8,6 @@ from pathlib import Path
 from app.categories import matches_maker, matches_model, matches_section, search_blob
 from app.util import license_group
 
-
 DONE_STATUSES = {"completed", "on_nas"}
 ACTIVE_STATUSES = {"queued", "downloading", "verifying", "paused"}
 
@@ -21,7 +20,7 @@ class Catalog:
         self.by_name = {item["name"]: item for item in data["items"]}
 
     @classmethod
-    def load(cls, path: Path) -> "Catalog":
+    def load(cls, path: Path) -> Catalog:
         return cls(json.loads(Path(path).read_text(encoding="utf-8")))
 
     def suite_dir(self, suite: int) -> str:
@@ -43,7 +42,6 @@ class Catalog:
 
     def pack_item_ids(self, pack_id: str, custom_items: list[dict] | None = None) -> list[str]:
         pack = self.packs.get(pack_id)
-        custom_packs = []
         ids: list[str] = []
         if pack:
             ids.extend(pack["item_ids"])
@@ -130,6 +128,11 @@ def queue_warnings(catalog: Catalog, custom_items: list[dict], item_ids: list[st
         text = catalog.data.get("warnings", {}).get("3")
         if text:
             warnings.append("Suite 3 GGUF trap: " + text)
+    plain = [item["name"] for item in selected if str(item.get("download_url") or item.get("src") or "").startswith("http://")]
+    if plain:
+        warnings.append(
+            "Plain http download, so nothing protects it in transit and no checksum may be available: " + ", ".join(plain[:5])
+        )
     seen_groups = set()
     id_set = set(item_ids)
     doneish = set()

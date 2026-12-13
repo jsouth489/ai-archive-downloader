@@ -67,7 +67,7 @@ class AppConfig:
     api_token: str | None = None
 
     @classmethod
-    def from_env(cls) -> "AppConfig":
+    def from_env(cls) -> AppConfig:
         data_dir = Path(os.environ.get("AI_ARCHIVE_DATA_DIR", ROOT / "data"))
         user_config_path = data_dir / "user_config.json"
         stored = read_json(user_config_path) or {}

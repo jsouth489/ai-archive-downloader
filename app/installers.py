@@ -10,6 +10,7 @@ import threading
 import uuid
 from pathlib import Path
 
+from app.prereqs import HF_PACKAGES
 
 INSTALL_TIMEOUT = 300
 
@@ -36,8 +37,8 @@ def install_plan(tool: str, env: dict | None = None) -> dict:
     managers = set(env.get("managers") or [])
     if tool == "hf":
         plan = {
-            "argv": [sys.executable, "-m", "pip", "install", "-U", "huggingface_hub[cli]", "hf_xet"],
-            "display": f'{sys.executable} -m pip install -U "huggingface_hub[cli]" hf_xet',
+            "argv": [sys.executable, "-m", "pip", "install", "-U", *HF_PACKAGES],
+            "display": f"{sys.executable} -m pip install -U " + " ".join(f'"{name}"' for name in HF_PACKAGES),
             "fallback_argv": None,
             "fallback_display": "",
             "next_action": "",
@@ -88,10 +89,10 @@ def _package_plan(package: str, winget_id: str, system: str, managers: set[str],
         }
     if system == "Linux" and "dnf" in managers:
         argv = ["sudo", "-n", "dnf", "install", "-y", package if package != "docker" else "docker"]
-        return {"argv": argv, "display": " ".join(argv), "fallback_argv": None, "fallback_display": "", "next_action": "If sudo asks for a password, run that command in a terminal."}
+        return _sudo_plan(argv)
     if system == "Linux" and "pacman" in managers:
         argv = ["sudo", "-n", "pacman", "-S", "--noconfirm", package]
-        return {"argv": argv, "display": " ".join(argv), "fallback_argv": None, "fallback_display": "", "next_action": "If sudo asks for a password, run that command in a terminal."}
+        return _sudo_plan(argv)
     return {
         "argv": [],
         "display": "",
@@ -186,3 +187,13 @@ def find_hf_binary(prefix: Path | None = None, executable: Path | None = None) -
         if candidate.is_file():
             return str(candidate)
     return None
+
+
+def _sudo_plan(argv: list[str]) -> dict:
+    return {
+        "argv": argv,
+        "display": " ".join(argv),
+        "fallback_argv": None,
+        "fallback_display": "",
+        "next_action": "If sudo asks for a password, run that command in a terminal.",
+    }

@@ -11,6 +11,8 @@ The catalog in `data/catalog.json` is extracted from the verified master list. R
 
 If PowerShell blocks `start.ps1`, run `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
 
+On macOS or Linux, run `./start.sh`. It makes a `.venv` folder and installs the pinned packages from `requirements.lock`. To run it in Docker, see the comments at the top of `Dockerfile`, and publish the port on 127.0.0.1 only.
+
 Before a gated download such as LTX-2.5, accept the license on Hugging Face, then either run `hf auth login` or paste a token in Settings. The token stays in memory only. It is not written to the NAS state file, `custom_items.json`, or git.
 
 ## What you can do
@@ -64,10 +66,20 @@ It does not split one HTTP file across multiple connections the way IDM or aria2
 - **Auto-verify upstream checksums** after each download (on by default). The local SHA256 is compared with the Hugging Face LFS SHA256 or GitHub release digest. A mismatch is logged with the expected and actual hashes, the attempt is marked checksum-failed, and the item is re-queued up to the max checksum retries (default 2). When retries are exhausted the item fails with a Checksum mismatch badge and a failure notification.
 - **Pinned revisions.** Each item can store a Hugging Face commit SHA, git commit SHA, or Docker image digest. `hf download` receives `--revision` when a pin is set. The resolved SHA is written to `_archive_state.json` when a download finishes. Check upstream drift flags an Upstream moved badge and does not overwrite the pin.
 - **Air-gapped manifest.** Export Archive Manifest writes `ARCHIVE-MANIFEST.json` and `SHA256SUMS` in the archive folder (also downloaded in the browser). Offline Verify Mode reads that manifest from disk and checks every file size and SHA256 with no network calls.
-- **Overnight alerts.** Desktop notifications (best-effort, no-op when headless) and an optional webhook URL fire when the queue finishes, an item fails for good, or free space auto-pauses the queue. The post-queue hook can be none, webhook_only, a custom command (off until you enable it), or shutdown_when_done (only after the Queue tab arming checkbox is on). Send Test Notification checks the desktop and webhook path.
+- **Overnight alerts.** Desktop notifications (best-effort, no-op when headless) and an optional webhook URL fire when the queue finishes, an item fails for good, or free space auto-pauses the queue. The post-queue hook can be none, webhook_only, a custom command, or shutdown_when_done (only after the Queue tab arming checkbox is on). Send Test Notification checks the desktop and webhook path.
+- **The custom command is locked by default.** To use it, add `"allow_post_queue_command": true` to `data/user_config.json` on this computer and restart the app. Settings then lets you set and enable it.
 - **Batch import.** In Add Repo / Model, Batch Import accepts one Hugging Face repo id, GitHub URL, or direct URL per line, shows valid, duplicate, and invalid lines, then saves and queues the valid ones together.
 
-The speed cap is exact for the built-in Python and curl HTTP downloads. Hugging Face and git jobs are held back by pausing and resuming when their write rate stays above the cap.
+The speed cap is exact for the built-in Python and curl HTTP downloads. Hugging Face, git and Docker downloads run at full speed, because stopping and restarting them to slow them down wasted work.
+
+## Security
+
+The app has no login, so it only answers its own page:
+
+- It accepts requests only for `127.0.0.1`, `localhost` or `[::1]`. This blocks DNS rebinding, where another site points its own name at your computer. To reach it under another name, list it in `AI_ARCHIVE_ALLOWED_HOSTS` (comma separated).
+- Every `/api/` call needs the `X-Archive-Token` header. The token is new on every launch and is put into the page that the app serves. Set `AI_ARCHIVE_TOKEN` to use a fixed one for scripts.
+- Imported backups go through the same checks as items you add by hand, and anything unsafe is skipped and listed in the import result.
+- "Open folder" shows a file in Explorer or Finder. It never runs a file.
 
 ## Tests
 
@@ -75,7 +87,11 @@ The speed cap is exact for the built-in Python and curl HTTP downloads. Hugging 
 python -m pip install -r requirements-dev.txt
 python -m playwright install chromium
 python -m pytest
+python -m pip install ruff
+ruff check .
 ```
+
+GitHub Actions runs the same lint and tests on Windows and Ubuntu with Python 3.11 and 3.13, runs the browser tests, and checks the pinned packages with `pip-audit`. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`.
 
 ## Layout on the NAS
 

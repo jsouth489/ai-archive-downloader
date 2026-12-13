@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-TOKEN_HEADER = "x-archive-token"
+TOKEN_HEADER = "x-archive-token"  # noqa: S105 - a header name, not a secret
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 UNPROTECTED_PATHS = frozenset({"/api/health"})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})

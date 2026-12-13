@@ -537,6 +537,7 @@ function revisionBlock(item, prefix) {
   if (item.checksum_status === "mismatch") block.append(el("span", { class: "badge bad", "data-testid": (prefix || "cat-") + "checksum-badge-" + item.id, text: "Checksum mismatch" }));
   else if (item.checksum_status === "verified") block.append(el("span", { class: "badge ok", text: "Checksum verified" }));
   else if (item.checksum_status === "retrying") block.append(el("span", { class: "badge", text: "Checksum retry" }));
+  else if (item.checksum_status === "unverified") block.append(el("span", { class: "badge", text: "No upstream checksum" }));
   const input = el("input", { type: "text", "data-testid": (prefix || "") + "revision-input-" + item.id, placeholder: "Commit SHA or digest", value: item.pinned_revision || item.resolved_revision || "" });
   block.append(input);
   block.append(el("button", { type: "button", "data-action": "pin-revision", "data-id": item.id, "data-prefix": prefix || "", "data-testid": (prefix || "") + "pin-" + item.id, text: "Pin revision" }));
@@ -570,6 +571,7 @@ function renderQueue() {
     if (row.checksum_status === "mismatch") title.append(el("span", { class: "badge bad", "data-testid": "checksum-badge-" + row.id, text: "Checksum mismatch" }));
     else if (row.checksum_status === "verified") title.append(el("span", { class: "badge ok", text: "Checksum verified" }));
     else if (row.checksum_status === "retrying") title.append(el("span", { class: "badge", text: "Checksum retry" }));
+    else if (row.checksum_status === "unverified") title.append(el("span", { class: "badge", text: "No upstream checksum" }));
     if (row.drift) title.append(el("span", { class: "badge moved", text: "Upstream moved" }));
     const rev = revisionLabel(row);
     if (rev) title.append(el("div", { class: "meta", text: rev }));

@@ -1,7 +1,7 @@
 import pytest
 
 from app.commands import display_command
-from app.downloaders import curl_argv, hf_argv, DownloadSpec
+from app.downloaders import DownloadSpec, curl_argv, hf_argv
 from app.paths import is_unc, join_path, resolve_under, sanitize_segment
 
 

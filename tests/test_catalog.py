@@ -82,7 +82,6 @@ def test_started_gated_manual_and_solo_packs():
     assert len(manual) == 5
     assert not any(name.startswith("7-Zip") for name in manual)
     assert any(name.startswith("LM Studio") for name in manual)
-    by_id = {item["id"]: item for item in items}
     packs_for = {}
     for pack in data["packs"]:
         for item_id in pack["item_ids"]:

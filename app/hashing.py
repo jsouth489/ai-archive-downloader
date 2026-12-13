@@ -41,7 +41,7 @@ def _iter_files(folder: Path) -> list[Path]:
     return files
 
 
-def generate_sums(folder: Path) -> dict:
+def generate_sums(folder: Path, root: Path | None = None) -> dict:
     if not folder.exists() or not folder.is_dir():
         raise FileNotFoundError(f"folder does not exist: {folder}")
     lines = []
@@ -50,7 +50,7 @@ def generate_sums(folder: Path) -> dict:
         lines.append(f"{_hash_file(path)}  {rel}")
     target = folder / "SHA256SUMS"
     target.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="ascii")
-    index = _update_index(folder)
+    index = _update_index(folder, root)
     return {"file": str(target), "count": len(lines), "index": str(index) if index else None}
 
 
@@ -80,14 +80,18 @@ def verify_sums(folder: Path) -> dict:
     }
 
 
-def _update_index(folder: Path) -> Path | None:
-    """Write SHA256SUMS-INDEX.txt in the archive root when folder is a child of it.
+def _update_index(folder: Path, root: Path | None = None) -> Path | None:
+    """Write SHA256SUMS-INDEX.txt in the archive root.
 
-    The index hashes each per-folder SHA256SUMS file. Callers pass the suite
-    folder. The archive root is the parent when the suite folder is one level down.
+    The index hashes each per-folder SHA256SUMS file. Pass the archive root; without
+    it the folder's parent is used. Nothing is written outside the root.
     """
-    root = folder.parent
+    root = root or folder.parent
     if not root.exists():
+        return None
+    try:
+        folder.resolve().relative_to(root.resolve())
+    except ValueError:
         return None
     rows = []
     for sums in sorted(root.rglob("SHA256SUMS")):
