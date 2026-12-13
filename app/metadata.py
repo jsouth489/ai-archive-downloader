@@ -169,6 +169,9 @@ class MetadataService:
         if response.status_code in {401, 403}:
             warnings.append("The file list could not be read yet. Set a token and inspect again.")
         default_note = "Hugging Face dataset" if parsed.repo_type == "dataset" else "Hugging Face snapshot"
+        from app.hardware import from_inspect
+
+        hardware = from_inspect(model, str(name), files, snapshot / 1e9) if parsed.repo_type == "model" else {}
         return {
             "ok": True,
             "kind": "hf",
@@ -187,6 +190,7 @@ class MetadataService:
             "note": (model.get("pipeline_tag") or default_note),
             "warnings": warnings,
             "repo_type": parsed.repo_type,
+            "hardware": hardware,
         }
 
     def _hf_files(self, repo: str, headers: dict, model: dict, root: str = "models") -> list[dict]:

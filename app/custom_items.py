@@ -195,6 +195,7 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
         "page_url": payload.get("page_url"),
         "known_files": files[:2000],
         **_repo_type_field(payload, method),
+        **_hardware_field(payload),
         "created_at": payload.get("created_at") or now,
         "updated_at": now,
     }
@@ -279,6 +280,25 @@ def find_duplicate(items: list[dict], method: str, src: str, include: list[str])
         if sorted(item.get("include") or []) == wanted:
             return item
     return None
+
+
+def _hardware_field(payload: dict) -> dict:
+    """Keep only the plain values of an inspect hardware block."""
+    raw = payload.get("hardware")
+    if not isinstance(raw, dict):
+        return {}
+    kept: dict = {}
+    for key in ("params_b", "vram_gb"):
+        value = raw.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value < 100000:
+            kept[key] = round(float(value), 2)
+    quant = str(raw.get("quant") or "")[:24]
+    if quant and all(ch.isalnum() or ch in "_-" for ch in quant):
+        kept["quant"] = quant
+    if not kept:
+        return {}
+    kept["source"] = str(raw.get("source") or "inspect")[:24]
+    return {"hardware": kept}
 
 
 def _repo_type_field(payload: dict, method: str) -> dict:

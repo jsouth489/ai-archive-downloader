@@ -932,8 +932,24 @@ class QueueManager:
             self.state.update_record(item_id, update_plan=None, resolved_revision=plan["revision"], drift=False)
             self._append_logs(item_id, [f"Updated to revision {plan['revision']}."])
         self.state.update_record(item_id, status="completed", error=None, auto_retry=False, speed_bps=0, eta_seconds=0)
+        self._scan_hardware(item_id)
         self._drop_from_queue(item_id)
         self._after_terminal()
+
+    def _scan_hardware(self, item_id: str) -> None:
+        """Read the GGUF header of a finished model (first megabyte only) for its quant and size."""
+        from app.hardware import scan_local
+        from app.planner import is_model
+
+        item = self._item(item_id)
+        if item is None or not is_model(item):
+            return
+        try:
+            found = scan_local(item, self.state.base_dir)
+        except Exception:  # noqa: BLE001 - a header read never fails a download
+            found = None
+        if found:
+            self.state.update_record(item_id, hardware=found)
 
     def _apply_verification(self, item_id: str, result: dict, second: dict | None = None) -> None:
         outcome = self._verify_outcome(item_id, result, second)

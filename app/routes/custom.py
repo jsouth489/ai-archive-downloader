@@ -72,6 +72,7 @@ def register(app: FastAPI) -> None:
                 kind=preview.get("kind"),
                 category=body.category,
                 repo_type=str(preview.get("repo_type") or "model"),
+                hardware=preview.get("hardware") if isinstance(preview.get("hardware"), dict) else None,
                 # The batch preview already listed plain http lines with a warning.
                 confirm_plain_http=True,
                 queue=False,

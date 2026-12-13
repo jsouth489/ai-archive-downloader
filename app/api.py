@@ -188,6 +188,7 @@ class CustomIn(BaseModel):
     queue: bool = False
     confirm_space: bool = False
     repo_type: str = "model"
+    hardware: dict | None = None
 
 
 def register_routes(app: FastAPI) -> None:

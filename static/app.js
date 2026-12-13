@@ -380,6 +380,7 @@ function passesFilters(item, ignore) {
   const uncensored = document.getElementById("uncensored-filter") ? document.getElementById("uncensored-filter").value : "all";
   if (!skip.uncensored && uncensored === "only" && !isUncensored(item)) return false;
   if (!skip.uncensored && uncensored === "hide" && isUncensored(item)) return false;
+  if (!skip.hardware && !matchesHardware(item)) return false;
   if (!skip.search && query) {
     const hay = [item.name, item.src, item.note, item.license, item.download_url, item.maker, item.model_family]
       .concat(item.related_makers || [], item.related_models || [], item.tags || [])
@@ -388,6 +389,33 @@ function passesFilters(item, ignore) {
     if (!hay.includes(query)) return false;
   }
   return true;
+}
+
+function matchesHardware(item) {
+  const quantNode = document.getElementById("quant-filter");
+  const vramNode = document.getElementById("vram-filter");
+  const quant = quantNode ? quantNode.value : "all";
+  const vramText = vramNode ? vramNode.value.trim() : "";
+  if (quant === "all" && !vramText) return true;
+  const hw = item.hardware || {};
+  if (quant !== "all") {
+    const have = String(hw.quant || "").toUpperCase();
+    if (!have || (have !== quant && hw.quant_family !== quant)) return false;
+  }
+  if (vramText) {
+    const limit = Number(vramText);
+    if (Number.isFinite(limit) && (hw.vram_gb == null || hw.vram_gb > limit)) return false;
+  }
+  return true;
+}
+
+function hardwareText(hw) {
+  if (!hw) return "";
+  const parts = [];
+  if (hw.params_b) parts.push(hw.params_b + "B params");
+  if (hw.quant) parts.push(hw.quant);
+  if (hw.vram_gb) parts.push("about " + hw.vram_gb + " GB to run" + (hw.vram_class ? " (" + hw.vram_class + " GB class)" : ""));
+  return parts.join(", ");
 }
 
 function isUncensored(item) {
@@ -464,6 +492,8 @@ function filtersNarrowed() {
     || document.getElementById("license-filter").value !== "all"
     || (document.getElementById("risk-filter") && document.getElementById("risk-filter").value !== "all")
     || (document.getElementById("uncensored-filter") && document.getElementById("uncensored-filter").value !== "all")
+    || (document.getElementById("quant-filter") && document.getElementById("quant-filter").value !== "all")
+    || (document.getElementById("vram-filter") && document.getElementById("vram-filter").value.trim() !== "")
     || search.length > 0;
 }
 
@@ -528,6 +558,8 @@ function renderItemRow(item) {
     if (isUncensored(item)) title.append(el("span", { class: "badge uncensored", "data-testid": "uncensored-badge-" + item.id, title: "Refusals removed (abliterated or fine-tuned to comply). Third-party build: read the model card first.", text: "Uncensored" }));
     riskBadges(item).forEach((badge) => title.append(badge));
     title.append(el("div", { class: "meta", text: item.src }));
+    const hw = hardwareText(item.hardware);
+    if (hw) title.append(el("div", { class: "meta", "data-testid": "hardware-" + item.id, title: item.hardware.source === "estimate" ? "Estimated from the name and download size." : "Read from " + item.hardware.source + ".", text: hw }));
     row.append(title);
     row.append(el("div", { text: "Suite " + item.suite }));
     row.append(el("div", { text: item.tier }));
@@ -1050,6 +1082,7 @@ function customBody(queue) {
     snapshot_bytes: info.snapshot_bytes || 0,
     kind: info.kind || null,
     repo_type: info.repo_type === "dataset" ? "dataset" : "model",
+    hardware: info.hardware && info.hardware.quant !== undefined ? info.hardware : null,
   });
 }
 
@@ -1240,16 +1273,18 @@ document.getElementById("add-repo-pack").addEventListener("change", () => {
   const field = document.getElementById("add-repo-new-pack");
   field.hidden = document.getElementById("add-repo-pack").value !== "__new__";
 });
-["suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter", "uncensored-filter"].forEach((id) => {
+["suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter", "uncensored-filter", "quant-filter"].forEach((id) => {
   document.getElementById(id).addEventListener("change", renderCatalog);
 });
+document.getElementById("vram-filter").addEventListener("input", renderCatalog);
 document.getElementById("search").addEventListener("input", renderCatalog);
 document.getElementById("clear-filters").addEventListener("click", () => {
   state.category = "all";
-  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter", "uncensored-filter"].forEach((id) => {
+  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter", "uncensored-filter", "quant-filter"].forEach((id) => {
     const node = document.getElementById(id);
     if (node) node.value = "all";
   });
+  document.getElementById("vram-filter").value = "";
   document.getElementById("search").value = "";
   renderCatalog();
 });

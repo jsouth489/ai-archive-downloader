@@ -87,7 +87,12 @@ def register(app: FastAPI) -> None:
         q: str | None = None,
         risk: str | None = None,
         uncensored: str | None = None,
+        quant: str | None = None,
+        vram_max: float | None = None,
     ):
+        from app.hardware import describe
+        from app.hardware import matches as hardware_matches
+
         catalog = app.state.catalog
         custom_items = app.state.custom.items()
         records = app.state.state.snapshot()["items"]
@@ -112,6 +117,9 @@ def register(app: FastAPI) -> None:
             labels = item_risk(item, record)
             if risk and not matches(labels, risk):
                 continue
+            hardware = describe(item, record)
+            if (quant or vram_max is not None) and not (hardware and hardware_matches(hardware, quant, vram_max)):
+                continue
             rows.append(
                 {
                     **item,
@@ -130,6 +138,7 @@ def register(app: FastAPI) -> None:
                     "risk": labels,
                     "tags": list(item.get("tags") or []),
                     "uncensored": is_uncensored(item),
+                    "hardware": hardware,
                 }
             )
         return {"items": rows, "count": len(rows)}
