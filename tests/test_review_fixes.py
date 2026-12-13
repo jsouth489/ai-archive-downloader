@@ -128,7 +128,12 @@ def test_a_job_that_raises_any_error_is_marked_failed():
 
 
 def test_ollama_refuses_a_path_that_would_add_modelfile_lines(tmp_path):
+    import sys
+
     import pytest
+
+    if sys.platform == "win32":
+        pytest.skip("Windows folder names cannot hold a line break")
 
     from app.runtimes import HandoffError
     from tests.test_runtimes import ITEM, _fill, _runtimes

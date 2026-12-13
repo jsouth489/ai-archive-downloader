@@ -759,15 +759,15 @@
             <h3>Team and audit</h3>
             <p class="help">Team mode adds sign-in with three roles. Viewers can look. Operators can queue and check files. Admins can change everything. Every change is written to a tamper-evident audit log.</p>
             <p id="team-status" data-testid="team-status" class="meta" role="status"></p>
+            <label>Sign-in lasts (hours)
+              <input id="team-session-hours" data-testid="team-session-hours" type="number" min="1" max="720" value="12">
+            </label>
             <div id="team-enable-box" class="grid-3">
               <label>First admin user name <input id="team-enable-user" data-testid="team-enable-user" type="text" autocomplete="off"></label>
               <label>Password (10 or more characters) <input id="team-enable-password" data-testid="team-enable-password" type="password" autocomplete="new-password"></label>
               <div class="row end"><button type="button" class="primary" id="team-enable" data-testid="team-enable">Turn on team mode</button></div>
             </div>
             <div id="team-admin-box" hidden>
-              <label>Sign-in lasts (hours)
-                <input id="team-session-hours" data-testid="team-session-hours" type="number" min="1" max="720" value="12">
-              </label>
               <div class="table-wrap">
                 <table class="data" data-testid="team-users">
                   <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">State</th><th scope="col">Change</th></tr></thead>
