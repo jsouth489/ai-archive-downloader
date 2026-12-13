@@ -1,6 +1,6 @@
 # Offline AI Archive
 
-A local app that builds and looks after an offline archive of open AI models, runtimes, tools and knowledge bases. It downloads a 274-item catalog (or your own repos) into a folder you choose, on this computer, an external drive or a NAS share. It checks every file, signs what it holds, and helps you move it, back it up and run it with no network.
+A local app that builds and looks after an offline archive of open AI models, runtimes, tools and knowledge bases. It downloads a 288-item catalog (or your own repos) into a folder you choose, on this computer, an external drive or a NAS share. It checks every file, signs what it holds, and helps you move it, back it up and run it with no network.
 
 The app runs on your computer at http://127.0.0.1:8765 and only answers that address unless you say otherwise.
 
@@ -61,7 +61,7 @@ Install Python 3.11 or newer, then run `start.bat` or `start.ps1` on Windows, or
 
 ### Building the installers
 
-Pushing a tag such as `v7.0.0` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
+Pushing a tag such as `v8.0.0` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
 
 To build the Windows installer yourself:
 
@@ -69,7 +69,7 @@ To build the Windows installer yourself:
 python -m pip install --require-hashes -r requirements.lock
 python -m pip install pyinstaller
 python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
-iscc /DAppVersion=7.0.0 packaging\windows\installer.iss
+iscc /DAppVersion=8.0.0 packaging\windows\installer.iss
 ```
 
 To sign the Windows build, add the repository secrets `WINDOWS_CERT_PFX` (the `.pfx` file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. With both set, the workflow signs the app and the installer with signtool and a timestamp. Without them the builds are published unsigned. An EV certificate on a hardware token needs a cloud signing service instead.
@@ -98,6 +98,8 @@ The sidebar groups the app the same way.
 - **Packs** queues a numbered pack or single items. A pack with pickle files, gated repos or restricted licenses says so before it starts.
 - **Catalog** groups items by category and by maker, with filters for suite, tier, status, license and safety labels. A GGUF from a quantizer is filed under the model's maker, with its encoders, VAEs and companion files. Mark anything you copied by hand as On NAS so the queue skips it.
 - **Uncensored models** live in suite 11 (folder `11-uncensored`): every public OBLITERATUS model, the OBLITERATUS and Heretic tools that make them, and the most used abliterated and uncensored builds from other makers. Each row carries the Uncensored tag, which shows as a badge, and the Uncensored filter in the Catalog shows only them or hides them. The drive planner and the starter packs leave them out unless you tick Include uncensored models or pick the full archive.
+- **Cyber security models** live in suite 12 (folder `12-cyber-security`): DeepHat, CyberPal, Lily, Imperum, BugTraceAI, REDCELL, RavenX and other security, pentest and threat analysis models, each with its license checked on its repo page. Every row carries the Cyber security tag, and so do Foundation-Sec, WhiteRabbitNeo and CyberStrike in the other suites. Rows built on an uncensored base carry the Uncensored tag too. Pick Cyber security models under Collection in the Catalog to see them all together.
+- **Favorites and lists**: tap the star on any catalog row to keep it in Favorites, and make named lists to group models. Pick Favorites or a list under Collection to see only those rows. A list can be queued in one go, planned against a drive size, exported to a file and imported on another machine, where rows are matched by id, catalog key or repo.
 - **Add Repo / Model** takes a Hugging Face repo, GitHub repo or direct file URL. Inspect fetches the name, license, gated flag, size and file list so you can take a full snapshot or one GGUF. **Batch Import** takes one per line. Custom repos are kept in `data/custom_items.json` and mirrored to `custom_items.json` in the archive.
 - **Search** searches model cards, READMEs and the catalog offline. The index is a SQLite database in the data folder, never in the archive.
 - **Updates** checks the signed catalog feed and new releases from the major model makers on a schedule you set. Nothing is added or downloaded until you apply an update.

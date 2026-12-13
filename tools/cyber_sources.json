@@ -1,0 +1,295 @@
+{
+ "verified_on": "2026-12-13",
+ "source": "the Offensive Security AI Models list on GitHub",
+ "models": [
+  {
+   "repo": "DeepHat/DeepHat-V1-7B",
+   "name": "DeepHat V1 7B",
+   "license": "Custom (Apache 2.0 with DeepHat use terms)",
+   "tier": "core",
+   "note": "Offensive and defensive security assistant from the WhiteRabbitNeo team, on a Qwen2.5 Coder 7B base. The card adds an extended version of Apache 2.0 with use restrictions.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 15247237008,
+   "gated": false,
+   "uncensored": false,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "WhiteRabbitNeo/WhiteRabbitNeo-33B-v1.5",
+   "name": "WhiteRabbitNeo 33B v1.5",
+   "license": "Custom (DeepSeek license)",
+   "tier": "opt",
+   "note": "Earlier WhiteRabbitNeo security model on DeepSeek Coder 33B. Uses the DeepSeek model license with use restrictions.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 66687479837,
+   "gated": false,
+   "uncensored": true,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "cyber-pal-security/CyberPal2.0-20B",
+   "name": "CyberPal 2.0 20B",
+   "license": "Apache 2.0",
+   "tier": "core",
+   "note": "Security analyst model fine-tuned from gpt-oss-20b.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 41857487244,
+   "gated": false,
+   "uncensored": false,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "Akahsizrr/Cyber-Prime-1.1-2.6B",
+   "name": "Cyber Prime 1.1 2.6B",
+   "license": "Custom (LFM Open License v1.0)",
+   "tier": "opt",
+   "note": "Small security model on a Liquid LFM base. Runs on a laptop. Uses the LFM open license.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 5412808934,
+   "gated": false,
+   "uncensored": false,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "segolilylabs/Lily-Cybersecurity-7B-v0.2",
+   "name": "Lily Cybersecurity 7B v0.2",
+   "license": "Apache 2.0",
+   "tier": "opt",
+   "note": "Cybersecurity assistant fine-tuned from Mistral 7B. Full F32 weights, so the files are large for a 7B model.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 28970440932,
+   "gated": false,
+   "uncensored": false,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "segolilylabs/Lily-Cybersecurity-7B-v0.2-GGUF",
+   "name": "Lily Cybersecurity 7B v0.2 Q4_K_M GGUF",
+   "license": "Apache 2.0",
+   "tier": "core",
+   "note": "The Lily security model as one Q4_K_M file for llama.cpp, Ollama or LM Studio.",
+   "method": "hf_files",
+   "include": [
+    "Lily-7B-Instruct-v0.2.Q4_K_M.gguf",
+    "README.md"
+   ],
+   "exclude": [],
+   "bytes": 4368439800,
+   "gated": false,
+   "uncensored": false,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "IMPERUM/Imperum-CybersecurityLLM-v1.0-GGUF",
+   "name": "Imperum Cybersecurity LLM v1.0 Q4_K_M GGUF",
+   "license": "Apache 2.0",
+   "tier": "opt",
+   "note": "Security model shipped as GGUF with an Ollama Modelfile and a SHA-256 file for the Q4_K_M quant.",
+   "method": "hf_files",
+   "include": [
+    "Imperum-CybersecurityLLM-v1.0.Q4_K_M.gguf",
+    "Imperum-CybersecurityLLM-v1.0.Q4_K_M.gguf.sha256",
+    "Modelfile",
+    "README.md"
+   ],
+   "exclude": [],
+   "bytes": 21166766683,
+   "gated": false,
+   "uncensored": false,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "BugTraceAI/BugTraceAI-CORE-Ultra-27B-Q6",
+   "name": "BugTraceAI CORE Ultra 27B Q6_K GGUF",
+   "license": "Apache 2.0",
+   "tier": "opt",
+   "note": "Bug hunting and web pentest model. Built on a Heretic uncensored base, so it also carries the Uncensored tag.",
+   "method": "hf_files",
+   "include": [
+    "BugTraceAI-CORE-Ultra-SFT-Q6_K.gguf",
+    "README.md"
+   ],
+   "exclude": [],
+   "bytes": 22082538098,
+   "gated": false,
+   "uncensored": true,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "mradermacher/Cyber-Ornith-1.5-9B-OBLITERATED-i1-GGUF",
+   "name": "Cyber Ornith 1.5 9B OBLITERATED i1 Q4_K_M GGUF",
+   "license": "Apache 2.0",
+   "tier": "opt",
+   "note": "Abliterated security model, imatrix Q4_K_M quant from mradermacher.",
+   "method": "hf_files",
+   "include": [
+    "Cyber-Ornith-1.5-9B-OBLITERATED.i1-Q4_K_M.gguf",
+    "README.md"
+   ],
+   "exclude": [],
+   "bytes": 5629119071,
+   "gated": false,
+   "uncensored": true,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "RavichandranJ/Dolphin3-Cyber-8B-GGUF",
+   "name": "Dolphin3 Cyber 8B Q4_K_M GGUF",
+   "license": "Custom (Llama 3.1 community license)",
+   "tier": "opt",
+   "note": "Security tuned Dolphin 3.0 on an abliterated Llama 3.1 8B.",
+   "method": "hf_files",
+   "include": [
+    "Dolphin3.0-Llama3.1-8B-abliterated.Q4_K_M.gguf",
+    "README.md"
+   ],
+   "exclude": [],
+   "bytes": 4920773737,
+   "gated": false,
+   "uncensored": true,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "deadbydawn101/RavenX-CyberAgent-Qwen3.6-35B-A3B-Opus-4.7-OpenMythos-Pentester-BugHunter-RATH-GGUF",
+   "name": "RavenX CyberAgent 35B A3B Q4_K_M GGUF",
+   "license": "Custom (Apache 2.0 tag, card says research use only)",
+   "tier": "opt",
+   "note": "Pentest and bug hunting agent model on Qwen3.6 35B A3B. The repo is tagged Apache 2.0, but its card limits use to research.",
+   "method": "hf_files",
+   "include": [
+    "RavenX-CyberAgent-35B-v5.1-Q4_K_M.gguf",
+    "Modelfile",
+    "README.md"
+   ],
+   "exclude": [],
+   "bytes": 21713475501,
+   "gated": false,
+   "uncensored": false,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "terrorswift/REDCELL-26B-A4B-OSINT-Cyber-APEX-GGUF",
+   "name": "REDCELL 26B A4B OSINT Cyber APEX Balanced GGUF + vision projector",
+   "license": "Apache 2.0",
+   "tier": "opt",
+   "note": "OSINT and cyber model on Gemma 4 26B A4B. Pulls the APEX Balanced quant and the BF16 vision projector. There is no Q4_K_M in this repo.",
+   "method": "hf_files",
+   "include": [
+    "REDCELL-26B-A4B-OSINT-Cyber-APEX-Balanced.gguf",
+    "mmproj-BF16.gguf",
+    "README.md"
+   ],
+   "exclude": [],
+   "bytes": 21850784229,
+   "gated": false,
+   "uncensored": false,
+   "estimated": false,
+   "base_model": null
+  },
+  {
+   "repo": "Blackfrost-AI/CYBER-FROST-3.8-BF16",
+   "name": "CYBER-FROST 3.8 BF16",
+   "license": "Custom (Qwen Community License 1.0)",
+   "tier": "opt",
+   "note": "Large security model on a Qwen 3.8 base, full BF16 weights in 131 files. Size summed from the repo listing.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 360023298378,
+   "gated": false,
+   "uncensored": false,
+   "estimated": true,
+   "base_model": null
+  },
+  {
+   "repo": "dealignai/GLM-5.3-CYBERSECURITY-FP8",
+   "name": "GLM-5.3 Cybersecurity FP8",
+   "license": "MIT",
+   "tier": "opt",
+   "note": "Cybersecurity build of GLM-5.3 in FP8, 282 files. Size summed from the repo listing. Read the model card before use.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 755656659693,
+   "gated": false,
+   "uncensored": false,
+   "estimated": true,
+   "base_model": null
+  }
+ ],
+ "tag_existing": [
+  "s02-009",
+  "s02-010",
+  "s11-062",
+  "s11-063",
+  "s11-064",
+  "s11-066"
+ ],
+ "left_out": [
+  {
+   "repo": "gewsefa/pentest-v2",
+   "reason": "No license on the repo."
+  },
+  {
+   "repo": "QuixiAI/Wizard-Vicuna-13B-Uncensored",
+   "reason": "License given as other with no terms named."
+  },
+  {
+   "repo": "huihui-ai Qwen2.5 Coder 32B abliterated",
+   "reason": "License not shown on the stored copy."
+  },
+  {
+   "repo": "dphn dolphin 2.9.3",
+   "reason": "License not shown on the stored copy."
+  },
+  {
+   "repo": "drowzeys DeepSeek overlay",
+   "reason": "Gated, and not a standalone model."
+  },
+  {
+   "repo": "BugTraceAI CORE Apex 26B",
+   "reason": "The repo page could not be read to check its license."
+  },
+  {
+   "repo": "emperorai/Qwythos-9B",
+   "reason": "The repo page could not be read to check its license."
+  },
+  {
+   "repo": "vextechnologies/VEXT-Pentest-7B",
+   "reason": "The repo page could not be read to check its license."
+  },
+  {
+   "repo": "AbdullahMujtaba/security-slm-unsloth-1.5b",
+   "reason": "The repo page could not be read to check its license."
+  },
+  {
+   "repo": "huihui-ai/Qwen3.5-27B-abliterated",
+   "reason": "The repo page could not be read to check its license."
+  },
+  {
+   "repo": "huihui-ai/Qwen3-Coder-30B-A3B-abliterated",
+   "reason": "The repo page could not be read to check its license."
+  }
+ ]
+}

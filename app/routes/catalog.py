@@ -120,6 +120,9 @@ def register(app: FastAPI) -> None:
         membership = app.state.lists.membership()
         if collection == "favorites":
             selected = [item for item in selected if item["id"] in favorites]
+        elif collection and collection.startswith("tag:"):
+            wanted = collection[4:]
+            selected = [item for item in selected if wanted in (item.get("tags") or [])]
         elif collection:
             selected = [item for item in selected if collection in membership.get(item["id"], [])]
         rows = []

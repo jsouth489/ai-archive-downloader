@@ -409,6 +409,7 @@ function matchesCollection(item) {
   const wanted = node ? node.value : "all";
   if (wanted === "all") return true;
   if (wanted === "favorites") return !!item.favorite;
+  if (wanted.startsWith("tag:")) return (item.tags || []).includes(wanted.slice(4));
   return (item.lists || []).includes(wanted);
 }
 
@@ -3929,6 +3930,8 @@ function fillCollectionFilter() {
   select.textContent = "";
   select.append(el("option", { value: "all", text: "All models" }));
   select.append(el("option", { value: "favorites", text: "Favorites (" + state.favorites.length + ")" }));
+  const cyber = state.items.filter((item) => (item.tags || []).includes("cyber-security")).length;
+  select.append(el("option", { value: "tag:cyber-security", text: "Cyber security models (" + cyber + ")" }));
   state.lists.forEach((entry) => select.append(el("option", { value: entry.id, text: entry.name + " (" + entry.count + ")" })));
   select.value = Array.from(select.options).some((option) => option.value === current) ? current : "all";
 }

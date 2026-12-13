@@ -34,7 +34,7 @@ def test_parse_repo_inputs():
 
 def test_snapshot_started_item_and_settings(client):
     snap = client.get("/api/snapshot").json()
-    assert snap["totals"]["builtin_items"] == 274
+    assert snap["totals"]["builtin_items"] == 288
     assert client.get("/api/items", params={"status": "started"}).json()["items"] == []
     items = client.get("/api/items", params={"status": "not_started", "q": "Qwen4-35B-A3B"}).json()["items"]
     assert any(item["src"] == "Qwen/Qwen4-35B-A3B" and item["status"] == "not_started" for item in items)

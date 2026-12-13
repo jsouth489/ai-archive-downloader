@@ -8,7 +8,7 @@ from app.main import ROOT
 CATALOG_PATH = ROOT / "data" / "catalog.json"
 HF_OR_GH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
 HTTP_URL = re.compile(r"^https://[^\s]+$")
-EXPECTED_COUNTS = {1: 23, 2: 24, 3: 14, 4: 9, 5: 12, 6: 13, 7: 20, 8: 14, 9: 24, 10: 19, 11: 102}
+EXPECTED_COUNTS = {1: 23, 2: 24, 3: 14, 4: 9, 5: 12, 6: 13, 7: 20, 8: 14, 9: 24, 10: 19, 11: 102, 12: 14}
 SOLO_SRCS = {
     "Qwen/Qwen4-35B-A3B",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -34,10 +34,10 @@ def catalog():
 def test_catalog_has_every_verified_item():
     data = catalog()
     items = data["items"]
-    assert len(items) == 274
-    assert data["item_count"] == 274
-    assert len({item["id"] for item in items}) == 274
-    assert len({item["catalog_key"] for item in items}) == 274
+    assert len(items) == 288
+    assert data["item_count"] == 288
+    assert len({item["id"] for item in items}) == 288
+    assert len({item["catalog_key"] for item in items}) == 288
     assert data["unverified"] == []
     assert all(item.get("category") for item in items)
     counts = {}
