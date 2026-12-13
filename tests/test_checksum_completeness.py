@@ -179,3 +179,41 @@ def test_a_dangerous_pickle_still_completes_without_the_policy_or_when_allowed(t
     queue.state.update_record("s01-001", status="verifying", pickle_scan="dangerous")
     queue._complete_unless_blocked("s01-001")
     assert queue.state.record("s01-001")["status"] == "completed"
+
+
+def _blob_tree(*names):
+    rows = {
+        "model.safetensors": {"type": "file", "path": "model.safetensors", "size": len(WEIGHTS), "lfs": {"sha256": WEIGHTS_SHA, "size": len(WEIGHTS)}},
+        "config.json": {"type": "file", "path": "config.json", "oid": "2" * 40, "size": 2},
+        "LICENSE.md": {"type": "file", "path": "LICENSE.md", "oid": "3" * 40, "size": 4},
+        "README.md": {"type": "file", "path": "README.md", "oid": "1" * 40, "size": 10},
+    }
+
+    def fetch(url, token=None):
+        if "/tree/" in url:
+            return [rows[name] for name in names]
+        return {}
+
+    return fetch
+
+
+def test_a_missing_config_with_only_a_blob_id_fails_the_item(tmp_path):
+    _write(tmp_path, {"model.safetensors": WEIGHTS, "README.md": b"x"})
+    report = verify_item(ITEM, str(tmp_path), _blob_tree("model.safetensors", "config.json", "README.md"), compute_local=True)
+    outcome = checksum_outcome(report)
+    assert outcome["status"] == "incomplete" and not outcome["ok"]
+    assert [row["path"] for row in outcome["missing"]] == ["config.json"]
+
+
+def test_a_missing_license_fails_but_a_missing_readme_does_not(tmp_path):
+    _write(tmp_path, {"model.safetensors": WEIGHTS, "config.json": b"{}"})
+    missing_license = verify_item(ITEM, str(tmp_path), _blob_tree("model.safetensors", "config.json", "LICENSE.md"), compute_local=True)
+    assert checksum_outcome(missing_license)["status"] == "incomplete"
+    missing_readme = verify_item(ITEM, str(tmp_path), _blob_tree("model.safetensors", "config.json", "README.md"), compute_local=True)
+    assert checksum_outcome(missing_readme)["status"] == "verified"
+
+
+def test_sidecars_on_disk_pass_without_a_digest(tmp_path):
+    _write(tmp_path, {"model.safetensors": WEIGHTS, "config.json": b"{}", "LICENSE.md": b"MIT"})
+    report = verify_item(ITEM, str(tmp_path), _blob_tree("model.safetensors", "config.json", "LICENSE.md"), compute_local=True)
+    assert checksum_outcome(report)["status"] == "verified"

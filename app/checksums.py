@@ -320,17 +320,42 @@ def verify_item(item: dict, base_dir: str, fetch, token: str | None = None, comp
     return report
 
 
+# Small files a model cannot load without. Upstream often lists them with only a git blob id,
+# so a missing copy would pass unnoticed. A selected one that is not on disk fails the item.
+REQUIRED_SIDECARS = frozenset({
+    "config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "tokenizer.model",
+    "vocab.json",
+    "merges.txt",
+    "model_index.json",
+})
+
+
+def required_sidecar(path: str) -> bool:
+    name = str(path or "").replace("\\", "/").rsplit("/", 1)[-1]
+    if name.lower().startswith(("license", "licence")):
+        return True
+    return name in REQUIRED_SIDECARS
+
+
 def checksum_outcome(report: dict) -> dict:
     """Classify a verify_item report.
 
     A digest that disagrees fails the item. So does a selected file that upstream lists with
     a digest but that is not on disk: a partial snapshot must not pass because one file matched.
-    Files that only have a git blob id (small non-LFS files) never fail the item by themselves,
-    and a source that publishes no digests at all still completes as unverified.
+    Files that only have a git blob id (small non-LFS files) fail the item only when they are a file
+    the model cannot load without (config, tokenizer or license) and are not on disk. A source that
+    publishes no digests at all still completes as unverified.
     """
     files = list((report or {}).get("files") or [])
     mismatches = [row for row in files if row.get("status") == "mismatch"]
-    missing = [row for row in files if row.get("status") == "source_ready"]
+    missing = [
+        row for row in files
+        if row.get("status") == "source_ready"
+        or (row.get("status") == "unknown" and row.get("present") is False and required_sidecar(row.get("path")))
+    ]
     matches = [row for row in files if row.get("status") == "match"]
     if mismatches:
         status = "mismatch"
