@@ -26,7 +26,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from app.editions import LicenseError, canonical, keys_dir, vendor_keys, verify_detached
 from app.mirror import safe_relative
@@ -118,9 +118,21 @@ def catalog_problem(catalog) -> str | None:
     return None
 
 
+class _SameSiteRedirects(HTTPRedirectHandler):
+    """Follow a redirect only to https on the same host. urllib would otherwise send the
+    subscription token (the Authorization header) on to any address the server names."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old, new = urlparse(req.full_url), urlparse(newurl)
+        if new.scheme != "https" or new.netloc.lower() != old.netloc.lower():
+            raise FeedError("The feed server redirected to another address, so the download was stopped.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def default_fetch(url: str, headers: dict) -> bytes:
     request = Request(url, headers={"User-Agent": "offline-ai-archive/1.0", **headers})  # noqa: S310 - https checked by the caller
-    with urlopen(request, timeout=60) as response:  # noqa: S310
+    opener = build_opener(_SameSiteRedirects)
+    with opener.open(request, timeout=60) as response:
         data = response.read(MAX_FEED_BYTES + 1)
     if len(data) > MAX_FEED_BYTES:
         raise FeedError("The feed is larger than 50 MB, so it was not read.")

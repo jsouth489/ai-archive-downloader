@@ -21,12 +21,15 @@ def _with_archive(text: str | None, base_dir: str) -> str | None:
     return text.replace("{archive}", base_dir) if text else text
 
 
+SECRET_SETTINGS = ("webhook_url", "post_queue_command", "catalog_feed_url")
+
+
 def register(app: FastAPI) -> None:
     @app.get("/")
     def index(request: Request):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         client = request.client.host if request.client else None
-        token = app.state.api_token if should_inject_token(getattr(app.state, "team", None), client) else ""
+        token = app.state.api_token if should_inject_token(getattr(app.state, "team", None), client, request.headers) else ""
         return HTMLResponse(inject_token(html, token), headers={"Cache-Control": "no-store"})
 
     @app.get("/favicon.ico")
@@ -56,8 +59,16 @@ def register(app: FastAPI) -> None:
         }
 
     @app.get("/api/snapshot")
-    def snapshot():
+    def snapshot(request: Request):
         payload = app.state.queue.snapshot()
+        who = getattr(request.state, "team_user", None)
+        if who and who.get("role") != "admin":
+            # A webhook address is a secret, and the post-queue command runs on this computer.
+            settings = dict(payload.get("settings") or {})
+            for key in SECRET_SETTINGS:
+                if settings.get(key):
+                    settings[key] = "(set, visible to admins)"
+            payload["settings"] = settings
         payload["prereqs"] = app.state.prereqs.check()
         payload["token_set"] = app.state.tokens.is_set()
         return payload

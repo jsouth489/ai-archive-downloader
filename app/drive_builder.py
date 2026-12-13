@@ -165,6 +165,8 @@ class DriveJob:
         signature = verify_signature(str(base), self.data_dir)
         if signature["status"] == "invalid":
             raise DriveError("The archive manifest signature does not match, so no drive was built: " + signature.get("message", ""))
+        if signature["status"] == "unsigned":
+            raise DriveError("The archive manifest is not signed, so no drive was built. Export the manifest again to sign it.")
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
@@ -265,8 +267,8 @@ class DriveJob:
             self._set(status="done", finished_at=_now(), current="", key_id=key_id, signature=check.get("status"))
         except InterruptedError:
             self._set(status="cancelled", finished_at=_now(), current="")
-        except OSError as exc:
-            self._set(status="failed", finished_at=_now(), current="", message=str(exc))
+        except Exception as exc:  # noqa: BLE001 - any error must not leave the build shown as running
+            self._set(status="failed", finished_at=_now(), current="", message=str(exc) or type(exc).__name__)
 
     def _one(self, base: Path, destination: Path, entry: dict) -> None:
         rel = str(entry.get("path") or "")

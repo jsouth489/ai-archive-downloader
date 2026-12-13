@@ -150,13 +150,22 @@ def drill(base_dir: str, mirror_dir: str, data_dir=None, *, cancel=None, progres
     }
 
 
-def restore(base_dir: str, mirror_dir: str, paths: list[str] | None = None, *, cancel=None, on_error=None, progress=None) -> dict:
+def restore(base_dir: str, mirror_dir: str, paths: list[str] | None = None, *, data_dir=None, cancel=None, on_error=None, progress=None) -> dict:
     """Copy missing or damaged files back from the mirror. Files that already match stay as they are."""
     mirror = check_target(base_dir, mirror_dir)
     base = Path(base_dir)
     if not mirror.is_dir():
         raise RestoreError("The mirror folder was not found.")
     manifest, source = _load_manifest(base, mirror)
+    if source == "mirror":
+        # The manifest decides which archive files get replaced, so one that only the
+        # mirror holds must be signed by this computer's key, not just by a key it ships.
+        signature = verify_signature(str(mirror), data_dir)
+        if signature.get("status") != "valid":
+            raise RestoreError(
+                "The archive has no manifest, and the mirror's manifest is not signed by this computer's key, "
+                "so nothing was restored. " + str(signature.get("message") or "")
+            )
     wanted = {str(path).replace("\\", "/") for path in paths} if paths else None
     restored = 0
     skipped = 0
@@ -245,7 +254,15 @@ class RestoreJob(BackgroundJob):
             raise RestoreError(str(exc)) from exc
 
         def work() -> dict:
-            report = restore(base_dir, mirror_dir, paths, cancel=self._cancel, on_error=self._error, progress=lambda rel: self._set(current=rel))
+            report = restore(
+                base_dir,
+                mirror_dir,
+                paths,
+                data_dir=self.data_dir,
+                cancel=self._cancel,
+                on_error=self._error,
+                progress=lambda rel: self._set(current=rel),
+            )
             return {"report": report}
 
         return self._launch({"mode": "restore", "mirror": mirror_dir}, self._wrap(work), background)

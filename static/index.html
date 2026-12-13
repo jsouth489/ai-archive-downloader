@@ -3,418 +3,898 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=8">
+  <link rel="stylesheet" href="/static/styles.css?v=9">
 </head>
 <body>
-  <header class="top">
-    <div>
-      <p class="eyebrow">Open source</p>
-      <h1>Offline AI Archive</h1>
-      <p class="sub" id="base-line">Local download manager for an offline AI archive.</p>
-      <div class="folder-chip">
-        <span id="header-folder" data-testid="header-folder">Archive folder</span>
-        <button type="button" id="header-choose-folder" data-testid="choose-folder">Choose Folder</button>
-      </div>
-    </div>
-    <div class="header-actions">
-      <button type="button" id="check-updates" data-testid="check-updates">Check for Updates <span id="update-badge" data-testid="update-badge"></span></button>
-      <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open">Add Repo / Model</button>
-    </div>
-  </header>
+  <a class="skip-link" href="#main">Skip to the main content</a>
 
-  <div id="folder-banner" class="banner" data-testid="folder-banner" hidden>
-    <strong>Choose where downloads go.</strong>
-    Pick a local folder or a NAS share. Nothing downloads, and nothing is written to disk, until you do.
-    <div class="row">
-      <button class="primary" type="button" id="folder-banner-choose" data-testid="folder-banner-choose">Choose Folder</button>
-      <button type="button" id="folder-banner-default" data-testid="folder-banner-default">Use <span id="folder-banner-path"></span></button>
+  <div id="signin" class="signin" data-testid="signin-screen" hidden>
+    <form id="signin-form" class="signin-card" data-testid="signin-form" novalidate>
+      <h1>Offline AI Archive</h1>
+      <p class="help">Team mode is on. Sign in with the user name and password your admin gave you.</p>
+      <label>User name <input id="signin-username" data-testid="signin-username" type="text" autocomplete="username" required></label>
+      <label>Password <input id="signin-password" data-testid="signin-password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary" id="signin-submit" data-testid="signin-submit">Sign in</button>
+      <p id="signin-error" data-testid="signin-error" class="warn" role="alert" hidden></p>
+    </form>
+  </div>
+
+  <div class="shell" id="app-shell">
+    <nav class="tabs" aria-label="Main">
+      <p class="brand">Offline AI Archive</p>
+      <div class="nav-group" role="group" aria-labelledby="nav-start">
+        <p class="nav-label" id="nav-start">Start</p>
+        <button type="button" data-tab="home" data-testid="tab-home" class="on" aria-current="page">Home</button>
+        <button type="button" data-tab="plan" data-testid="tab-plan">Plan a drive</button>
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="nav-get">
+        <p class="nav-label" id="nav-get">Get models</p>
+        <button type="button" data-tab="packs" data-testid="tab-packs">Packs</button>
+        <button type="button" data-tab="catalog" data-testid="tab-catalog">Catalog</button>
+        <button type="button" data-tab="search" data-testid="tab-search">Search</button>
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="nav-downloads">
+        <p class="nav-label" id="nav-downloads">Downloads</p>
+        <button type="button" data-tab="queue" data-testid="tab-queue">Queue</button>
+        <button type="button" data-tab="manual" data-testid="tab-manual">Manual installs</button>
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="nav-protect">
+        <p class="nav-label" id="nav-protect">Protect</p>
+        <button type="button" data-tab="integrity" data-testid="tab-integrity">Verify and prove</button>
+        <button type="button" data-tab="backup" data-testid="tab-backup">Backup and move</button>
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="nav-use">
+        <p class="nav-label" id="nav-use">Use</p>
+        <button type="button" data-tab="run" data-testid="tab-run">Run models</button>
+      </div>
+      <div class="nav-group nav-bottom">
+        <button type="button" data-tab="settings" data-testid="tab-settings">Settings</button>
+      </div>
+    </nav>
+
+    <div class="content">
+      <header class="top">
+        <div class="top-main">
+          <p class="eyebrow">Open source</p>
+          <h1>Offline AI Archive</h1>
+          <p class="sub" id="base-line">Local download manager for an offline AI archive.</p>
+          <div class="folder-chip">
+            <span id="header-folder" data-testid="header-folder">Archive folder</span>
+            <button type="button" id="header-choose-folder" data-testid="choose-folder" data-role-min="admin">Choose Folder</button>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="user-badge" class="user-badge" data-testid="user-badge" hidden></span>
+          <button type="button" id="sign-out" data-testid="sign-out" hidden>Sign out</button>
+          <button type="button" id="check-updates" data-testid="check-updates">Check for Updates <span id="update-badge" class="count" data-testid="update-badge"></span></button>
+          <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open" data-role-min="admin">Add model</button>
+        </div>
+      </header>
+
+      <div id="folder-banner" class="banner" data-testid="folder-banner" hidden>
+        <strong>Choose where downloads go.</strong>
+        Pick a local folder or a NAS share. Nothing downloads, and nothing is written to disk, until you do.
+        <div class="row">
+          <button class="primary" type="button" id="folder-banner-choose" data-testid="folder-banner-choose" data-role-min="admin">Choose Folder</button>
+          <button type="button" id="folder-banner-default" data-testid="folder-banner-default" data-role-min="admin">Use <span id="folder-banner-path"></span></button>
+        </div>
+      </div>
+
+      <section id="add-repo-panel" class="panel add-panel" data-testid="add-repo-panel" aria-labelledby="add-repo-title" hidden>
+        <div class="panel-head">
+          <h2 id="add-repo-title">Add Repo / Model</h2>
+          <button type="button" id="add-repo-close" data-testid="add-repo-close">Close</button>
+        </div>
+        <p class="help">Paste a Hugging Face repo id or URL, a GitHub repo URL, or a direct file URL.</p>
+        <div class="row seg" role="group" aria-label="How to add">
+          <button type="button" id="add-mode-single" class="on" data-testid="add-mode-single">Single</button>
+          <button type="button" id="add-mode-batch" data-testid="add-mode-batch">Batch Import</button>
+        </div>
+        <div id="single-add" data-testid="single-add">
+          <div class="row">
+            <input id="add-repo-query" data-testid="add-repo-query" type="text" aria-label="Repo id or URL" placeholder="org/new-model or https://huggingface.co/org/new-model" autocomplete="off">
+            <button type="button" id="add-repo-inspect" data-testid="add-repo-inspect">Inspect / Fetch Metadata</button>
+          </div>
+          <p id="add-repo-error" data-testid="add-repo-error" class="warn" role="alert" hidden></p>
+          <div id="inspect-fields" data-testid="inspect-fields" hidden>
+            <div class="grid-3">
+              <label>Name <input id="add-repo-name" data-testid="add-repo-name" type="text"></label>
+              <label>License <input id="add-repo-license" data-testid="add-repo-license" type="text"></label>
+              <label>Size (GB) <input id="add-repo-size" data-testid="add-repo-size" type="number" min="0" step="0.001"></label>
+            </div>
+            <label class="check"><input id="add-repo-gated" data-testid="add-repo-gated" type="checkbox"> Gated repo</label>
+            <p id="add-repo-warnings" data-testid="add-repo-warnings" class="help"></p>
+            <fieldset>
+              <legend>Snapshot or one file</legend>
+              <div id="add-repo-files" data-testid="add-repo-files"></div>
+            </fieldset>
+            <div class="grid-4">
+              <label>Suite
+                <select id="add-repo-suite" data-testid="add-repo-suite"></select>
+              </label>
+              <label>Category
+                <select id="add-repo-category" data-testid="add-repo-category"></select>
+              </label>
+              <label>Tier
+                <select id="add-repo-tier" data-testid="add-repo-tier">
+                  <option value="opt">Optional</option>
+                  <option value="core">Core</option>
+                  <option value="crown">Crown</option>
+                </select>
+              </label>
+              <label>Pack
+                <select id="add-repo-pack" data-testid="add-repo-pack"></select>
+              </label>
+            </div>
+            <label>New pack name <input id="add-repo-new-pack" data-testid="add-repo-new-pack" type="text" hidden></label>
+            <div class="row">
+              <button type="button" id="add-repo-save" data-testid="add-repo-save">Save</button>
+              <button type="button" class="primary" id="add-repo-save-queue" data-testid="add-repo-save-queue">Save and queue</button>
+              <button type="button" id="add-repo-anyway" data-testid="add-repo-anyway" hidden>Save anyway</button>
+            </div>
+          </div>
+        </div>
+        <div id="batch-panel" data-testid="batch-panel" hidden>
+          <p class="help">Paste Hugging Face repo ids, GitHub URLs, or direct file URLs. One per line, or paste a clipboard list.</p>
+          <label>Repos, one per line <textarea id="batch-text" data-testid="batch-text" placeholder="One repo id or URL per line"></textarea></label>
+          <div class="grid-3">
+            <label>Suite
+              <select id="batch-suite" data-testid="batch-suite"></select>
+            </label>
+            <label>Category
+              <select id="batch-category" data-testid="batch-category"></select>
+            </label>
+            <label>Tier
+              <select id="batch-tier" data-testid="batch-tier">
+                <option value="opt">Optional</option>
+                <option value="core">Core</option>
+                <option value="crown">Crown</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <button type="button" id="batch-inspect" data-testid="batch-inspect">Inspect batch</button>
+            <button type="button" class="primary" id="batch-save" data-testid="batch-save">Save and queue all valid</button>
+          </div>
+          <div id="batch-lines" data-testid="batch-lines"></div>
+          <p id="batch-status" data-testid="batch-status" role="status"></p>
+        </div>
+        <h3>Saved custom repos</h3>
+        <div id="custom-item-list" data-testid="custom-item-list"></div>
+      </section>
+
+      <section id="prereq-bar" class="prereqs" data-testid="prereq-bar" aria-label="Tools this computer has"></section>
+      <section id="login-popover" class="panel login-pop" data-testid="login-popover" aria-label="Hugging Face token" hidden>
+        <p>Paste a Hugging Face token for gated repos such as LTX-2.5. It stays in memory only.</p>
+        <div class="row">
+          <input id="login-token" data-testid="login-token" type="password" autocomplete="off" placeholder="hf_..." aria-label="Hugging Face token">
+          <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="login-token-link">Get a token on Hugging Face</a>
+          <button type="button" id="login-use" data-testid="login-use">Use token</button>
+          <button type="button" id="login-recheck" data-testid="login-recheck">Re-check login</button>
+          <button type="button" id="login-close" data-testid="login-close">Close</button>
+        </div>
+        <p id="login-status" data-testid="login-status" role="status"></p>
+      </section>
+      <section id="installer-drawer" class="panel installer" data-testid="installer-drawer" aria-label="Installer" hidden>
+        <p id="installer-status" data-testid="installer-status" role="status"></p>
+        <pre id="installer-log" data-testid="installer-log"></pre>
+      </section>
+
+      <section id="stats" class="stats" data-testid="stats" aria-label="Archive totals"></section>
+      <p id="flash" data-testid="flash" class="flash" role="status" aria-live="polite" hidden></p>
+      <p id="policy-note" data-testid="policy-note" class="flash note" role="status" aria-live="polite" hidden></p>
+      <p id="space-result" data-testid="space-result" class="flash" role="status" aria-live="polite" hidden></p>
+      <p id="queue-anyway-row" hidden><button type="button" id="queue-anyway" data-testid="queue-anyway">Queue anyway</button></p>
+
+      <main id="main" tabindex="-1">
+        <section data-view="home" aria-labelledby="home-title">
+          <h2 class="view-title" id="home-title">Home</h2>
+          <div class="cards cards-2">
+            <div class="card" data-testid="home-checklist-card">
+              <div class="card-head">
+                <h3>Get started</h3>
+                <button type="button" id="open-wizard" data-testid="open-wizard" data-role-min="admin">Open setup guide</button>
+              </div>
+              <p class="help">Five steps take you from an empty drive to an archive you can prove is complete.</p>
+              <ol id="home-checklist" class="checklist" data-testid="home-checklist"></ol>
+            </div>
+            <div class="card" data-testid="home-storage-card">
+              <h3>Storage</h3>
+              <div id="home-storage" data-testid="home-storage"></div>
+              <div id="home-counts" class="status-counts" data-testid="home-counts"></div>
+            </div>
+            <div class="card" data-testid="home-active-card">
+              <h3>Downloading now</h3>
+              <div id="home-active" data-testid="home-active" aria-live="polite"></div>
+            </div>
+            <div class="card" data-testid="home-alerts-card">
+              <div class="card-head">
+                <h3>Needs a look</h3>
+                <button type="button" id="home-alerts-refresh" data-testid="home-alerts-refresh">Refresh</button>
+              </div>
+              <ul id="home-alerts" class="alerts" data-testid="home-alerts"></ul>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Quick actions</h3>
+            <div class="actions" id="home-quick" data-testid="home-quick">
+              <button type="button" class="primary" data-goto="plan" data-testid="quick-plan">Plan a drive</button>
+              <button type="button" data-goto="packs" data-testid="quick-packs">Browse packs</button>
+              <button type="button" data-goto="queue" data-testid="quick-queue">Open the queue</button>
+              <button type="button" data-goto="integrity" data-testid="quick-verify">Verify the archive</button>
+              <button type="button" data-goto="run" data-testid="quick-run">Run a model</button>
+            </div>
+          </div>
+        </section>
+
+        <section data-view="plan" aria-labelledby="plan-title" hidden>
+          <h2 class="view-title" id="plan-title">Plan a drive</h2>
+          <p class="help">Start from a ready made set, or tell the planner about your drive and computer. It picks what fits and explains every choice.</p>
+          <h3>Starter sets</h3>
+          <div id="starter-list" class="pack-grid" data-testid="starter-list"></div>
+          <p id="starter-status" data-testid="starter-status" class="meta" role="status" aria-live="polite"></p>
+          <div class="row"><button type="button" id="starter-queue-anyway" data-testid="starter-queue-anyway" hidden>Queue anyway</button></div>
+          <div class="card">
+            <h3>Build your own plan</h3>
+            <div class="grid-4">
+              <label>Drive size (GB) <input id="plan-drive-gb" data-testid="plan-drive-gb" type="number" min="1" step="1" value="500"></label>
+              <label>GPU memory (GB, optional) <input id="plan-vram" data-testid="plan-vram" type="number" min="0" step="1" placeholder="Blank if unsure"></label>
+              <label>Computer memory (GB, optional) <input id="plan-ram" data-testid="plan-ram" type="number" min="0" step="1" placeholder="Blank if unsure"></label>
+              <label>Keep free (percent) <input id="plan-reserve" data-testid="plan-reserve" type="number" min="0" max="50" step="1" value="5"></label>
+            </div>
+            <fieldset>
+              <legend>What do you want on it? Pick none to consider everything.</legend>
+              <div id="plan-goals" class="chips" data-testid="plan-goals"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Tiers</legend>
+              <div class="row">
+                <label class="check"><input type="checkbox" id="plan-tier-core" data-testid="plan-tier-core" value="core" checked> Core</label>
+                <label class="check"><input type="checkbox" id="plan-tier-crown" data-testid="plan-tier-crown" value="crown"> Crown</label>
+                <label class="check"><input type="checkbox" id="plan-tier-opt" data-testid="plan-tier-opt" value="opt"> Optional</label>
+              </div>
+            </fieldset>
+            <div class="row">
+              <label class="check"><input type="checkbox" id="plan-one-variant" data-testid="plan-one-variant" checked> One version of each model</label>
+              <label class="check"><input type="checkbox" id="plan-use-free" data-testid="plan-use-free"> Use the free space on my archive folder instead</label>
+            </div>
+            <div class="row">
+              <button type="button" class="primary" id="plan-run" data-testid="plan-run">Make a plan</button>
+            </div>
+          </div>
+          <div class="card" id="plan-result" data-testid="plan-result" hidden>
+            <div class="card-head">
+              <h3>Your plan</h3>
+              <button type="button" class="primary" id="plan-queue" data-testid="plan-queue" data-role-min="operator">Queue this plan</button>
+            </div>
+            <p id="plan-summary" data-testid="plan-summary" role="status"></p>
+            <div class="table-wrap">
+              <table class="data" data-testid="plan-table">
+                <thead><tr><th scope="col">Item</th><th scope="col">Size</th><th scope="col">Why</th></tr></thead>
+                <tbody id="plan-rows"></tbody>
+              </table>
+            </div>
+            <details id="plan-skipped-box" data-testid="plan-skipped-box">
+              <summary id="plan-skipped-title">Left out</summary>
+              <ul id="plan-skipped" class="plain-list" data-testid="plan-skipped"></ul>
+            </details>
+            <p id="plan-queue-status" data-testid="plan-queue-status" role="status"></p>
+            <div class="row" id="plan-confirm-row">
+              <button type="button" id="plan-queue-anyway" data-testid="plan-queue-anyway" hidden>Queue anyway</button>
+            </div>
+          </div>
+        </section>
+
+        <section data-view="packs" aria-labelledby="packs-title" hidden>
+          <h2 class="view-title" id="packs-title">Packs</h2>
+          <p class="help">Packs are numbered so you can pull a few at a time. Frontier weights each have their own pack. Companion encoders and VAEs stay in the same pack.</p>
+          <div class="searchbar">
+            <label>Find a pack <input id="pack-search" data-testid="pack-search" type="search" placeholder="Pack name or model"></label>
+          </div>
+          <div class="filters filters-4">
+            <label>Maker <select id="pack-maker" data-testid="pack-maker"></select></label>
+            <label>Category <select id="pack-category" data-testid="pack-category"></select></label>
+            <label>Suite <select id="pack-suite" data-testid="pack-suite"></select></label>
+            <label>Tier <select id="pack-tier" data-testid="pack-tier">
+              <option value="all">All tiers</option>
+              <option value="core">Core</option>
+              <option value="crown">Crown</option>
+              <option value="opt">Optional</option>
+            </select></label>
+          </div>
+          <div class="row">
+            <p id="pack-count" data-testid="pack-count" class="meta"></p>
+            <button type="button" id="clear-pack-filters" data-testid="clear-pack-filters">Clear filters</button>
+          </div>
+          <div id="pack-list" data-testid="pack-list" class="pack-grid"></div>
+          <details>
+            <summary>Folder layout</summary>
+            <pre id="folder-tree" data-testid="folder-tree"></pre>
+          </details>
+        </section>
+
+        <section data-view="catalog" aria-labelledby="catalog-title" hidden>
+          <h2 class="view-title" id="catalog-title">Catalog</h2>
+          <div class="searchbar">
+            <label>Search the catalog <input id="search" data-testid="search" type="search" placeholder="Name, repo, maker, license or note"></label>
+          </div>
+          <div id="gguf-banner" class="banner" data-testid="gguf-trap" hidden></div>
+          <div id="companion-banner" class="banner" data-testid="companion-warning" hidden></div>
+          <div id="category-bar" class="pills" data-testid="category-bar"></div>
+          <div class="filters filters-4">
+            <label>Project maker <select id="maker-filter" data-testid="maker-filter"></select></label>
+            <label>Model <select id="model-filter" data-testid="model-filter"></select></label>
+            <label>Type / section <select id="section-filter" data-testid="section-filter"></select></label>
+            <label>Safety <select id="risk-filter" data-testid="risk-filter">
+              <option value="all">Any</option>
+              <option value="pickle">Has pickle files</option>
+              <option value="pickle_unknown">Formats not known yet</option>
+              <option value="safe_formats">Safetensors, GGUF or ONNX only</option>
+              <option value="pickle_cleared">No pickle risk (none, or scanned clean)</option>
+              <option value="pickle_suspicious">Pickle scan found something odd</option>
+              <option value="pickle_dangerous">Pickle scan found risky code</option>
+              <option value="gated">Gated</option>
+              <option value="license_custom">Custom license terms</option>
+              <option value="license_restricted">Non-commercial license</option>
+              <option value="open_license">Open license</option>
+            </select></label>
+          </div>
+          <div class="filters filters-4">
+            <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
+            <label>Tier <select id="tier-filter" data-testid="tier-filter">
+              <option value="all">All tiers</option>
+              <option value="core">Core</option>
+              <option value="crown">Crown</option>
+              <option value="opt">Optional</option>
+            </select></label>
+            <label>Status <select id="status-filter" data-testid="status-filter">
+              <option value="all">All statuses</option>
+              <option value="not_started">Not started</option>
+              <option value="started">Started</option>
+              <option value="queued">Queued</option>
+              <option value="downloading">Downloading</option>
+              <option value="paused">Paused</option>
+              <option value="completed">Completed</option>
+              <option value="failed">Failed</option>
+              <option value="cancelled">Cancelled</option>
+              <option value="on_nas">On NAS</option>
+              <option value="manual">Manual</option>
+            </select></label>
+            <label>License <select id="license-filter" data-testid="license-filter"></select></label>
+          </div>
+          <div class="row">
+            <p id="filter-count" data-testid="filter-count" class="meta" role="status">Showing the catalog</p>
+            <button type="button" id="clear-filters" data-testid="clear-filters">Clear filters</button>
+          </div>
+          <pre id="command-output" data-testid="command-output" hidden></pre>
+          <div id="item-list" data-testid="item-list"></div>
+        </section>
+
+        <section data-view="search" aria-labelledby="search-title" hidden>
+          <h2 class="view-title" id="search-title">Search model cards</h2>
+          <p class="help">Search the text of every model card and readme in your archive, offline. Build the index once, then rebuild it after new downloads.</p>
+          <form id="search-form" class="searchbar search-form" data-testid="search-form">
+            <label>What are you looking for? <input id="search-query" data-testid="search-query" type="search" placeholder="For example: speech to text, or apache license"></label>
+            <button type="submit" class="primary" id="search-run" data-testid="search-run">Search</button>
+          </form>
+          <div class="row">
+            <p id="search-status" data-testid="search-status" class="meta" role="status"></p>
+            <button type="button" id="search-rebuild" data-testid="search-rebuild" data-role-min="operator">Rebuild index</button>
+          </div>
+          <div id="search-results" data-testid="search-results" aria-live="polite"></div>
+        </section>
+
+        <section data-view="queue" aria-labelledby="queue-title" hidden>
+          <h2 class="view-title" id="queue-title">Queue</h2>
+          <div class="row">
+            <button type="button" id="pause-all" data-testid="pause-all" data-role-min="operator">Pause all</button>
+            <button type="button" id="resume-all" data-testid="resume-all" data-role-min="operator">Resume all</button>
+          </div>
+          <p id="queue-verify-line" data-testid="queue-verify-line" class="meta"></p>
+          <label class="check"><input id="shutdown-armed" data-testid="shutdown-armed" type="checkbox" data-role-min="admin"> Arm shutdown when the queue finishes</label>
+          <p id="schedule-line" data-testid="schedule-line" class="meta"></p>
+          <div id="queue-list" data-testid="queue-list" aria-live="polite"></div>
+          <pre id="log-view" data-testid="log-view" hidden></pre>
+        </section>
+
+        <section data-view="manual" aria-labelledby="manual-title" hidden>
+          <h2 class="view-title" id="manual-title">Manual installs</h2>
+          <p class="help">These installers have no stable file URL in the catalog. Download them from the official page and check them off when the copy is on the NAS.</p>
+          <div id="manual-list" data-testid="manual-list"></div>
+        </section>
+
+        <section data-view="integrity" aria-labelledby="integrity-title" hidden>
+          <h2 class="view-title" id="integrity-title">Verify and prove</h2>
+          <p class="help">Check that every file is intact, and make signed records you can hand to someone else.</p>
+          <div class="cards cards-2">
+            <div class="card">
+              <h3>Checksums</h3>
+              <p class="help">Write SHA256SUMS inside a suite folder, then verify it later. The archive root also gets SHA256SUMS-INDEX.txt.</p>
+              <label>Folder <input id="hash-path" data-testid="hash-path" type="text" value="01-llms"></label>
+              <div class="row">
+                <button type="button" class="primary" id="hash-generate" data-testid="hash-generate" data-role-min="operator">Generate SHA256SUMS</button>
+                <button type="button" id="hash-verify" data-testid="hash-verify" data-role-min="operator">Verify</button>
+              </div>
+              <pre id="hash-result" data-testid="hash-result" role="status"></pre>
+            </div>
+            <div class="card">
+              <h3>Archive manifest</h3>
+              <p class="help">Export a signed ARCHIVE-MANIFEST.json and SHA256SUMS into the archive folder. Offline verify checks every listed SHA256 and size without the network.</p>
+              <div class="row">
+                <button type="button" class="primary" id="export-manifest" data-testid="export-manifest" data-role-min="operator">Export Archive Manifest</button>
+                <button type="button" id="offline-verify" data-testid="offline-verify" data-role-min="operator">Offline Verify Mode</button>
+              </div>
+              <pre id="manifest-result" data-testid="manifest-result" role="status"></pre>
+            </div>
+            <div class="card">
+              <h3>AI bill of materials</h3>
+              <p class="help">A signed CycloneDX list of every model and file in the archive, for a security or compliance review.</p>
+              <div class="row">
+                <button type="button" class="primary" id="bom-export" data-testid="bom-export" data-role-min="operator">Export AI-BOM</button>
+                <button type="button" id="bom-verify" data-testid="bom-verify" data-role-min="operator">Verify AI-BOM</button>
+              </div>
+              <p id="bom-status" data-testid="bom-status" class="meta" role="status"></p>
+            </div>
+            <div class="card">
+              <h3>Attestations</h3>
+              <p class="help">One signed statement per item that says which files it holds and their SHA256. Anyone with the public key can check them.</p>
+              <label class="check"><input type="checkbox" id="attest-check-files" data-testid="attest-check-files"> Also re-hash the files when verifying (slower)</label>
+              <div class="row">
+                <button type="button" class="primary" id="attest-export" data-testid="attest-export" data-role-min="operator">Write attestations</button>
+                <button type="button" id="attest-verify" data-testid="attest-verify" data-role-min="operator">Verify attestations</button>
+              </div>
+              <p id="attest-status" data-testid="attest-status" class="meta" role="status"></p>
+            </div>
+            <div class="card">
+              <h3>Pickle scan</h3>
+              <p class="help">Pickle files can run code when a model loads. The scan reads them without running anything and names what they would import.</p>
+              <div class="row">
+                <button type="button" class="primary" id="pickle-refresh" data-testid="pickle-refresh">Show scan results</button>
+              </div>
+              <div id="pickle-summary" data-testid="pickle-summary" role="status"></div>
+            </div>
+            <div class="card">
+              <h3>Upstream change alerts</h3>
+              <p class="help">The app checks each pinned or archived item's upstream on a schedule and sends one alert when it moves. It never downloads anything by itself.</p>
+              <div class="row">
+                <button type="button" class="primary" id="drift-watch-run" data-testid="drift-watch-run" data-role-min="operator">Check now</button>
+              </div>
+              <p id="drift-watch-status" data-testid="drift-watch-status" class="meta" role="status"></p>
+            </div>
+            <div class="card">
+              <h3>New model alerts</h3>
+              <p class="help">Looks for new catalog entries and new upstream releases on a schedule. Turn it on in Settings, under Checks.</p>
+              <div class="row">
+                <button type="button" class="primary" id="update-watch-run" data-testid="update-watch-run" data-role-min="operator">Check now</button>
+              </div>
+              <p id="update-watch-status" data-testid="update-watch-status" class="meta" role="status"></p>
+            </div>
+            <div class="card">
+              <h3>License report</h3>
+              <p class="help">A CSV of each item's license, license type, gated access and pickle risk.</p>
+              <label>Which items <select id="license-report-scope" data-testid="license-report-scope">
+                <option value="archive">Items in my archive</option>
+                <option value="all">Whole catalog</option>
+              </select></label>
+              <div class="row">
+                <button type="button" class="primary" id="license-report" data-testid="license-report">Download License Report</button>
+              </div>
+              <p id="license-report-status" data-testid="license-report-status" class="meta" role="status"></p>
+            </div>
+          </div>
+          <div class="card" id="policy-card" data-testid="policy-card">
+            <h3>Download rules</h3>
+            <p class="help">Rules stop items from being queued. Anything blocked is listed with the reason when you queue.</p>
+            <p id="policy-summary" data-testid="policy-summary" class="meta" role="status"></p>
+            <div class="grid-2">
+              <label class="check"><input type="checkbox" id="policy-block-pickle" data-testid="policy-block-pickle" data-role-min="admin"> Block items with pickle files</label>
+              <label class="check"><input type="checkbox" id="policy-block-gated" data-testid="policy-block-gated" data-role-min="admin"> Block gated items</label>
+              <label class="check"><input type="checkbox" id="policy-block-restricted" data-testid="policy-block-restricted" data-role-min="admin"> Block non-commercial licenses</label>
+              <label class="check"><input type="checkbox" id="policy-block-custom" data-testid="policy-block-custom" data-role-min="admin"> Block custom license terms</label>
+              <label>Largest item allowed (GB, blank for no limit) <input id="policy-max-gb" data-testid="policy-max-gb" type="number" min="0" step="1" data-role-min="admin"></label>
+              <label>Always allow these item ids (comma separated) <input id="policy-allow-ids" data-testid="policy-allow-ids" type="text" data-role-min="admin"></label>
+            </div>
+            <label>Note for your team <input id="policy-note-text" data-testid="policy-note-text" type="text" data-role-min="admin"></label>
+            <div class="row">
+              <button type="button" class="primary" id="policy-save" data-testid="policy-save" data-role-min="admin">Save rules</button>
+            </div>
+            <p id="policy-status" data-testid="policy-status" class="meta" role="status"></p>
+          </div>
+        </section>
+
+        <section data-view="backup" aria-labelledby="backup-title" hidden>
+          <h2 class="view-title" id="backup-title">Backup and move</h2>
+          <p class="help">Keep a second copy, prove you can restore it, save space, and carry the archive to another computer.</p>
+          <div class="cards cards-2">
+            <div class="card">
+              <h3>Mirror to a second drive</h3>
+              <p class="help">Copies every file the manifest lists, skips files that already match, and checks each copy. Nothing on the mirror is deleted. Export the manifest first.</p>
+              <label>Mirror folder <input id="mirror-target" data-testid="mirror-target" type="text" placeholder="E:\AI Archive mirror or /mnt/backup/ai-archive"></label>
+              <div class="row">
+                <button type="button" class="primary" id="mirror-start" data-testid="mirror-start" data-role-min="admin">Mirror now</button>
+                <button type="button" id="mirror-browse" data-testid="mirror-browse" data-role-min="admin">Browse</button>
+                <button type="button" id="mirror-cancel" data-testid="mirror-cancel" data-role-min="admin">Stop</button>
+              </div>
+              <pre id="mirror-result" data-testid="mirror-result" role="status"></pre>
+            </div>
+            <div class="card">
+              <h3>Restore</h3>
+              <p class="help">A drill checks that the mirror could rebuild your archive, without changing anything. Restore copies back only missing or damaged files.</p>
+              <label>Mirror folder to restore from <input id="restore-mirror" data-testid="restore-mirror" type="text"></label>
+              <div class="row">
+                <button type="button" class="primary" id="restore-drill" data-testid="restore-drill" data-role-min="operator">Run a restore drill</button>
+                <button type="button" id="restore-run" data-testid="restore-run" data-role-min="admin">Restore now</button>
+                <button type="button" id="restore-cancel" data-testid="restore-cancel" data-role-min="operator">Stop</button>
+              </div>
+              <pre id="restore-status" data-testid="restore-status" role="status"></pre>
+            </div>
+            <div class="card">
+              <h3>Save space</h3>
+              <p class="help">Finds identical files and, when you agree, replaces the extra copies with links to one copy. Scanning changes nothing.</p>
+              <label>Skip files smaller than (MB) <input id="dedupe-min-mb" data-testid="dedupe-min-mb" type="number" min="0" step="0.1" value="1"></label>
+              <div class="row">
+                <button type="button" class="primary" id="dedupe-scan" data-testid="dedupe-scan" data-role-min="admin">Find duplicates</button>
+                <button type="button" id="dedupe-apply-selected" data-testid="dedupe-apply-selected" data-role-min="admin" hidden>Link the chosen groups</button>
+                <button type="button" id="dedupe-apply-all" data-testid="dedupe-apply-all" data-role-min="admin" hidden>Link all groups</button>
+                <button type="button" id="dedupe-cancel" data-testid="dedupe-cancel" data-role-min="admin">Stop</button>
+              </div>
+              <p id="dedupe-status" data-testid="dedupe-status" class="meta" role="status"></p>
+              <div id="dedupe-groups" data-testid="dedupe-groups"></div>
+            </div>
+            <div class="card">
+              <h3>Transfer packs</h3>
+              <p class="help">Split the archive into signed chunks that fit on smaller drives, then check them on the other side.</p>
+              <div class="grid-2">
+                <label>Write chunks to <input id="transfer-out" data-testid="transfer-out" type="text"></label>
+                <label>Chunk size (GB) <input id="transfer-chunk-gb" data-testid="transfer-chunk-gb" type="number" min="0.001" step="0.5" value="4"></label>
+              </div>
+              <div class="row">
+                <button type="button" class="primary" id="transfer-pack" data-testid="transfer-pack" data-role-min="admin">Make transfer pack</button>
+              </div>
+              <label>Pack folder to check <input id="transfer-in" data-testid="transfer-in" type="text"></label>
+              <div class="row">
+                <button type="button" id="transfer-verify" data-testid="transfer-verify" data-role-min="operator">Check pack</button>
+                <button type="button" id="transfer-cancel" data-testid="transfer-cancel" data-role-min="operator">Stop</button>
+              </div>
+              <pre id="transfer-status" data-testid="transfer-status" role="status"></pre>
+            </div>
+          </div>
+          <div class="card" data-testid="drive-card">
+            <h3>Build a drive to give away</h3>
+            <p class="help" id="drive-note" data-testid="drive-note">Copies the items whose licenses allow sharing to another folder or drive, with its own signed manifest.</p>
+            <div class="row">
+              <button type="button" id="drive-report-load" data-testid="drive-report-load">Check licenses</button>
+              <p id="drive-report-summary" data-testid="drive-report-summary" class="meta"></p>
+            </div>
+            <div class="table-wrap">
+              <table class="data" data-testid="drive-report">
+                <thead><tr><th scope="col">Item</th><th scope="col">License</th><th scope="col">Can share</th></tr></thead>
+                <tbody id="drive-rows"></tbody>
+              </table>
+            </div>
+            <div class="row">
+              <label class="grow">Target folder <input id="drive-target" data-testid="drive-target" type="text"></label>
+              <button type="button" id="drive-browse" data-testid="drive-browse" data-role-min="admin">Browse</button>
+            </div>
+            <label class="check"><input type="checkbox" id="drive-allow-restricted" data-testid="drive-allow-restricted" data-role-min="admin"> Include items with restricted or unclear licenses</label>
+            <p id="drive-restricted-warning" class="warn" data-testid="drive-restricted-warning" hidden>Only do this if you have permission to pass those items on. Their license labels say they may not be shared.</p>
+            <div class="row">
+              <button type="button" class="primary" id="drive-build" data-testid="drive-build" data-role-min="admin">Build the drive</button>
+              <button type="button" id="drive-cancel" data-testid="drive-cancel" data-role-min="admin">Stop</button>
+            </div>
+            <pre id="drive-status" data-testid="drive-status" role="status"></pre>
+          </div>
+        </section>
+
+        <section data-view="run" aria-labelledby="run-title" hidden>
+          <h2 class="view-title" id="run-title">Run models</h2>
+          <p class="help">Hand a downloaded model to a local runtime. LM Studio and llama.cpp read the file where it is. Ollama makes its own copy of the weights, so it needs that much free space again.</p>
+          <div class="row">
+            <div id="run-runtimes" class="prereq-row" data-testid="run-runtimes"></div>
+            <button type="button" id="run-refresh" data-testid="run-refresh">Look again</button>
+          </div>
+          <div id="run-list" data-testid="run-list"></div>
+        </section>
+
+        <section data-view="settings" aria-labelledby="settings-title" hidden>
+          <h2 class="view-title" id="settings-title">Settings</h2>
+          <p id="settings-locked" class="banner" data-testid="settings-locked" hidden>Only an admin can change settings. You can still look.</p>
+          <div class="card">
+            <h3>Archive folder</h3>
+            <label>Archive folder
+              <input id="base-dir" data-testid="base-dir" type="text">
+            </label>
+            <div class="row">
+              <button type="button" class="primary" id="save-base" data-testid="save-base">Save folder</button>
+              <button type="button" id="browse-folder" data-testid="browse-folder">Browse / Choose Folder</button>
+              <button type="button" id="settings-native-picker" data-testid="settings-native-picker">Native OS Picker</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Downloads</h3>
+            <div class="grid-2">
+              <label>Max simultaneous downloads
+                <input id="concurrency" data-testid="concurrency" type="number" min="1" max="8" value="2">
+              </label>
+              <label>Pause when free space is below (GB)
+                <input id="min-free" data-testid="min-free" type="number" min="0" step="1" value="20">
+              </label>
+              <label class="check"><input id="throttle-enabled" data-testid="throttle-enabled" type="checkbox"> Limit bandwidth</label>
+              <label>Speed cap (MB/s)
+                <input id="throttle-mbps" data-testid="throttle-mbps" type="number" min="0" step="0.1" value="10">
+              </label>
+              <p class="help span-2">The speed cap applies to direct file downloads. Hugging Face, git and Docker downloads run at full speed.</p>
+              <label class="check"><input id="schedule-enabled" data-testid="schedule-enabled" type="checkbox"> Only download during a window</label>
+              <label class="check"><input id="schedule-override" data-testid="schedule-override" type="checkbox"> Download outside the window</label>
+              <label>Window start hour
+                <input id="schedule-start" data-testid="schedule-start" type="number" min="0" max="23" value="22">
+              </label>
+              <label>Window end hour
+                <input id="schedule-end" data-testid="schedule-end" type="number" min="0" max="23" value="7">
+              </label>
+              <label>Max attempts
+                <input id="max-retries" data-testid="max-retries" type="number" min="0" max="20" value="5">
+              </label>
+              <label>Retry base seconds
+                <input id="retry-base" data-testid="retry-base" type="number" min="1" step="1" value="5">
+              </label>
+              <label>HTTP engine
+                <select id="http-engine" data-testid="http-engine">
+                  <option value="auto">auto</option>
+                  <option value="python">python</option>
+                  <option value="curl">curl</option>
+                  <option value="aria2">aria2 (several connections per file)</option>
+                </select>
+              </label>
+              <label>aria2 connections per file
+                <input id="aria2-connections" data-testid="aria2-connections" type="number" min="1" max="16" value="4">
+              </label>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Checks</h3>
+            <div class="grid-2">
+              <label class="check"><input id="auto-verify-checksums" data-testid="auto-verify-checksums" type="checkbox" checked> Auto-verify upstream checksums after download</label>
+              <label class="check"><input id="second-opinion-verify" data-testid="second-opinion-verify" type="checkbox" checked> Also run hf cache verify on Hugging Face downloads (a second, independent check)</label>
+              <label class="check"><input id="scan-pickles" data-testid="scan-pickles" type="checkbox" checked> Scan pickle files after each download</label>
+              <label>Max checksum mismatch retries
+                <input id="checksum-max-retries" data-testid="checksum-max-retries" type="number" min="0" max="10" value="2">
+              </label>
+              <label>Check upstream for changes every (hours, 0 is off)
+                <input id="drift-check-hours" data-testid="drift-check-hours" type="number" min="0" max="168" value="24">
+              </label>
+              <label class="check"><input id="updates-enabled" data-testid="updates-enabled" type="checkbox"> Auto-check for new models and updates</label>
+              <label>Update interval hours
+                <input id="updates-interval" data-testid="updates-interval" type="number" min="1" max="168" value="24">
+              </label>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Alerts</h3>
+            <p class="help">Desktop notifications are best-effort (macOS, Windows, or Linux). A webhook receives queue completed, permanent failure, and free-space pause events. Shutdown runs only when the hook is shutdown_when_done and the arming box on the Queue page is on.</p>
+            <div class="grid-2">
+              <label class="check"><input id="desktop-notifications" data-testid="desktop-notifications" type="checkbox" checked> Desktop notifications</label>
+              <label>Webhook URL
+                <input id="webhook-url" data-testid="webhook-url" type="url" placeholder="https://example.com/hooks/archive">
+              </label>
+              <label>Post-queue hook
+                <select id="post-queue-hook" data-testid="post-queue-hook">
+                  <option value="none">none</option>
+                  <option value="webhook_only">webhook_only</option>
+                  <option value="custom_command">custom_command</option>
+                  <option value="shutdown_when_done">shutdown_when_done</option>
+                </select>
+              </label>
+              <label>Custom command
+                <input id="post-queue-command" data-testid="post-queue-command" type="text" placeholder="optional command, one line">
+              </label>
+              <label class="check"><input id="post-queue-command-enabled" data-testid="post-queue-command-enabled" type="checkbox"> Enable custom command</label>
+              <p class="help" id="post-queue-command-lock" data-testid="post-queue-command-lock" hidden>The custom command is locked. To unlock it, add "allow_post_queue_command": true to data/user_config.json on this computer and restart the app.</p>
+            </div>
+            <div class="row">
+              <button type="button" id="notify-test" data-testid="notify-test">Send Test Notification</button>
+              <button type="button" id="export-manifest-settings" data-testid="export-manifest-settings">Export Archive Manifest</button>
+            </div>
+            <p id="notify-status" data-testid="notify-status" role="status"></p>
+          </div>
+          <div class="card">
+            <h3>Access tokens and gated repos</h3>
+            <p class="help">Used for gated repos such as LTX-2.5. The token stays in memory only. It is not written to the NAS state file or to git.</p>
+            <p><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="hf-token-link">Get a token on Hugging Face</a></p>
+            <div class="row">
+              <input id="hf-token" data-testid="hf-token" type="password" autocomplete="off" placeholder="hf_..." aria-label="Hugging Face token">
+              <button type="button" class="primary" id="save-token" data-testid="save-token">Use token</button>
+              <button type="button" id="clear-token" data-testid="clear-token">Forget token</button>
+            </div>
+            <p id="token-status" data-testid="token-status" role="status"></p>
+            <div class="row">
+              <button type="button" id="verify-token" data-testid="verify-token">Verify Token Access</button>
+            </div>
+            <p id="verify-status" data-testid="verify-status" role="status"></p>
+            <div id="gated-list" data-testid="gated-list"></div>
+          </div>
+          <div class="card">
+            <h3>AI agents</h3>
+            <label class="check"><input id="agent-queue-enabled" data-testid="agent-queue-enabled" type="checkbox"> Let AI agents queue downloads (through the MCP server)</label>
+            <p class="help">Agents can always read the catalog. This switch lets them add items to the queue too.</p>
+          </div>
+          <div class="card">
+            <h3>Run models</h3>
+            <label>LM Studio models folder (blank for the usual place)
+              <input id="lmstudio-models-dir" data-testid="lmstudio-models-dir" type="text" placeholder="~/.lmstudio/models">
+            </label>
+          </div>
+          <div class="card">
+            <h3>Catalog feed</h3>
+            <p class="help">A signed feed can bring new catalog entries without updating the app. The app checks the signature before it uses anything.</p>
+            <label>Feed URL (https only)
+              <input id="catalog-feed-url" data-testid="catalog-feed-url" type="url" placeholder="https://example.com/catalog-feed.json">
+            </label>
+            <div class="row">
+              <input id="catalog-feed-token" data-testid="catalog-feed-token" type="password" autocomplete="off" aria-label="Feed access token" placeholder="Access token, if the feed needs one">
+              <button type="button" id="feed-token-save" data-testid="feed-token-save">Save token</button>
+            </div>
+            <div class="row">
+              <button type="button" class="primary" id="feed-check" data-testid="feed-check">Check the feed</button>
+              <button type="button" id="feed-apply" data-testid="feed-apply">Use the new catalog</button>
+              <button type="button" id="feed-revert" data-testid="feed-revert">Go back to the built-in catalog</button>
+            </div>
+            <p id="feed-status" data-testid="feed-status" class="meta" role="status"></p>
+          </div>
+          <div class="card">
+            <h3>Edition and license</h3>
+            <p class="help">Everything in the app is free today. A license file only adds your organization's name and support details.</p>
+            <p id="edition-status" data-testid="edition-status" class="meta" role="status"></p>
+            <label>License file text
+              <textarea id="license-text" data-testid="license-text" placeholder="Paste the license file here"></textarea>
+            </label>
+            <div class="row">
+              <button type="button" class="primary" id="license-install" data-testid="license-install">Install license</button>
+              <button type="button" id="license-remove" data-testid="license-remove">Remove license</button>
+            </div>
+          </div>
+          <div class="card" id="team-card" data-testid="team-card">
+            <h3>Team and audit</h3>
+            <p class="help">Team mode adds sign-in with three roles. Viewers can look. Operators can queue and check files. Admins can change everything. Every change is written to a tamper-evident audit log.</p>
+            <p id="team-status" data-testid="team-status" class="meta" role="status"></p>
+            <div id="team-enable-box" class="grid-3">
+              <label>First admin user name <input id="team-enable-user" data-testid="team-enable-user" type="text" autocomplete="off"></label>
+              <label>Password (10 or more characters) <input id="team-enable-password" data-testid="team-enable-password" type="password" autocomplete="new-password"></label>
+              <div class="row end"><button type="button" class="primary" id="team-enable" data-testid="team-enable">Turn on team mode</button></div>
+            </div>
+            <div id="team-admin-box" hidden>
+              <label>Sign-in lasts (hours)
+                <input id="team-session-hours" data-testid="team-session-hours" type="number" min="1" max="720" value="12">
+              </label>
+              <div class="table-wrap">
+                <table class="data" data-testid="team-users">
+                  <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">State</th><th scope="col">Change</th></tr></thead>
+                  <tbody id="team-user-rows"></tbody>
+                </table>
+              </div>
+              <div class="grid-4">
+                <label>New user name <input id="team-add-user" data-testid="team-add-user" type="text" autocomplete="off"></label>
+                <label>Password <input id="team-add-password" data-testid="team-add-password" type="password" autocomplete="new-password"></label>
+                <label>Role <select id="team-add-role" data-testid="team-add-role">
+                  <option value="viewer">Viewer</option>
+                  <option value="operator">Operator</option>
+                  <option value="admin">Admin</option>
+                </select></label>
+                <div class="row end"><button type="button" id="team-add" data-testid="team-add">Add user</button></div>
+              </div>
+              <div class="row">
+                <button type="button" id="team-disable" data-testid="team-disable">Turn off team mode</button>
+              </div>
+            </div>
+            <h4>Audit log</h4>
+            <div class="grid-3">
+              <label>Who <input id="audit-actor" data-testid="audit-actor" type="text"></label>
+              <label>What <input id="audit-action" data-testid="audit-action" type="text"></label>
+              <div class="row end">
+                <button type="button" id="audit-load" data-testid="audit-load">Show</button>
+                <button type="button" id="audit-verify" data-testid="audit-verify">Verify chain</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data" data-testid="audit-table">
+                <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Result</th></tr></thead>
+                <tbody id="audit-rows"></tbody>
+              </table>
+            </div>
+            <div class="row">
+              <button type="button" id="audit-prev" data-testid="audit-prev">Newer</button>
+              <button type="button" id="audit-next" data-testid="audit-next">Older</button>
+              <p id="audit-status" data-testid="audit-status" class="meta" role="status"></p>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Presets, export, import</h3>
+            <div class="row">
+              <input id="preset-name" data-testid="preset-name" type="text" placeholder="Preset name" aria-label="Preset name">
+              <button type="button" id="preset-save" data-testid="preset-save">Save queue as preset</button>
+              <button type="button" id="preset-apply" data-testid="preset-apply">Apply preset</button>
+            </div>
+            <div class="row">
+              <button type="button" id="export-state" data-testid="export-state">Export state</button>
+              <label class="file-btn">Import state <input id="import-state" data-testid="import-state" type="file" accept="application/json"></label>
+            </div>
+            <p id="export-status" data-testid="export-status" role="status"></p>
+          </div>
+          <div class="save-bar">
+            <button type="button" class="primary" id="save-settings" data-testid="save-settings">Save settings</button>
+            <p id="settings-status" data-testid="settings-status" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+      </main>
     </div>
   </div>
 
-  <section id="add-repo-panel" class="panel add-panel" data-testid="add-repo-panel" hidden>
-    <div class="panel-head">
-      <h2 id="add-repo-title">Add Repo / Model</h2>
-      <button type="button" id="add-repo-close" data-testid="add-repo-close">Close</button>
-    </div>
-    <p>Paste a Hugging Face repo id or URL, a GitHub repo URL, or a direct file URL.</p>
-    <div class="row">
-      <button type="button" id="add-mode-single" class="on" data-testid="add-mode-single">Single</button>
-      <button type="button" id="add-mode-batch" data-testid="add-mode-batch">Batch Import</button>
-    </div>
-    <div id="single-add" data-testid="single-add">
-    <div class="row">
-      <input id="add-repo-query" data-testid="add-repo-query" type="text" placeholder="org/new-model or https://huggingface.co/org/new-model" autocomplete="off">
-      <button type="button" id="add-repo-inspect" data-testid="add-repo-inspect">Inspect / Fetch Metadata</button>
-    </div>
-    <p id="add-repo-error" data-testid="add-repo-error" class="warn" hidden></p>
-    <div id="inspect-fields" data-testid="inspect-fields" hidden>
-      <div class="grid-3">
-        <label>Name <input id="add-repo-name" data-testid="add-repo-name" type="text"></label>
-        <label>License <input id="add-repo-license" data-testid="add-repo-license" type="text"></label>
-        <label>Size (GB) <input id="add-repo-size" data-testid="add-repo-size" type="number" min="0" step="0.001"></label>
-      </div>
-      <label class="check"><input id="add-repo-gated" data-testid="add-repo-gated" type="checkbox"> Gated repo</label>
-      <p id="add-repo-warnings" data-testid="add-repo-warnings"></p>
-      <fieldset>
-        <legend>Snapshot or one file</legend>
-        <div id="add-repo-files" data-testid="add-repo-files"></div>
-      </fieldset>
-      <div class="grid-4">
-        <label>Suite
-          <select id="add-repo-suite" data-testid="add-repo-suite"></select>
-        </label>
-        <label>Category
-          <select id="add-repo-category" data-testid="add-repo-category"></select>
-        </label>
-        <label>Tier
-          <select id="add-repo-tier" data-testid="add-repo-tier">
-            <option value="opt">Optional</option>
-            <option value="core">Core</option>
-            <option value="crown">Crown</option>
-          </select>
-        </label>
-        <label>Pack
-          <select id="add-repo-pack" data-testid="add-repo-pack"></select>
-        </label>
-      </div>
-      <label>New pack name <input id="add-repo-new-pack" data-testid="add-repo-new-pack" type="text" hidden></label>
-      <div class="row">
-        <button type="button" id="add-repo-save" data-testid="add-repo-save">Save</button>
-        <button type="button" class="primary" id="add-repo-save-queue" data-testid="add-repo-save-queue">Save and queue</button>
-        <button type="button" id="add-repo-anyway" data-testid="add-repo-anyway" hidden>Save anyway</button>
-      </div>
-    </div>
-    </div>
-    <div id="batch-panel" data-testid="batch-panel" hidden>
-      <p>Paste Hugging Face repo ids, GitHub URLs, or direct file URLs. One per line, or paste a clipboard list.</p>
-      <textarea id="batch-text" data-testid="batch-text" placeholder="One repo id or URL per line"></textarea>
-      <div class="grid-3">
-        <label>Suite
-          <select id="batch-suite" data-testid="batch-suite"></select>
-        </label>
-        <label>Category
-          <select id="batch-category" data-testid="batch-category"></select>
-        </label>
-        <label>Tier
-          <select id="batch-tier" data-testid="batch-tier">
-            <option value="opt">Optional</option>
-            <option value="core">Core</option>
-            <option value="crown">Crown</option>
-          </select>
-        </label>
-      </div>
-      <div class="row">
-        <button type="button" id="batch-inspect" data-testid="batch-inspect">Inspect batch</button>
-        <button type="button" class="primary" id="batch-save" data-testid="batch-save">Save and queue all valid</button>
-      </div>
-      <div id="batch-lines" data-testid="batch-lines"></div>
-      <p id="batch-status" data-testid="batch-status"></p>
-    </div>
-    <h3>Saved custom repos</h3>
-    <div id="custom-item-list" data-testid="custom-item-list"></div>
-  </section>
-
-  <section id="prereq-bar" class="prereqs" data-testid="prereq-bar"></section>
-  <section id="login-popover" class="panel login-pop" data-testid="login-popover" hidden>
-    <p>Paste a Hugging Face token for gated repos such as LTX-2.5. It stays in memory only.</p>
-    <div class="row">
-      <input id="login-token" data-testid="login-token" type="password" autocomplete="off" placeholder="hf_...">
-      <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="login-token-link">Get a token on Hugging Face</a>
-      <button type="button" id="login-use" data-testid="login-use">Use token</button>
-      <button type="button" id="login-recheck" data-testid="login-recheck">Re-check login</button>
-      <button type="button" id="login-close" data-testid="login-close">Close</button>
-    </div>
-    <p id="login-status" data-testid="login-status"></p>
-  </section>
-  <section id="installer-drawer" class="panel installer" data-testid="installer-drawer" hidden>
-    <p id="installer-status" data-testid="installer-status"></p>
-    <pre id="installer-log" data-testid="installer-log"></pre>
-  </section>
-  <div id="folder-modal" class="modal" data-testid="folder-modal" hidden>
+  <div id="wizard" class="modal" data-testid="wizard" role="dialog" aria-modal="true" aria-labelledby="wizard-title" hidden>
     <div class="modal-card">
       <div class="panel-head">
-        <h2>Choose archive folder</h2>
+        <h2 id="wizard-title">Set up your archive</h2>
+        <button type="button" id="wizard-skip" data-testid="wizard-skip">Skip for now</button>
+      </div>
+      <ol class="steps" aria-label="Steps">
+        <li data-step-dot="1">Folder</li>
+        <li data-step-dot="2">What to get</li>
+        <li data-step-dot="3">Start</li>
+      </ol>
+      <div data-step="1" data-testid="wizard-step-1">
+        <p>Choose the folder or drive where the archive will live. Nothing is written until you pick one.</p>
+        <p id="wizard-folder" class="meta" data-testid="wizard-folder"></p>
+        <div class="row">
+          <button type="button" class="primary" id="wizard-choose-folder" data-testid="wizard-choose-folder">Choose a folder</button>
+          <button type="button" id="wizard-use-default" data-testid="wizard-use-default">Use the suggested folder</button>
+        </div>
+      </div>
+      <div data-step="2" data-testid="wizard-step-2" hidden>
+        <p>Pick a starter set. You can add or remove items later.</p>
+        <div id="wizard-packs" class="choice-list" data-testid="wizard-packs" role="radiogroup" aria-label="Starter sets"></div>
+        <p class="help">Want to size it to your own drive and computer? <button type="button" class="link" id="wizard-plan-link" data-testid="wizard-plan-link">Plan a drive instead</button></p>
+      </div>
+      <div data-step="3" data-testid="wizard-step-3" hidden>
+        <p id="wizard-summary" data-testid="wizard-summary"></p>
+        <p id="wizard-status" data-testid="wizard-status" class="meta" role="status" aria-live="polite"></p>
+        <div class="row">
+          <button type="button" class="primary" id="wizard-queue" data-testid="wizard-queue">Start downloading</button>
+          <button type="button" id="wizard-queue-anyway" data-testid="wizard-queue-anyway" hidden>Start anyway</button>
+        </div>
+      </div>
+      <div class="row wizard-nav">
+        <button type="button" id="wizard-back" data-testid="wizard-back">Back</button>
+        <button type="button" class="primary" id="wizard-next" data-testid="wizard-next">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="folder-modal" class="modal" data-testid="folder-modal" role="dialog" aria-modal="true" aria-labelledby="folder-title" hidden>
+    <div class="modal-card">
+      <div class="panel-head">
+        <h2 id="folder-title">Choose archive folder</h2>
         <button type="button" id="folder-close" data-testid="folder-close">Close</button>
       </div>
       <div id="folder-crumbs" data-testid="folder-crumbs" class="crumbs"></div>
       <div id="folder-roots" data-testid="folder-roots" class="row"></div>
       <div class="row">
-        <input id="folder-search" data-testid="folder-search" type="search" placeholder="Filter folders">
+        <input id="folder-search" data-testid="folder-search" type="search" placeholder="Filter folders" aria-label="Filter folders">
       </div>
       <div id="folder-list" data-testid="folder-list" class="folder-list"></div>
       <p id="folder-free" data-testid="folder-free" class="meta"></p>
       <div class="row">
-        <input id="folder-new-name" data-testid="folder-new-name" type="text" placeholder="New folder name">
+        <input id="folder-new-name" data-testid="folder-new-name" type="text" placeholder="New folder name" aria-label="New folder name">
         <button type="button" id="folder-mkdir" data-testid="folder-mkdir">Create folder</button>
       </div>
       <div class="row">
         <button type="button" class="primary" id="folder-select" data-testid="folder-select">Select This Folder</button>
         <button type="button" id="folder-native" data-testid="native-picker">Native OS Picker</button>
       </div>
-      <p id="folder-message" data-testid="folder-message" class="meta"></p>
+      <p id="folder-message" data-testid="folder-message" class="meta" role="status"></p>
     </div>
   </div>
-  <section id="stats" class="stats" data-testid="stats"></section>
-  <p id="flash" data-testid="flash" class="flash" hidden></p>
-  <p id="space-result" data-testid="space-result" class="flash" hidden></p>
-  <p id="queue-anyway-row" hidden><button type="button" id="queue-anyway" data-testid="queue-anyway">Queue anyway</button></p>
-
-  <nav class="tabs">
-    <button type="button" data-tab="packs" data-testid="tab-packs" class="on">Packs</button>
-    <button type="button" data-tab="catalog" data-testid="tab-catalog">Catalog</button>
-    <button type="button" data-tab="queue" data-testid="tab-queue">Queue</button>
-    <button type="button" data-tab="manual" data-testid="tab-manual">Manual</button>
-    <button type="button" data-tab="integrity" data-testid="tab-integrity">Integrity</button>
-    <button type="button" data-tab="settings" data-testid="tab-settings">Settings</button>
-  </nav>
-
-  <main>
-    <section data-view="packs">
-      <p class="help">Packs are numbered so you can pull a few at a time. Frontier weights each have their own pack. Companion encoders and VAEs stay in the same pack.</p>
-      <div class="filters filters-4">
-        <label>Maker <select id="pack-maker" data-testid="pack-maker"></select></label>
-        <label>Category <select id="pack-category" data-testid="pack-category"></select></label>
-        <label>Suite <select id="pack-suite" data-testid="pack-suite"></select></label>
-        <label>Tier <select id="pack-tier" data-testid="pack-tier">
-          <option value="all">All tiers</option>
-          <option value="core">Core</option>
-          <option value="crown">Crown</option>
-          <option value="opt">Optional</option>
-        </select></label>
-      </div>
-      <div class="row">
-        <p id="pack-count" data-testid="pack-count" class="meta"></p>
-        <button type="button" id="clear-pack-filters" data-testid="clear-pack-filters">Clear filters</button>
-      </div>
-      <div id="pack-list" data-testid="pack-list" class="pack-grid"></div>
-      <details>
-        <summary>Folder layout</summary>
-        <pre id="folder-tree" data-testid="folder-tree"></pre>
-      </details>
-    </section>
-
-    <section data-view="catalog" hidden>
-      <div id="gguf-banner" class="banner" data-testid="gguf-trap" hidden></div>
-      <div id="companion-banner" class="banner" data-testid="companion-warning" hidden></div>
-      <div id="category-bar" class="pills" data-testid="category-bar"></div>
-      <div class="row">
-        <p id="filter-count" data-testid="filter-count" class="meta">Showing the catalog</p>
-        <button type="button" id="clear-filters" data-testid="clear-filters">Clear filters</button>
-      </div>
-      <div class="filters filters-4">
-        <label>Project maker <select id="maker-filter" data-testid="maker-filter"></select></label>
-        <label>Model <select id="model-filter" data-testid="model-filter"></select></label>
-        <label>Type / section <select id="section-filter" data-testid="section-filter"></select></label>
-        <label>Safety <select id="risk-filter" data-testid="risk-filter">
-          <option value="all">Any</option>
-          <option value="pickle">Has pickle files</option>
-          <option value="pickle_unknown">Formats not known yet</option>
-          <option value="safe_formats">Safetensors, GGUF or ONNX only</option>
-          <option value="gated">Gated</option>
-          <option value="license_custom">Custom license terms</option>
-          <option value="license_restricted">Non-commercial license</option>
-          <option value="open_license">Open license</option>
-        </select></label>
-      </div>
-      <div class="filters filters-5">
-        <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
-        <label>Tier <select id="tier-filter" data-testid="tier-filter">
-          <option value="all">All tiers</option>
-          <option value="core">Core</option>
-          <option value="crown">Crown</option>
-          <option value="opt">Optional</option>
-        </select></label>
-        <label>Status <select id="status-filter" data-testid="status-filter">
-          <option value="all">All statuses</option>
-          <option value="not_started">Not started</option>
-          <option value="started">Started</option>
-          <option value="queued">Queued</option>
-          <option value="downloading">Downloading</option>
-          <option value="paused">Paused</option>
-          <option value="completed">Completed</option>
-          <option value="failed">Failed</option>
-          <option value="cancelled">Cancelled</option>
-          <option value="on_nas">On NAS</option>
-          <option value="manual">Manual</option>
-        </select></label>
-        <label>License <select id="license-filter" data-testid="license-filter"></select></label>
-        <label class="grow">Search <input id="search" data-testid="search" type="search" placeholder="name, repo, maker, license, note"></label>
-      </div>
-      <pre id="command-output" data-testid="command-output" hidden></pre>
-      <div id="item-list" data-testid="item-list"></div>
-    </section>
-
-    <section data-view="queue" hidden>
-      <div class="row">
-        <button type="button" id="pause-all" data-testid="pause-all">Pause all</button>
-        <button type="button" id="resume-all" data-testid="resume-all">Resume all</button>
-      </div>
-      <p id="queue-verify-line" data-testid="queue-verify-line"></p>
-      <label class="check"><input id="shutdown-armed" data-testid="shutdown-armed" type="checkbox"> Arm shutdown when the queue finishes</label>
-      <p id="schedule-line" data-testid="schedule-line"></p>
-      <div id="queue-list" data-testid="queue-list"></div>
-      <pre id="log-view" data-testid="log-view" hidden></pre>
-    </section>
-
-    <section data-view="manual" hidden>
-      <p class="help">These installers have no stable file URL in the catalog. Download them from the official page and check them off when the copy is on the NAS.</p>
-      <div id="manual-list" data-testid="manual-list"></div>
-    </section>
-
-    <section data-view="integrity" hidden>
-      <p class="help">Write SHA256SUMS inside a suite folder, then verify it later. The archive root also gets SHA256SUMS-INDEX.txt.</p>
-      <div class="row">
-        <label>Folder <input id="hash-path" data-testid="hash-path" type="text" value="01-llms"></label>
-        <button type="button" id="hash-generate" data-testid="hash-generate">Generate SHA256SUMS</button>
-        <button type="button" id="hash-verify" data-testid="hash-verify">Verify</button>
-      </div>
-      <pre id="hash-result" data-testid="hash-result"></pre>
-      <h3>Air-gapped archive manifest</h3>
-      <p class="help">Export a self-contained ARCHIVE-MANIFEST.json and SHA256SUMS into the archive folder. Offline Verify Mode reads that file on disk and checks every listed SHA256 and size. It does not use the network.</p>
-      <div class="row">
-        <button type="button" id="export-manifest" data-testid="export-manifest">Export Archive Manifest</button>
-        <button type="button" id="offline-verify" data-testid="offline-verify">Offline Verify Mode</button>
-      </div>
-      <pre id="manifest-result" data-testid="manifest-result"></pre>
-      <h3>Upstream change alerts</h3>
-      <p class="help">The app checks each pinned or archived item's upstream on a schedule and sends one alert (desktop and webhook) when it moves. It never downloads anything by itself. Set how often in Settings.</p>
-      <div class="row">
-        <button type="button" id="drift-watch-run" data-testid="drift-watch-run">Check now</button>
-      </div>
-      <p id="drift-watch-status" data-testid="drift-watch-status" class="meta"></p>
-      <h3>License report</h3>
-      <p class="help">Download a CSV of each item's license, license type, gated access and pickle risk, for a compliance review.</p>
-      <div class="row">
-        <select id="license-report-scope" data-testid="license-report-scope" aria-label="Which items to list">
-          <option value="archive">Items in my archive</option>
-          <option value="all">Whole catalog</option>
-        </select>
-        <button type="button" id="license-report" data-testid="license-report">Download License Report</button>
-      </div>
-      <p id="license-report-status" data-testid="license-report-status" class="meta"></p>
-      <h3>Mirror to a second drive</h3>
-      <p class="help">Copies every file the manifest lists to another folder, skips files that already match, and checks each copy's SHA256. Nothing on the mirror is deleted. Export the manifest first.</p>
-      <div class="row">
-        <label class="grow">Mirror folder <input id="mirror-target" data-testid="mirror-target" type="text" placeholder="E:\AI Archive mirror or /mnt/backup/ai-archive"></label>
-        <button type="button" id="mirror-start" data-testid="mirror-start">Mirror now</button>
-        <button type="button" id="mirror-cancel" data-testid="mirror-cancel">Stop</button>
-      </div>
-      <pre id="mirror-result" data-testid="mirror-result"></pre>
-    </section>
-
-    <section data-view="settings" hidden>
-      <div class="grid-2">
-        <label>Archive folder
-          <input id="base-dir" data-testid="base-dir" type="text">
-        </label>
-        <div class="row end">
-          <button type="button" id="browse-folder" data-testid="browse-folder">Browse / Choose Folder</button>
-          <button type="button" id="settings-native-picker" data-testid="settings-native-picker">Native OS Picker</button>
-          <button type="button" id="save-base" data-testid="save-base">Save folder</button>
-        </div>
-        <label>Max simultaneous downloads
-          <input id="concurrency" data-testid="concurrency" type="number" min="1" max="8" value="2">
-        </label>
-        <label class="check"><input id="throttle-enabled" data-testid="throttle-enabled" type="checkbox"> Limit bandwidth</label>
-        <label>Speed cap (MB/s)
-          <input id="throttle-mbps" data-testid="throttle-mbps" type="number" min="0" step="0.1" value="10">
-        </label>
-        <p class="help">The speed cap applies to direct file downloads. Hugging Face, git and Docker downloads run at full speed.</p>
-        <label>Pause when free space is below (GB)
-          <input id="min-free" data-testid="min-free" type="number" min="0" step="1" value="20">
-        </label>
-        <label class="check"><input id="schedule-enabled" data-testid="schedule-enabled" type="checkbox"> Only download during a window</label>
-        <label>Window start hour
-          <input id="schedule-start" data-testid="schedule-start" type="number" min="0" max="23" value="22">
-        </label>
-        <label>Window end hour
-          <input id="schedule-end" data-testid="schedule-end" type="number" min="0" max="23" value="7">
-        </label>
-        <label class="check"><input id="schedule-override" data-testid="schedule-override" type="checkbox"> Download outside the window</label>
-        <label class="check"><input id="updates-enabled" data-testid="updates-enabled" type="checkbox"> Auto-check for new models and updates</label>
-        <label>Update interval hours
-          <input id="updates-interval" data-testid="updates-interval" type="number" min="1" max="168" value="24">
-        </label>
-        <label>Check upstream for changes every (hours, 0 is off)
-          <input id="drift-check-hours" data-testid="drift-check-hours" type="number" min="0" max="168" value="24">
-        </label>
-        <label class="check"><input id="agent-queue-enabled" data-testid="agent-queue-enabled" type="checkbox"> Let AI agents queue downloads (through the MCP server)</label>
-        <label>Max attempts
-          <input id="max-retries" data-testid="max-retries" type="number" min="0" max="20" value="5">
-        </label>
-        <label>Retry base seconds
-          <input id="retry-base" data-testid="retry-base" type="number" min="1" step="1" value="5">
-        </label>
-        <label>HTTP engine
-          <select id="http-engine" data-testid="http-engine">
-            <option value="auto">auto</option>
-            <option value="python">python</option>
-            <option value="curl">curl</option>
-            <option value="aria2">aria2 (several connections per file)</option>
-          </select>
-        </label>
-        <label>aria2 connections per file
-          <input id="aria2-connections" data-testid="aria2-connections" type="number" min="1" max="16" value="4">
-        </label>
-        <label class="check"><input id="auto-verify-checksums" data-testid="auto-verify-checksums" type="checkbox" checked> Auto-verify upstream checksums after download</label>
-        <label class="check"><input id="second-opinion-verify" data-testid="second-opinion-verify" type="checkbox" checked> Also run hf cache verify on Hugging Face downloads (a second, independent check)</label>
-        <label>Max checksum mismatch retries
-          <input id="checksum-max-retries" data-testid="checksum-max-retries" type="number" min="0" max="10" value="2">
-        </label>
-        <label class="check"><input id="desktop-notifications" data-testid="desktop-notifications" type="checkbox" checked> Desktop notifications</label>
-        <label>Webhook URL
-          <input id="webhook-url" data-testid="webhook-url" type="url" placeholder="https://example.com/hooks/archive">
-        </label>
-        <label>Post-queue hook
-          <select id="post-queue-hook" data-testid="post-queue-hook">
-            <option value="none">none</option>
-            <option value="webhook_only">webhook_only</option>
-            <option value="custom_command">custom_command</option>
-            <option value="shutdown_when_done">shutdown_when_done</option>
-          </select>
-        </label>
-        <label>Custom command
-          <input id="post-queue-command" data-testid="post-queue-command" type="text" placeholder="optional command, one line">
-        </label>
-        <label class="check"><input id="post-queue-command-enabled" data-testid="post-queue-command-enabled" type="checkbox"> Enable custom command</label>
-        <p class="help" id="post-queue-command-lock" data-testid="post-queue-command-lock" hidden>The custom command is locked. To unlock it, add "allow_post_queue_command": true to data/user_config.json on this computer and restart the app.</p>
-      </div>
-      <button type="button" id="save-settings" data-testid="save-settings">Save settings</button>
-      <p id="settings-status" data-testid="settings-status"></p>
-      <h3>Overnight alerts</h3>
-      <p class="help">Desktop notifications are best-effort (macOS, Windows, or Linux). A webhook receives queue completed, permanent failure, and NAS free-space pause events. Shutdown runs only when the hook is shutdown_when_done and the Queue tab arming checkbox is on.</p>
-      <div class="row">
-        <button type="button" id="notify-test" data-testid="notify-test">Send Test Notification</button>
-        <button type="button" id="export-manifest-settings" data-testid="export-manifest-settings">Export Archive Manifest</button>
-      </div>
-      <p id="notify-status" data-testid="notify-status"></p>
-      <h3>Gated packages and access tokens</h3>
-      <p class="help">Used for gated repos such as LTX-2.5. The token stays in memory only. It is not written to the NAS state file or to git.</p>
-      <p><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="hf-token-link">Get a token on Hugging Face</a></p>
-      <div id="gated-list" data-testid="gated-list"></div>
-      <button type="button" id="verify-token" data-testid="verify-token">Verify Token Access</button>
-      <p id="verify-status" data-testid="verify-status"></p>
-      <div class="row">
-        <input id="hf-token" data-testid="hf-token" type="password" autocomplete="off" placeholder="hf_...">
-        <button type="button" id="save-token" data-testid="save-token">Use token</button>
-        <button type="button" id="clear-token" data-testid="clear-token">Forget token</button>
-      </div>
-      <p id="token-status" data-testid="token-status"></p>
-      <h3>Presets, export, import</h3>
-      <div class="row">
-        <input id="preset-name" data-testid="preset-name" type="text" placeholder="Preset name">
-        <button type="button" id="preset-save" data-testid="preset-save">Save queue as preset</button>
-        <button type="button" id="preset-apply" data-testid="preset-apply">Apply preset</button>
-      </div>
-      <div class="row">
-        <button type="button" id="export-state" data-testid="export-state">Export state</button>
-        <label class="file-btn">Import state <input id="import-state" data-testid="import-state" type="file" accept="application/json"></label>
-      </div>
-      <p id="export-status" data-testid="export-status"></p>
-    </section>
-  </main>
-  <div id="pack-modal" class="modal" data-testid="pack-modal" hidden>
+  <div id="pack-modal" class="modal" data-testid="pack-modal" role="dialog" aria-modal="true" aria-labelledby="pack-modal-title" hidden>
     <div class="modal-card">
       <div class="panel-head">
         <h2 id="pack-modal-title">Pack</h2>
@@ -423,13 +903,13 @@
       <div id="pack-modal-body" data-testid="pack-modal-body"></div>
     </div>
   </div>
-  <div id="diff-modal" class="modal" data-testid="diff-modal" hidden>
+  <div id="diff-modal" class="modal" data-testid="diff-modal" role="dialog" aria-modal="true" aria-labelledby="diff-title" hidden>
     <div class="modal-card">
       <div class="panel-head">
         <h2 id="diff-title">Upstream changes</h2>
         <button type="button" id="diff-close" data-testid="diff-close">Close</button>
       </div>
-      <p id="diff-summary" data-testid="diff-summary"></p>
+      <p id="diff-summary" data-testid="diff-summary" role="status"></p>
       <ul id="diff-list" data-testid="diff-list" class="file-list"></ul>
       <div class="row-actions">
         <button type="button" id="diff-apply" data-testid="diff-apply" class="primary">Download these changes</button>
@@ -437,15 +917,15 @@
       <p class="meta">Only added, changed or missing files download. Files removed upstream stay in your archive.</p>
     </div>
   </div>
-  <section id="updates-drawer" class="panel installer" data-testid="updates-drawer" hidden>
+  <section id="updates-drawer" class="panel installer drawer" data-testid="updates-drawer" aria-labelledby="updates-title" hidden>
     <div class="panel-head">
-      <h2>Updates</h2>
+      <h2 id="updates-title">Updates</h2>
       <button type="button" id="updates-close" data-testid="updates-close">Close</button>
     </div>
-    <p id="updates-summary" data-testid="updates-summary"></p>
+    <p id="updates-summary" data-testid="updates-summary" role="status"></p>
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=8"></script>
+  <script src="/static/app.js?v=9"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import re
 import socket
 import threading
 import time
@@ -11,6 +12,8 @@ from tests.hub import Hub
 
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect, sync_playwright
+
+ALL_VIEWS = ("home", "plan", "packs", "catalog", "search", "queue", "manual", "integrity", "backup", "run", "settings")
 
 
 def _free_port() -> int:
@@ -386,8 +389,8 @@ def test_filters_tabs_and_modals(page):
     tab, _errors, _failed, ui = page
     script = tab.locator("script[src*='app.js']").get_attribute("src")
     style = tab.locator("link[href*='styles.css']").get_attribute("href")
-    assert script and "v=8" in script
-    assert style and "v=8" in style
+    assert script and "v=9" in script
+    assert style and "v=9" in style
 
     tab.get_by_test_id("tab-catalog").click()
     expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 172 of 172")
@@ -443,9 +446,11 @@ def test_filters_tabs_and_modals(page):
     tab.get_by_test_id("category-pill-all").click()
     expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 172 of 172")
 
-    for name in ("packs", "catalog", "queue", "manual", "integrity", "settings"):
+    for name in ALL_VIEWS:
         tab.get_by_test_id(f"tab-{name}").click()
         expect(tab.locator(f"main section[data-view='{name}']")).to_be_visible()
+        expect(tab.get_by_test_id(f"tab-{name}")).to_have_attribute("aria-current", "page")
+        assert tab.evaluate("() => location.hash") == f"#{name}"
 
     tab.get_by_test_id("tab-packs").click()
     expect(tab.get_by_test_id("pack-count")).to_contain_text("Showing")
@@ -593,7 +598,11 @@ def test_layout_bars_share_container_bounds(page):
         tab.set_viewport_size({"width": width, "height": height})
         tab.get_by_test_id("tab-packs").click()
         header = box("header.top")
-        same_column("tabs", box("nav.tabs"), header, width)
+        nav = box("nav.tabs")
+        if width > 900:
+            check(nav is not None and nav["right"] <= box("main")["left"] + 1, f"{width}: the sidebar overlaps the main column")
+        else:
+            same_column("tabs", nav, header, width)
         same_column("main", box("main"), header, width)
         same_column("prereq bar", box("#prereq-bar"), header, width)
         same_column("stats", box("#stats"), header, width)
@@ -609,7 +618,7 @@ def test_layout_bars_share_container_bounds(page):
         fills_row("catalog suite row", "section[data-view='catalog'] .filters ~ .filters", width)
         actions_span_row("article.item-row", width)
 
-        for name in ("packs", "catalog", "queue", "manual", "integrity", "settings"):
+        for name in ALL_VIEWS:
             tab.get_by_test_id(f"tab-{name}").click()
             overflow = tab.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
             check(overflow <= 1, f"{width}: {name} horizontal overflow {overflow}px")
@@ -662,3 +671,230 @@ def test_v51_alert_schedule_agent_switch_and_check_now(page):
     expect(tab.get_by_test_id("drift-watch-status")).to_contain_text("No check has run yet", timeout=10000)
     tab.get_by_test_id("drift-watch-run").click()
     expect(tab.get_by_test_id("drift-watch-status")).to_contain_text("changed upstream", timeout=15000)
+
+
+# ----- Version 9 shell: Home, setup guide, plan, proof, backup, run, settings, sign-in -----
+
+
+def _serve(config):
+    app = create_app(config)
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.time() + 15
+    while not getattr(server, "started", False) and time.time() < deadline:
+        time.sleep(0.05)
+    return app, server, f"http://127.0.0.1:{port}"
+
+
+def _watch(tab):
+    errors = []
+    failed = []
+    tab.on("pageerror", lambda exc: errors.append(str(exc)))
+    tab.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    tab.on("requestfailed", lambda req: failed.append(req.url))
+    return errors, failed
+
+
+def _drop_status(errors, *codes):
+    errors[:] = [line for line in errors if not any(f"status of {code}" in line for code in codes)]
+
+
+def test_v9_home_is_the_landing_view(page):
+    tab, _errors, _failed, _ui = page
+    expect(tab.locator("main section[data-view='home']")).to_be_visible()
+    expect(tab.get_by_test_id("tab-home")).to_have_attribute("aria-current", "page")
+    expect(tab.get_by_test_id("check-folder")).to_have_attribute("data-done", "true")
+    expect(tab.get_by_test_id("check-queued")).to_have_attribute("data-done", "false")
+    expect(tab.get_by_test_id("home-storage")).to_contain_text("downloaded")
+    expect(tab.get_by_test_id("home-counts")).to_contain_text("0")
+    expect(tab.get_by_test_id("home-alerts")).to_be_visible()
+    expect(tab.get_by_test_id("wizard")).to_be_hidden()
+    tab.get_by_test_id("quick-run").click()
+    expect(tab.locator("main section[data-view='run']")).to_be_visible()
+    tab.go_back()
+    expect(tab.locator("main section[data-view='home']")).to_be_visible()
+
+
+def test_v9_plan_a_drive_and_queue(page):
+    tab, errors, _failed, ui = page
+    tab.get_by_test_id("tab-plan").click()
+    expect(tab.locator("[data-testid^=starter-queue-]").first).to_be_visible(timeout=10000)
+    tab.get_by_test_id("plan-drive-gb").fill("3")
+    tab.get_by_test_id("plan-run").click()
+    expect(tab.locator("[data-testid^=plan-row-]").first).to_be_visible(timeout=10000)
+    expect(tab.get_by_test_id("plan-queue")).to_be_enabled()
+    tab.get_by_test_id("plan-queue").click()
+    status = tab.get_by_test_id("plan-queue-status")
+    expect(status).to_contain_text(re.compile("Queued|Queue anyway"), timeout=10000)
+    if tab.get_by_test_id("plan-queue-anyway").is_visible():
+        tab.get_by_test_id("plan-queue-anyway").click()
+    expect(status).to_contain_text("Queued", timeout=10000)
+    queue = tab.request.get(ui["base"] + "/api/snapshot", headers=AUTH).json()["queue"]
+    assert queue
+    _drop_status(errors, 409)
+
+
+def test_v9_bom_export_and_verify(page):
+    tab, _errors, _failed, _ui = page
+    tab.get_by_test_id("tab-integrity").click()
+    expect(tab.get_by_test_id("bom-status")).to_contain_text("Not exported yet", timeout=10000)
+    tab.get_by_test_id("bom-export").click()
+    expect(tab.get_by_test_id("bom-status")).to_contain_text("component", timeout=15000)
+    tab.get_by_test_id("bom-verify").click()
+    expect(tab.get_by_test_id("bom-status")).to_contain_text("Valid", timeout=10000)
+    expect(tab.get_by_test_id("pickle-summary")).not_to_be_empty()
+    expect(tab.get_by_test_id("policy-summary")).to_contain_text("No rules are on")
+
+
+def test_v9_dedupe_scan_lists_copies(page):
+    tab, _errors, _failed, ui = page
+    for name in ("dup-a.bin", "dup-b.bin"):
+        (ui["nas"] / "01-llms" / name).write_bytes(b"x" * 4096)
+    tab.get_by_test_id("tab-backup").click()
+    tab.get_by_test_id("dedupe-min-mb").fill("0")
+    tab.get_by_test_id("dedupe-scan").click()
+    expect(tab.get_by_test_id("dedupe-status")).to_contain_text("group(s) of copies", timeout=15000)
+    expect(tab.locator("[data-testid^=dedupe-group-]").first).to_be_visible()
+    expect(tab.get_by_test_id("dedupe-apply-selected")).to_be_visible()
+
+
+def test_v9_run_models_lists_gguf_and_llamacpp_command(page):
+    tab, _errors, _failed, ui = page
+    items = tab.request.get(ui["base"] + "/api/items", headers=AUTH).json()["items"]
+    item = next(
+        row for row in items
+        if "GGUF" in row["name"] and row.get("relpath") and "." not in row["relpath"].replace("\\", "/").split("/")[-1]
+    )
+    folder = ui["nas"] / item["relpath"]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "test-Q4_K_M.gguf").write_bytes(b"GGUF" + b"\0" * 64)
+    assert tab.request.post(ui["base"] + f"/api/items/{item['id']}/on-nas", headers=AUTH, data={"enabled": True}).ok
+    tab.get_by_test_id("tab-run").click()
+    expect(tab.get_by_test_id(f"run-item-{item['id']}")).to_be_visible(timeout=10000)
+    expect(tab.get_by_test_id("run-runtimes")).to_contain_text("Ollama")
+    tab.get_by_test_id(f"run-llamacpp-{item['id']}-0").click()
+    expect(tab.get_by_test_id(f"run-result-{item['id']}")).to_contain_text("Nothing was started", timeout=10000)
+    expect(tab.get_by_test_id(f"run-command-{item['id']}")).to_contain_text("llama-server")
+
+
+def test_v9_settings_save_new_fields(page):
+    tab, _errors, _failed, ui = page
+    tab.get_by_test_id("tab-settings").click()
+    expect(tab.get_by_test_id("scan-pickles")).to_be_checked()
+    expect(tab.get_by_test_id("edition-status")).to_contain_text("free", timeout=10000)
+    expect(tab.get_by_test_id("team-status")).to_contain_text("Team mode is off")
+    tab.get_by_test_id("scan-pickles").uncheck()
+    tab.get_by_test_id("lmstudio-models-dir").fill(str(ui["nas"] / "lmstudio-models"))
+    tab.get_by_test_id("catalog-feed-url").fill("https://example.com/catalog-feed.json")
+    tab.get_by_test_id("team-session-hours").fill("8")
+    tab.get_by_test_id("save-settings").click()
+    expect(tab.get_by_test_id("settings-status")).to_contain_text("Saved")
+    settings = tab.request.get(ui["base"] + "/api/snapshot", headers=AUTH).json()["settings"]
+    assert settings["scan_pickles"] is False
+    assert settings["lmstudio_models_dir"] == str(ui["nas"] / "lmstudio-models")
+    assert settings["catalog_feed_url"] == "https://example.com/catalog-feed.json"
+    assert settings["team_session_hours"] == 8
+
+
+def _fresh_folder_server(tmp_path):
+    return _serve(make_config(tmp_path, autostart=False, base_dir_chosen=False, settings={"min_free_gb": 0}))
+
+
+def test_v9_setup_guide_can_be_skipped(browser, tmp_path):
+    _app, server, base = _fresh_folder_server(tmp_path)
+    tab = browser.new_page()
+    errors, failed = _watch(tab)
+    try:
+        tab.goto(base)
+        expect(tab.get_by_test_id("wizard")).to_be_visible(timeout=15000)
+        expect(tab.get_by_test_id("wizard-step-1")).to_be_visible()
+        expect(tab.get_by_test_id("wizard-next")).to_be_disabled()
+        tab.keyboard.press("Escape")
+        expect(tab.get_by_test_id("wizard")).to_be_hidden()
+        tab.reload()
+        expect(tab.get_by_test_id("home-checklist")).to_be_visible(timeout=15000)
+        expect(tab.get_by_test_id("check-folder")).to_have_attribute("data-done", "false")
+        expect(tab.get_by_test_id("wizard")).to_be_hidden()
+        tab.get_by_test_id("open-wizard").click()
+        expect(tab.get_by_test_id("wizard")).to_be_visible()
+        tab.get_by_test_id("wizard-skip").click()
+        expect(tab.get_by_test_id("wizard")).to_be_hidden()
+        assert errors == []
+        assert failed == []
+    finally:
+        tab.close()
+        server.should_exit = True
+
+
+def test_v9_setup_guide_queues_a_starter_set(browser, tmp_path):
+    _app, server, base = _fresh_folder_server(tmp_path)
+    tab = browser.new_page()
+    errors, failed = _watch(tab)
+    try:
+        tab.goto(base)
+        expect(tab.get_by_test_id("wizard")).to_be_visible(timeout=15000)
+        tab.get_by_test_id("wizard-use-default").click()
+        expect(tab.get_by_test_id("wizard-step-2")).to_be_visible(timeout=10000)
+        packs = tab.request.get(base + "/api/starter-packs", headers=AUTH).json()["packs"]
+        smallest = min(packs, key=lambda pack: pack["download_gb"])
+        tab.get_by_test_id(f"wizard-pack-{smallest['id']}").check()
+        tab.get_by_test_id("wizard-next").click()
+        expect(tab.get_by_test_id("wizard-step-3")).to_be_visible()
+        expect(tab.get_by_test_id("wizard-summary")).to_contain_text(smallest["title"])
+        tab.get_by_test_id("wizard-queue").click()
+        tab.wait_for_function(
+            "() => document.getElementById('wizard').hidden || !document.getElementById('wizard-queue-anyway').hidden",
+            timeout=15000,
+        )
+        anyway = tab.get_by_test_id("wizard-queue-anyway")
+        if anyway.is_visible():
+            anyway.click()
+        expect(tab.get_by_test_id("wizard")).to_be_hidden(timeout=10000)
+        expect(tab.locator("main section[data-view='home']")).to_be_visible()
+        snap = tab.request.get(base + "/api/snapshot", headers=AUTH).json()
+        assert snap["base_dir_chosen"] is True
+        assert snap["queue"]
+        _drop_status(errors, 409)
+        assert errors == []
+        assert failed == []
+    finally:
+        tab.close()
+        server.should_exit = True
+
+
+def test_v9_team_mode_shows_sign_in(browser, tmp_path):
+    app, server, base = _serve(make_config(tmp_path, autostart=False, settings={"min_free_gb": 0}))
+    owner = browser.new_page()
+    tab = None
+    try:
+        enabled = owner.request.post(base + "/api/team/enable", headers=AUTH, data={"username": "riley", "password": "correct-horse-battery"})
+        assert enabled.ok, enabled.text()
+        owner.close()
+        # From here on, treat the test browser as another computer on the network.
+        app.state.team.trusted_clients = frozenset()
+        tab = browser.new_page()
+        errors, failed = _watch(tab)
+        tab.goto(base)
+        expect(tab.get_by_test_id("signin-screen")).to_be_visible(timeout=15000)
+        expect(tab.locator("#app-shell")).to_be_hidden()
+        tab.get_by_test_id("signin-username").fill("riley")
+        tab.get_by_test_id("signin-password").fill("wrong-password-123")
+        tab.get_by_test_id("signin-submit").click()
+        expect(tab.get_by_test_id("signin-error")).to_be_visible(timeout=10000)
+        tab.get_by_test_id("signin-password").fill("correct-horse-battery")
+        tab.get_by_test_id("signin-submit").click()
+        expect(tab.get_by_test_id("user-badge")).to_contain_text("riley", timeout=15000)
+        expect(tab.get_by_test_id("user-badge")).to_contain_text("Admin")
+        expect(tab.get_by_test_id("sign-out")).to_be_visible()
+        expect(tab.get_by_test_id("stats")).to_contain_text("downloadable", timeout=15000)
+        tab.get_by_test_id("sign-out").click()
+        expect(tab.get_by_test_id("signin-screen")).to_be_visible(timeout=15000)
+        _drop_status(errors, 401)
+        assert errors == []
+        assert failed == []
+    finally:
+        if tab:
+            tab.close()
+        server.should_exit = True

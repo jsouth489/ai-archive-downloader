@@ -287,7 +287,7 @@ def verify_file(path: Path, data_dir: str | os.PathLike | None = None, public_pe
     if trusted and trusted.is_file():
         candidates.append(("valid", trusted.read_bytes()))
     shipped = path.parent / ARCHIVE_PUB
-    if shipped.is_file():
+    if shipped.is_file() and not public_pem:  # a key the caller trusts is never swapped for the archive's own copy
         candidates.append(("valid_untrusted", shipped.read_bytes()))
     if not candidates:
         return {"status": "invalid", "key_id": body.get("key_id"), "message": "No public key was found to check the signature."}
@@ -360,11 +360,16 @@ def main(argv: list[str] | None = None) -> int:
         print("usage: python -m app.aibom verify <archive folder> [trusted data folder | public key .pem]")
         return 2
     extra = args[2] if len(args) > 2 else None
+    if extra and not Path(extra).exists():
+        print(f"{extra} was not found. Give a trusted data folder or a public key .pem file.")
+        return 2
     pem = Path(extra).read_bytes() if extra and Path(extra).is_file() else None
     data_dir = extra if extra and Path(extra).is_dir() else None
     result = verify_bom(args[1], data_dir, pem)
     print(json.dumps(result, indent=2))
-    return 0 if result["status"] in {"valid", "valid_untrusted"} else 1
+    # With a trusted key named, only that key counts as a pass.
+    passing = {"valid"} if extra else {"valid", "valid_untrusted"}
+    return 0 if result["status"] in passing else 1
 
 
 if __name__ == "__main__":

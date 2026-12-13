@@ -7,8 +7,29 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, HTTPException
 
 from app.api import ApplyPresetIn, BaseDirIn, PresetIn, SettingsIn, _guard_command_settings, _imported_item_problem, _validate_settings
+from app.config import DEFAULT_SETTINGS
+from app.policy import validate_policy
 from app.queue_manager import SpaceRequired
 from app.util import atomic_write_json, read_json
+
+
+def _same_types(values: dict) -> dict:
+    """Keep imported settings only when they have the type the app expects, so a string
+    like "false" cannot quietly turn a switch on."""
+    kept = {}
+    for key, value in values.items():
+        default = DEFAULT_SETTINGS.get(key)
+        if default is None or isinstance(default, dict):
+            kept[key] = value
+        elif isinstance(default, bool):
+            if isinstance(value, bool):
+                kept[key] = value
+        elif isinstance(default, int | float):
+            if isinstance(value, int | float) and not isinstance(value, bool):
+                kept[key] = value
+        elif isinstance(value, type(default)):
+            kept[key] = value
+    return kept
 
 
 def register(app: FastAPI) -> None:
@@ -57,6 +78,12 @@ def register(app: FastAPI) -> None:
         if isinstance(payload.get("settings"), dict):
             # An imported file can never turn on agent access; that takes the Settings switch.
             values = {key: value for key, value in payload["settings"].items() if key in state.settings() and key != "agent_queue_enabled"}
+            values = _same_types(values)
+            if "policy" in values:
+                try:
+                    values["policy"] = validate_policy(values["policy"])
+                except ValueError as exc:
+                    raise HTTPException(400, f"The imported policy is not valid: {exc}") from exc
             _validate_settings(values)
             _guard_command_settings(app, values)
             app.state.queue.update_settings(values)

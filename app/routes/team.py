@@ -7,7 +7,7 @@ import secrets
 from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from app.security import TOKEN_HEADER
+from app.security import TOKEN_HEADER, is_proxied
 from app.team import SESSION_COOKIE, TeamError
 
 
@@ -80,7 +80,8 @@ def register(app: FastAPI) -> None:
     @app.post("/api/team/enable")
     def team_enable(body: EnableIn, request: Request):
         supplied = request.headers.get(TOKEN_HEADER, "")
-        if not supplied or not secrets.compare_digest(supplied, app.state.api_token) or not app.state.team.is_trusted_client(_client(request)):
+        local = app.state.team.is_trusted_client(_client(request)) and not is_proxied(request.headers)
+        if not supplied or not secrets.compare_digest(supplied, app.state.api_token) or not local:
             raise HTTPException(403, "Turn on team mode from the computer that runs the archive.")
         try:
             result = app.state.team.enable(body.username, body.password)

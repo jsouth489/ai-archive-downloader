@@ -15,6 +15,7 @@ without being read into memory. The scan uses only the standard library.
 
 from __future__ import annotations
 
+import codecs
 import io
 import json
 import os
@@ -92,6 +93,15 @@ def classify(module: str, name: str) -> str:
     if module == "__builtin__":
         module = "builtins"
     top = module.split(".", 1)[0]
+    if "." in name and (module, name) not in SAFE_NAMES:
+        # Protocol 4 resolves a dotted name one attribute at a time, so
+        # ("posixpath", "os.system") reaches os.system. Only exact safe names pass.
+        parts = name.split(".")
+        if any(part in DANGEROUS_MODULES or ("builtins", part) in DANGEROUS_NAMES for part in parts):
+            return "dangerous"
+        if classify(module, parts[0]) == "dangerous":
+            return "dangerous"
+        return "unknown"
     if (module, name) in DANGEROUS_NAMES or (module, "*") in DANGEROUS_NAMES:
         return "dangerous"
     if top in DANGEROUS_MODULES or module in DANGEROUS_MODULES:
@@ -171,10 +181,44 @@ def _decode(raw: bytes) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
+# Opcodes whose argument is a line of text. They are read the way pickle's own
+# Unpickler reads them, so a line the Unpickler accepts (INT 0x10, a STRING with
+# bytes that are not ASCII) cannot stop the scan before the imports that follow it.
+LINE_OPS = frozenset({"INT", "LONG", "FLOAT", "STRING", "GET", "PUT", "PERSID"})
+OPERAND_KEEP = frozenset({"PUT", "BINPUT", "LONG_BINPUT", "MEMOIZE", "FRAME"})
+EXT_OPS = frozenset({"EXT1", "EXT2", "EXT4"})
+
+
+def _line(stream) -> bytes:
+    data = stream.readline(MAX_STRING + 2)
+    if not data:
+        raise EOFError("unexpected end of file")
+    return data[:-1] if data.endswith(b"\n") else data
+
+
+def _line_string(raw: bytes) -> str | None:
+    if len(raw) >= 2 and raw[:1] == raw[-1:] and raw[:1] in (b'"', b"'"):
+        raw = raw[1:-1]
+    try:
+        return codecs.escape_decode(raw)[0].decode("latin-1")
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def _int(raw) -> int | None:
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
 def _one_pickle(stream, budget: _Budget, imports: list[tuple[str, str]], first: bool) -> bool:
     """Walk one pickle up to STOP. Returns True when STOP was reached."""
-    strings: list[str | None] = []
     memo: dict[int, str | None] = {}
+    # Values the last few opcodes pushed, as STACK_GLOBAL sees them. Anything else
+    # (POP, a call, a container) clears it, so STACK_GLOBAL is judged on the two
+    # values really on top of the stack and not on older strings.
+    operands: list[str | None] = []
     last_value: str | None = None
     while True:
         budget.tick()
@@ -188,45 +232,58 @@ def _one_pickle(stream, budget: _Budget, imports: list[tuple[str, str]], first: 
             if first and budget.ops <= 1:
                 raise _NotPickle("not a pickle")
             raise ValueError(f"unknown pickle instruction 0x{code[0]:02x}")
+        name = op.name
         arg = op.arg
         value = None
-        if arg is not None:
+        if name in {"GLOBAL", "INST"}:
+            module = _line(stream).decode("utf-8", errors="replace")
+            attr = _line(stream).decode("utf-8", errors="replace")
+            imports.append((module, attr))
+            operands.clear()
+            last_value = None
+            continue
+        if name in LINE_OPS:
+            raw = _line(stream)
+            value = _line_string(raw) if name == "STRING" else (_int(raw) if name in {"GET", "PUT"} else None)
+        elif arg is not None:
             n = arg.n
             if n >= 0 or n == pickletools.UP_TO_NEWLINE:
                 value = arg.reader(stream)
             else:
                 size = _length(stream, n)
-                if op.name in STRING_OPS and 0 <= size <= MAX_STRING:
+                if name in STRING_OPS and 0 <= size <= MAX_STRING:
                     value = _decode(_read_exact(stream, size))
                 else:
                     _skip(stream, size)
                     value = None
-        name = op.name
         if name in STRING_OPS:
             text = value if isinstance(value, str) else (_decode(value) if isinstance(value, bytes | bytearray) else None)
-            strings.append(text)
+            operands.append(text)
             last_value = text
         elif name in MEMO_PUT:
-            memo[int(value)] = last_value
+            if value is not None:
+                memo[int(value)] = last_value
         elif name == "MEMOIZE":
             memo[len(memo)] = last_value
         elif name in MEMO_GET:
-            got = memo.get(int(value))
-            strings.append(got)
+            got = memo.get(int(value)) if value is not None else None
+            operands.append(got)
             last_value = got
-        elif name in {"GLOBAL", "INST"}:
-            parts = str(value or "").split(" ", 1)
-            imports.append((parts[0], parts[1] if len(parts) > 1 else ""))
-            last_value = None
         elif name == "STACK_GLOBAL":
-            if len(strings) >= 2 and strings[-1] is not None and strings[-2] is not None:
-                imports.append((strings[-2], strings[-1]))
+            if len(operands) >= 2 and operands[-1] is not None and operands[-2] is not None:
+                imports.append((operands[-2], operands[-1]))
             else:
                 imports.append(("<unknown>", "<unknown>"))
+            operands.clear()
+            last_value = None
+        elif name in EXT_OPS:
+            imports.append(("<extension registry>", str(value)))
+            operands.clear()
             last_value = None
         elif name == "STOP":
             return True
-        else:
+        elif name not in OPERAND_KEEP:
+            operands.clear()
             last_value = None
 
 
@@ -320,31 +377,63 @@ def scan_file(path: str | os.PathLike, max_seconds: float = MAX_SECONDS) -> dict
         return {"verdict": "error", "imports": [], "dangerous": [], "unknown": [], "error": f"Could not open the file: {exc}"}
 
 
-def _scan_zip(path: Path, max_seconds: float) -> dict:
+MAX_NESTED_ZIP = 256 << 20  # a zip inside a zip is read into memory only up to this size
+MAX_ZIP_DEPTH = 2
+
+
+def _scan_zip(path, max_seconds: float, depth: int = 0) -> dict:
     try:
         archive = zipfile.ZipFile(path)
-    except (zipfile.BadZipFile, OSError) as exc:
+    except (zipfile.BadZipFile, OSError, ValueError) as exc:
         return {"verdict": "error", "imports": [], "dangerous": [], "unknown": [], "error": f"Could not open the zip: {exc}"}
     imports: list[str] = []
     dangerous: list[str] = []
     unknown: list[str] = []
     errors: list[str] = []
     found = False
+
+    def merge(result: dict, label: str) -> None:
+        for key, bucket in (("imports", imports), ("dangerous", dangerous), ("unknown", unknown)):
+            for entry in result.get(key) or []:
+                if entry not in bucket:
+                    bucket.append(entry)
+        if result.get("error"):
+            errors.append(f"{label}: {result['error']}")
+
     with archive:
         for info in archive.infolist():
-            if info.is_dir() or not info.filename.lower().endswith((".pkl", ".pickle")):
+            if info.is_dir():
                 continue
-            found = True
+            lower = info.filename.lower()
+            try:
+                with archive.open(info) as member:
+                    magic = member.read(4)
+            except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError, ValueError) as exc:
+                if lower.endswith(tuple(PICKLE_EXT)):
+                    found = True
+                    errors.append(f"{info.filename}: could not read it: {exc}")
+                continue
+            if magic == b"PK\x03\x04":
+                # A zip inside the zip can hide a pickle from a scan that looks one level deep.
+                found = True
+                if depth >= MAX_ZIP_DEPTH or info.file_size > MAX_NESTED_ZIP:
+                    errors.append(f"{info.filename}: a zip inside a zip that is too deep or too big to scan")
+                    continue
+                with archive.open(info) as member:
+                    inner = io.BytesIO(member.read(MAX_NESTED_ZIP + 1))
+                merge(_scan_zip(inner, max_seconds, depth + 1), info.filename)
+                continue
+            if not lower.endswith(tuple(PICKLE_EXT)):
+                continue
             with archive.open(info) as member:
                 result = scan_stream(member, max_seconds=max_seconds)
-            for key, bucket in (("imports", imports), ("dangerous", dangerous), ("unknown", unknown)):
-                for label in result.get(key) or []:
-                    if label not in bucket:
-                        bucket.append(label)
-            if result.get("error"):
-                errors.append(f"{info.filename}: {result['error']}")
             if result["verdict"] == "not_pickle":
-                errors.append(f"{info.filename}: not a pickle")
+                if lower.endswith((".pkl", ".pickle")):
+                    found = True
+                    errors.append(f"{info.filename}: not a pickle")
+                continue
+            found = True
+            merge(result, info.filename)
     if not found:
         return {"verdict": "not_pickle", "imports": [], "dangerous": [], "unknown": [], "error": ""}
     if dangerous:

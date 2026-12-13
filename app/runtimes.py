@@ -202,6 +202,9 @@ class Runtimes:
         folder.mkdir(parents=True, exist_ok=True)
         modelfile = folder / "Modelfile"
         source = path.resolve().as_posix()
+        if any(ch in source for ch in '"\r\n'):
+            # A Modelfile is line based, so such a path could add instructions of its own.
+            raise HandoffError("This file's path has a quote or a line break, so it cannot go in an Ollama Modelfile. Rename the folder first.")
         value = f'"{source}"' if any(ch.isspace() for ch in source) else source
         modelfile.write_text(f"FROM {value}\n", encoding="utf-8")
         argv = ["ollama", "create", model, "-f", str(modelfile)]

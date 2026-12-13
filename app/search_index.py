@@ -62,13 +62,18 @@ def _card_files(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return found
     base_depth = len(folder.parts)
+    real_folder = folder.resolve()
     for root, dirs, files in os.walk(folder):
         dirs[:] = sorted(name for name in dirs if name not in SKIP_DIRS and not name.startswith("."))
         if len(Path(root).parts) - base_depth >= MAX_DEPTH:
             dirs[:] = []
         for name in sorted(files):
             if name.lower().endswith(".md"):
-                found.append(Path(root) / name)
+                path = Path(root) / name
+                # A link could point at any file on the computer, and the index shows its text.
+                if path.is_symlink() or not path.resolve().is_relative_to(real_folder):
+                    continue
+                found.append(path)
     found.sort(key=lambda path: (not path.stem.lower().startswith(CARD_NAMES), len(path.parts), str(path).lower()))
     return found[:MAX_FILES_PER_ITEM]
 

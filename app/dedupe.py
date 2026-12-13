@@ -102,8 +102,8 @@ class BackgroundJob:
             self._set(status=status, finished_at=now_iso(), current="", **result)
         except InterruptedError:
             self._set(status="cancelled", finished_at=now_iso(), current="")
-        except (OSError, ValueError) as exc:
-            self._set(status="failed", finished_at=now_iso(), current="", message=str(exc))
+        except Exception as exc:  # noqa: BLE001 - any other error must not leave the job shown as running
+            self._set(status="failed", finished_at=now_iso(), current="", message=str(exc) or type(exc).__name__)
 
     def cancel(self) -> dict:
         self._cancel.set()

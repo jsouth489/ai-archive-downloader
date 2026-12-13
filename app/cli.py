@@ -66,9 +66,25 @@ def _data_dir(value: str | None) -> Path:
     return path
 
 
+def network_warning(host: str, data_dir: Path) -> str | None:
+    """A warning when the app listens beyond this computer while team mode is off."""
+    from app.team import bind_allowed, team_enabled_on_disk
+
+    if bind_allowed(host, team_enabled_on_disk(data_dir)):
+        return None
+    return (
+        f"Warning: listening on {host} with team mode off. Anyone who can reach this port "
+        "has full control of the archive. Turn on team mode in "
+        "Settings, then restart, so every person signs in with their own role."
+    )
+
+
 def run_server(args) -> int:
     host = check_host(args.host, args.allow_network)
     data_dir = _data_dir(args.data_dir)
+    warning = network_warning(host, data_dir)
+    if warning:
+        print(warning, file=sys.stderr)
     os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
     os.environ["AI_ARCHIVE_HOST"] = host
     os.environ["AI_ARCHIVE_PORT"] = str(args.port)
@@ -87,11 +103,12 @@ def run_server(args) -> int:
 
 
 def run_mcp(args) -> int:
-    from app.config import resolve_catalog
     from app.mcp_server import main as mcp_main
 
     data_dir = _data_dir(args.data_dir)
-    argv = ["--data-dir", str(data_dir), "--catalog", str(Path(args.catalog) if args.catalog else resolve_catalog(data_dir))]
+    argv = ["--data-dir", str(data_dir)]
+    if args.catalog:  # otherwise the MCP server picks the same catalog the app uses
+        argv += ["--catalog", str(Path(args.catalog))]
     if args.archive:
         argv += ["--archive", args.archive]
     return mcp_main(argv)

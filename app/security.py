@@ -131,14 +131,15 @@ class LocalGuard:
             return None, problem, 403
         needed = role_for(method, path)
         client = _client_host(scope)
+        local = team.is_trusted_client(client) and not is_proxied(headers)
         supplied = headers.get(TOKEN_HEADER, "")
         if supplied and secrets.compare_digest(supplied, self.token):
-            if team.is_trusted_client(client):
+            if local:
                 return {"actor": "owner", "role": "admin"}, None, 200
             return None, "The launch token works only on the computer that runs the archive. Sign in instead.", 403
         if path.startswith(AGENT_PATH_PREFIX) and self.agent_token is not None:
             agent = self.agent_token()
-            if agent and supplied and secrets.compare_digest(supplied, agent) and team.is_trusted_client(client):
+            if agent and supplied and secrets.compare_digest(supplied, agent) and local:
                 return {"actor": "agent", "role": "operator"}, None, 200
         if needed is None:
             return {"actor": "", "role": ""}, None, 200
@@ -208,10 +209,20 @@ def _cookie(headers: dict[str, str], name: str) -> str | None:
     return None
 
 
-def should_inject_token(team, client_host: str | None) -> bool:
+PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "x-client-ip", "true-client-ip", "cf-connecting-ip")
+
+
+def is_proxied(headers) -> bool:
+    """True when a reverse proxy relayed the request, so a loopback address says nothing about the caller."""
+    return any(headers.get(name) for name in PROXY_HEADERS)
+
+
+def should_inject_token(team, client_host: str | None, headers=None) -> bool:
     """Put the launch token in the page only for this computer while team mode is on."""
     if team is None or not getattr(team, "enabled", False):
         return True
+    if headers is not None and is_proxied(headers):
+        return False
     return team.is_trusted_client(client_host)
 
 

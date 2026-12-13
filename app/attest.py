@@ -175,7 +175,7 @@ def _keys(base_dir: str, data_dir: str | os.PathLike | None, public_pem: bytes |
     if trusted and trusted.is_file():
         keys.append(("valid", trusted.read_bytes()))
     shipped = Path(join_path(base_dir, ARCHIVE_PUB))
-    if shipped.is_file():
+    if shipped.is_file() and not public_pem:  # a key the caller trusts is never swapped for the archive's own copy
         keys.append(("valid_untrusted", shipped.read_bytes()))
     return keys
 
@@ -270,10 +270,15 @@ def main(argv: list[str] | None = None) -> int:
     check_files = "--no-files" not in args
     rest = [arg for arg in args[2:] if arg != "--no-files"]
     extra = rest[0] if rest else None
+    if extra and not Path(extra).exists():
+        print(f"{extra} was not found. Give a trusted data folder or a public key .pem file.")
+        return 2
     pem = Path(extra).read_bytes() if extra and Path(extra).is_file() else None
     data_dir = extra if extra and Path(extra).is_dir() else None
     result = verify_attestations(args[1], data_dir, pem, check_files=check_files)
     print(json.dumps(result, indent=2))
+    if extra:  # with a trusted key named, only that key counts as a pass
+        return 0 if result["status"] == "valid" else 1
     return 0 if result["ok"] else 1
 
 
