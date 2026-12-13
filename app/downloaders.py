@@ -158,9 +158,9 @@ def aria2_argv(spec: DownloadSpec, limit_bps: float, connections: int = 4, binar
 
 
 def pip_argv(spec: DownloadSpec) -> list[str]:
-    import sys
+    from app.util import pip_command
 
-    return [sys.executable, "-m", "pip", "download", *spec.packages, "-d", spec.dest]
+    return pip_command("download", *spec.packages, "-d", spec.dest)
 
 
 class SubprocessRunner:
