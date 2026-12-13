@@ -20,6 +20,7 @@ LICENSE_WORDS = {
 DEFAULT_POLICY = {
     "block_license_kinds": [],
     "block_pickle": False,
+    "block_unsafe_pickle": False,
     "block_gated": False,
     "max_item_gb": None,
     "allow_ids": [],
@@ -41,7 +42,7 @@ def validate_policy(payload: dict | None) -> dict:
     kinds = payload.get("block_license_kinds", [])
     if not isinstance(kinds, list) or any(kind not in LICENSE_KINDS for kind in kinds):
         raise ValueError("License types to block must be from: open, restricted, custom, unknown.")
-    for key in ("block_pickle", "block_gated"):
+    for key in ("block_pickle", "block_unsafe_pickle", "block_gated"):
         if not isinstance(payload.get(key, False), bool):
             raise ValueError(f"{key} must be true or false.")
     limit = payload.get("max_item_gb")
@@ -60,6 +61,7 @@ def validate_policy(payload: dict | None) -> dict:
     return {
         "block_license_kinds": [kind for kind in LICENSE_KINDS if kind in kinds],
         "block_pickle": bool(payload.get("block_pickle", False)),
+        "block_unsafe_pickle": bool(payload.get("block_unsafe_pickle", False)),
         "block_gated": bool(payload.get("block_gated", False)),
         "max_item_gb": limit,
         "allow_ids": sorted({item_id.strip() for item_id in allow}),
@@ -77,7 +79,13 @@ def get_policy(settings: dict | None) -> dict:
 
 
 def is_active(policy: dict) -> bool:
-    return bool(policy.get("block_license_kinds") or policy.get("block_pickle") or policy.get("block_gated") or policy.get("max_item_gb"))
+    return bool(
+        policy.get("block_license_kinds")
+        or policy.get("block_pickle")
+        or policy.get("block_unsafe_pickle")
+        or policy.get("block_gated")
+        or policy.get("max_item_gb")
+    )
 
 
 def _gb(item: dict) -> float:
@@ -134,6 +142,8 @@ def describe(policy: dict) -> str:
         parts.append("blocks " + ", ".join(LICENSE_WORDS[kind] for kind in kinds))
     if policy.get("block_pickle"):
         parts.append("blocks pickle-format files unless a pickle scan cleared them")
+    elif policy.get("block_unsafe_pickle"):
+        parts.append("stops a download whose pickle scan finds code that runs on load")
     if policy.get("block_gated"):
         parts.append("blocks gated repos")
     if policy.get("max_item_gb"):

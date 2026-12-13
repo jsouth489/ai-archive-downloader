@@ -169,8 +169,17 @@ def test_a_dangerous_pickle_blocks_completion_when_the_policy_says_so(tmp_path, 
     assert record["status"] == "failed" and record["policy_blocked"] == "pickle"
 
 
-def test_a_dangerous_pickle_still_completes_without_the_policy_or_when_allowed(tmp_path, clock, disk):
+def test_a_new_archive_stops_a_dangerous_pickle_by_default(tmp_path, clock, disk):
     app, queue = _queue(tmp_path, clock, disk, _tree("README.md"))
+    queue.state.update_record("s01-001", status="verifying", pickle_scan="dangerous")
+    queue._complete_unless_blocked("s01-001")
+    record = queue.state.record("s01-001")
+    assert record["status"] == "failed" and record["policy_blocked"] == "pickle"
+
+
+def test_a_dangerous_pickle_still_completes_in_a_pre_v9_archive_or_when_allowed(tmp_path, clock, disk):
+    # A policy saved before v9 has no block_unsafe_pickle key, so it keeps working as it did.
+    app, queue = _queue(tmp_path, clock, disk, _tree("README.md"), policy={"block_pickle": False})
     queue.state.update_record("s01-001", status="verifying", pickle_scan="dangerous")
     queue._complete_unless_blocked("s01-001")
     assert queue.state.record("s01-001")["status"] == "completed"

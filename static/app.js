@@ -3459,6 +3459,7 @@ function fillPolicy(payload) {
   state.policy = payload.policy || {};
   const kinds = state.policy.block_license_kinds || [];
   byId("policy-block-pickle").checked = !!state.policy.block_pickle;
+  byId("policy-block-unsafe-pickle").checked = !!state.policy.block_unsafe_pickle;
   byId("policy-block-gated").checked = !!state.policy.block_gated;
   byId("policy-block-restricted").checked = kinds.includes("restricted");
   byId("policy-block-custom").checked = kinds.includes("custom");
@@ -3548,6 +3549,7 @@ byId("policy-save").addEventListener("click", async () => {
   const policy = {
     block_license_kinds: keep,
     block_pickle: byId("policy-block-pickle").checked,
+    block_unsafe_pickle: byId("policy-block-unsafe-pickle").checked,
     block_gated: byId("policy-block-gated").checked,
     max_item_gb: maxRaw === "" ? null : Number(maxRaw),
     allow_ids: byId("policy-allow-ids").value.split(",").map((part) => part.trim()).filter(Boolean),

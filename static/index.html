@@ -560,6 +560,7 @@
             <p class="help">Rules stop items from being queued. Anything blocked is listed with the reason when you queue.</p>
             <p id="policy-summary" data-testid="policy-summary" class="meta" role="status"></p>
             <div class="grid-2">
+              <label class="check"><input type="checkbox" id="policy-block-unsafe-pickle" data-testid="policy-block-unsafe-pickle" data-role-min="admin"> Stop a download when the pickle scan finds code that runs on load</label>
               <label class="check"><input type="checkbox" id="policy-block-pickle" data-testid="policy-block-pickle" data-role-min="admin"> Block items with pickle files</label>
               <label class="check"><input type="checkbox" id="policy-block-gated" data-testid="policy-block-gated" data-role-min="admin"> Block gated items</label>
               <label class="check"><input type="checkbox" id="policy-block-restricted" data-testid="policy-block-restricted" data-role-min="admin"> Block non-commercial licenses</label>

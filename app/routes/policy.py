@@ -23,8 +23,12 @@ def register(app: FastAPI) -> None:
 
     @app.put("/api/policy")
     def write_policy(body: dict):
+        raw = body.get("policy", body) if isinstance(body, dict) else body
+        if isinstance(raw, dict) and "block_unsafe_pickle" not in raw:
+            # A client from before v9 does not know this rule, so leave it as it is.
+            raw = {**raw, "block_unsafe_pickle": current().get("block_unsafe_pickle", False)}
         try:
-            policy = validate_policy(body.get("policy", body) if isinstance(body, dict) else body)
+            policy = validate_policy(raw)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         app.state.state.update_settings({"policy": policy})

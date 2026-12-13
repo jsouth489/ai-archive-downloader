@@ -1032,7 +1032,8 @@ class QueueManager:
         """Mark completed, unless the policy blocks a dangerous pickle that the scan found."""
         record = self.state.snapshot()["items"].get(item_id) or {}
         policy = get_policy(self.state.settings())
-        if record.get("pickle_scan") == "dangerous" and policy.get("block_pickle") and item_id not in set(policy.get("allow_ids") or []):
+        blocks = policy.get("block_pickle") or policy.get("block_unsafe_pickle")
+        if record.get("pickle_scan") == "dangerous" and blocks and item_id not in set(policy.get("allow_ids") or []):
             detail = "The pickle scan found code that runs on load, and the policy blocks dangerous pickle files, so this download was not marked complete."
             self.state.update_record(item_id, status="failed", error=detail, policy_blocked="pickle", auto_retry=False, speed_bps=0)
             self._append_logs(item_id, [detail])

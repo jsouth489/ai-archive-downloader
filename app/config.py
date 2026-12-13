@@ -61,6 +61,9 @@ DEFAULT_SETTINGS = {
     "policy": {
         "block_license_kinds": [],
         "block_pickle": False,
+        # New archives stop a download whose pickle scan finds code that runs on load.
+        # An archive saved before v9 has no such rule stored, and keeps working as it did.
+        "block_unsafe_pickle": True,
         "block_gated": False,
         "max_item_gb": None,
         "allow_ids": [],

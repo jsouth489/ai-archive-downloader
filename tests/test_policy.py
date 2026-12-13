@@ -114,3 +114,17 @@ def test_routes(tmp_path, monkeypatch):
         assert check["allowed"] == [small["id"]] and check["blocked"][0]["id"] == big["id"]
         assert client.post("/api/policy/check", json={"item_ids": ["no-such-item"]}, headers=AUTH).status_code == 404
         assert client.get("/api/policy").status_code in (401, 403)
+
+
+def test_a_client_that_omits_the_unsafe_pickle_rule_leaves_it_as_it_is(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from tests.conftest import AUTH, make_config
+
+    client = TestClient(create_app(make_config(tmp_path)))
+    assert client.get("/api/policy", headers=AUTH).json()["policy"]["block_unsafe_pickle"] is True
+    saved = client.put("/api/policy", json={"policy": {"block_gated": True}}, headers=AUTH).json()["policy"]
+    assert saved["block_unsafe_pickle"] is True and saved["block_gated"] is True
+    off = client.put("/api/policy", json={"policy": {"block_unsafe_pickle": False}}, headers=AUTH).json()["policy"]
+    assert off["block_unsafe_pickle"] is False
