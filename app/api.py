@@ -79,6 +79,7 @@ class SettingsIn(BaseModel):
     team_session_hours: int | None = None
     wheel_python: str | None = None
     wheel_platform: str | None = None
+    scrub_interval_hours: int | None = None
 
 
 class CaptureIn(BaseModel):
@@ -255,6 +256,9 @@ def _validate_settings(values: dict) -> None:
     if "drift_check_hours" in values and not 0 <= int(values["drift_check_hours"]) <= 168:
         raise HTTPException(400, "Upstream check interval must be from 0 to 168 hours (0 turns it off).")
     from app.wheels import PLATFORMS, PYTHONS
+
+    if "scrub_interval_hours" in values and not 0 <= int(values["scrub_interval_hours"]) <= 2160:
+        raise HTTPException(400, "Archive check interval must be from 0 to 2160 hours (0 turns it off).")
 
     if "wheel_python" in values and values["wheel_python"] not in PYTHONS:
         raise HTTPException(400, "Wheel Python version must be one of " + ", ".join(PYTHONS) + ".")

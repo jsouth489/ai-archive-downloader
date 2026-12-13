@@ -152,6 +152,7 @@ function showTab(name, keepHash) {
     }
   }
   if (name === "integrity" && typeof loadDriftWatch === "function") loadDriftWatch();
+  if (name === "integrity" && typeof loadScrub === "function") loadScrub();
   if (typeof onViewShown === "function") onViewShown(name);
 }
 
@@ -803,6 +804,8 @@ function fillSettingsOnce() {
   if (interval && settings.updates_interval_hours) interval.value = settings.updates_interval_hours;
   const driftHours = document.getElementById("drift-check-hours");
   if (driftHours && settings.drift_check_hours != null) driftHours.value = settings.drift_check_hours;
+  const scrubHours = document.getElementById("scrub-interval-hours");
+  if (scrubHours && settings.scrub_interval_hours != null) scrubHours.value = settings.scrub_interval_hours;
   const agentQueue = document.getElementById("agent-queue-enabled");
   if (agentQueue) agentQueue.checked = !!settings.agent_queue_enabled;
   const autoVerify = document.getElementById("auto-verify-checksums");
@@ -1255,6 +1258,7 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     updates_enabled: document.getElementById("updates-enabled").checked,
     updates_interval_hours: Number(document.getElementById("updates-interval").value),
     drift_check_hours: Number(document.getElementById("drift-check-hours").value),
+    scrub_interval_hours: Number(document.getElementById("scrub-interval-hours").value),
     agent_queue_enabled: document.getElementById("agent-queue-enabled").checked,
     auto_verify_checksums: document.getElementById("auto-verify-checksums").checked,
     second_opinion_verify: document.getElementById("second-opinion-verify").checked,
@@ -1411,6 +1415,34 @@ async function loadDriftWatch() {
     line.textContent = err.message;
   }
 }
+function describeScrub(status) {
+  const parts = [];
+  if (!status.enabled) parts.push("Scheduled archive checks are off.");
+  if (status.last_run_at) parts.push("Last checked " + new Date(status.last_run_at).toLocaleString() + (status.last_path ? ", up to " + status.last_path : "") + ".");
+  else parts.push("No archive check has run yet.");
+  parts.push((status.mismatches || []).length + " changed or missing files in this pass.");
+  if (status.offline) parts.push("The archive folder could not be reached, so the check will pick up from the same file next time.");
+  if (status.next_run_at) parts.push("Next check " + new Date(status.next_run_at).toLocaleString() + ".");
+  return parts.join(" ");
+}
+async function loadScrub() {
+  const line = document.getElementById("scrub-status");
+  try {
+    line.textContent = describeScrub(await api("/api/scrub/status"));
+  } catch (err) {
+    line.textContent = err.message;
+  }
+}
+document.getElementById("scrub-run").addEventListener("click", async () => {
+  const line = document.getElementById("scrub-status");
+  line.textContent = "Checking archived files...";
+  try {
+    line.textContent = describeScrub(await api("/api/scrub/run", { method: "POST" }));
+    refreshSoon();
+  } catch (err) {
+    line.textContent = err.message;
+  }
+});
 document.getElementById("drift-watch-run").addEventListener("click", async () => {
   const line = document.getElementById("drift-watch-status");
   line.textContent = "Checking upstream...";

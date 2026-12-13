@@ -116,6 +116,14 @@ def register(app: FastAPI) -> None:
     def drift_watch_status():
         return app.state.drift.status()
 
+    @app.get("/api/scrub/status")
+    def scrub_status():
+        return app.state.scrub.status()
+
+    @app.post("/api/scrub/run")
+    def scrub_run(max_files: int = 25):
+        return app.state.scrub.run_batch(max(1, min(int(max_files), 500)))
+
     @app.post("/api/drift-watch/run")
     def drift_watch_run():
         return app.state.drift.run_once()

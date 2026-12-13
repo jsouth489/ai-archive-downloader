@@ -29,6 +29,7 @@ from app.notifications import NotificationCenter
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
 from app.runtimes import Runtimes
+from app.scrub import Scrubber
 from app.search_index import SearchIndex
 from app.second_opinion import run_second_opinion
 from app.security import LocalGuard, build_allowed_hosts, new_api_token
@@ -84,6 +85,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         queue.notifications,
         config.data_dir,
     )
+    scrubber = Scrubber(state, lambda: catalog.all_items(custom.items()), queue.notifications, config.data_dir)
     agent = AgentAccess(config.data_dir, local_url(config.host, config.port), state.settings)
     updater = config.updater or CatalogUpdater(fetch=config.update_fetch)
     update_watch = UpdateWatch(
@@ -101,12 +103,14 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         if config.autostart:
             queue.start_background()
             drift.start_background()
+            scrubber.start_background()
             update_watch.start_background()
         if config.open_browser:
             url = f"http://{config.host}:{config.port}"
             threading.Timer(0.8, lambda: webbrowser.open(url)).start()
         yield
         drift.shutdown()
+        scrubber.shutdown()
         update_watch.shutdown()
         agent.close()
         queue.shutdown()
@@ -137,6 +141,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.hf_whoami = config.hf_whoami
     app.state.meta = meta
     app.state.drift = drift
+    app.state.scrub = scrubber
     app.state.agent = agent
     app.state.runtimes = Runtimes(config.data_dir, lambda: state.base_dir, state.settings)
     app.state.team = TeamService(config.data_dir, settings=state.settings)

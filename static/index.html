@@ -471,6 +471,14 @@
               <p id="drift-watch-status" data-testid="drift-watch-status" class="meta" role="status"></p>
             </div>
             <div class="card">
+              <h3>Archive health check</h3>
+              <p class="help">On a schedule the app re-reads archived files one at a time and compares each hash with the last exported manifest. A changed or missing file is reported. Nothing is deleted or downloaded again. Set how often in Settings, under Checks.</p>
+              <div class="row">
+                <button type="button" class="primary" id="scrub-run" data-testid="scrub-run" data-role-min="operator">Check a batch now</button>
+              </div>
+              <p id="scrub-status" data-testid="scrub-status" class="meta" role="status"></p>
+            </div>
+            <div class="card">
               <h3>New model alerts</h3>
               <p class="help">Looks for new catalog entries and new upstream releases on a schedule. Turn it on in Settings, under Checks.</p>
               <div class="row">
@@ -671,6 +679,9 @@
               </label>
               <label>Check upstream for changes every (hours, 0 is off)
                 <input id="drift-check-hours" data-testid="drift-check-hours" type="number" min="0" max="168" value="24">
+              </label>
+              <label>Re-check archived files every (hours, 0 is off)
+                <input id="scrub-interval-hours" data-testid="scrub-interval-hours" type="number" min="0" max="2160" value="168">
               </label>
               <label class="check"><input id="updates-enabled" data-testid="updates-enabled" type="checkbox"> Auto-check for new models and updates</label>
               <label>Update interval hours

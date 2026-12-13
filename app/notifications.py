@@ -223,6 +223,10 @@ def _copy(event: str, detail: dict) -> tuple[str, str]:
     if event == "check_warning":
         name = detail.get("name") or detail.get("item_id") or "item"
         return "Offline AI Archive", f"The two checksum checks disagree for {name}. Look at it before you rely on it."
+    if event == "scrub_mismatch":
+        name = detail.get("name") or detail.get("item_id") or "item"
+        what = "is missing" if detail.get("result") == "missing" else "no longer matches its recorded hash"
+        return "Offline AI Archive", f"Archive check: a file in {name} {what} ({detail.get('path') or 'unknown file'}). Nothing was deleted or downloaded."
     if event == "upstream_changed":
         names = [str(name) for name in detail.get("names") or []]
         count = int(detail.get("count") or len(names) or 1)
