@@ -18,6 +18,7 @@ import os
 import sys
 from pathlib import Path
 
+from app import __version__ as SERVER_VERSION
 from app.catalog import Catalog, item_status
 from app.config import ROOT
 from app.manifest import MANIFEST_NAME
@@ -27,7 +28,6 @@ from app.signing import verify_signature
 from app.util import read_json
 
 SERVER_NAME = "offline-ai-archive"
-SERVER_VERSION = "1.0.0"
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_LIMIT = 200
 

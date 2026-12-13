@@ -1,6 +1,6 @@
 [project]
 name = "offline-ai-archive"
-version = "1.0.0"
+version = "5.0.0"
 description = "Local download manager for an offline AI model and tool archive."
 license = { text = "MIT" }
 requires-python = ">=3.11"
