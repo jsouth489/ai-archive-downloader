@@ -80,8 +80,12 @@ function flash(message) {
   node.textContent = message;
 }
 
+const ARCHIVE_TOKEN = (document.querySelector('meta[name="archive-token"]') || {}).content || "";
+
 async function api(path, options) {
-  const response = await fetch(path, options);
+  const opts = Object.assign({}, options || {});
+  opts.headers = Object.assign({}, opts.headers || {}, { "X-Archive-Token": ARCHIVE_TOKEN });
+  const response = await fetch(path, opts);
   const text = await response.text();
   let body = null;
   if (text) {
@@ -667,6 +671,11 @@ function fillSettingsOnce() {
   if (command) command.value = settings.post_queue_command || "";
   const commandOn = document.getElementById("post-queue-command-enabled");
   if (commandOn) commandOn.checked = !!settings.post_queue_command_enabled;
+  const commandLocked = !!(state.meta && state.meta.post_queue_command_allowed === false);
+  if (command) command.disabled = commandLocked;
+  if (commandOn) commandOn.disabled = commandLocked;
+  const commandLock = document.getElementById("post-queue-command-lock");
+  if (commandLock) commandLock.hidden = !commandLocked;
   const token = document.getElementById("token-status");
   token.textContent = state.snapshot.token_set ? "A token is set in memory." : "No token in memory.";
   state.settingsReady = true;

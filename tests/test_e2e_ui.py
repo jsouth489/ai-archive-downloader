@@ -6,7 +6,7 @@ import pytest
 import uvicorn
 
 from app.main import create_app
-from tests.conftest import make_config
+from tests.conftest import AUTH, make_config
 from tests.hub import Hub
 
 pytest.importorskip("playwright.sync_api")
@@ -122,7 +122,7 @@ def test_filters_packs_queue_and_prereqs(page):
     tab.get_by_test_id("pack-category").select_option("interface_ui")
     expect(tab.get_by_test_id("pack-list").get_by_text("Kimi K3.1 Pro")).to_have_count(0)
     tab.get_by_test_id("pack-category").select_option("all")
-    packs = tab.request.get(ui["base"] + "/api/packs").json()["packs"]
+    packs = tab.request.get(ui["base"] + "/api/packs", headers=AUTH).json()["packs"]
     pack = next(row for row in packs if "serving code" in row["title"].lower())
     tab.get_by_test_id(f"space-pack-{pack['id']}").click()
     expect(tab.get_by_test_id("space-result")).to_contain_text("Free space")
@@ -133,10 +133,10 @@ def test_filters_packs_queue_and_prereqs(page):
     expect(tab.get_by_test_id("queue-list")).to_contain_text("Paused")
     tab.get_by_test_id("resume-all").click()
     expect(tab.get_by_test_id("queue-list")).to_contain_text("Downloading", timeout=10000)
-    snap = tab.request.get(ui["base"] + "/api/snapshot").json()
+    snap = tab.request.get(ui["base"] + "/api/snapshot", headers=AUTH).json()
     last = snap["queue"][-1]["id"]
     tab.locator(f'[data-action="top"][data-id="{last}"]').click()
-    moved = tab.request.get(ui["base"] + "/api/snapshot").json()
+    moved = tab.request.get(ui["base"] + "/api/snapshot", headers=AUTH).json()
     assert moved["queue"][0]["id"] == last
     tab.locator("[data-action='cancel']").first.click()
     expect(tab.get_by_test_id("queue-list")).to_contain_text("Cancelled")
@@ -153,7 +153,7 @@ def test_settings_manual_and_hashes(page):
     tab.get_by_test_id("schedule-end").fill("7")
     tab.get_by_test_id("save-settings").click()
     expect(tab.get_by_test_id("settings-status")).to_contain_text("Saved")
-    settings = tab.request.get(ui["base"] + "/api/snapshot").json()["settings"]
+    settings = tab.request.get(ui["base"] + "/api/snapshot", headers=AUTH).json()["settings"]
     assert settings["max_concurrent"] == 3
     assert settings["throttle_enabled"] is True
     assert settings["schedule_start_hour"] == 22
@@ -163,7 +163,7 @@ def test_settings_manual_and_hashes(page):
     tab.get_by_test_id("export-state").click()
     expect(tab.get_by_test_id("export-status")).to_contain_text("Export ready")
     tab.get_by_test_id("tab-manual").click()
-    manual = tab.request.get(ui["base"] + "/api/manual").json()["items"]
+    manual = tab.request.get(ui["base"] + "/api/manual", headers=AUTH).json()["items"]
     studio = next(item for item in manual if item["name"].startswith("LM Studio"))
     with tab.expect_response(lambda response: "/api/manual/" in response.url and response.request.method == "POST") as manual_response:
         tab.get_by_test_id(f"manual-{studio['id']}").check()
@@ -195,7 +195,7 @@ def test_settings_manual_and_hashes(page):
     expect(tab.get_by_test_id("hf-token-link")).to_have_attribute("href", "https://huggingface.co/settings/tokens")
     expect(tab.get_by_test_id("gated-list")).to_contain_text("LTX-2.5")
     tab.get_by_test_id("tab-packs").click()
-    kimi = next(row for row in tab.request.get(ui["base"] + "/api/packs").json()["packs"] if "Kimi" in row["title"])
+    kimi = next(row for row in tab.request.get(ui["base"] + "/api/packs", headers=AUTH).json()["packs"] if "Kimi" in row["title"])
     tab.get_by_test_id(f"inspect-pack-{kimi['id']}").click()
     expect(tab.get_by_test_id("pack-modal")).to_be_visible()
     expect(tab.get_by_test_id("pack-modal-body")).to_contain_text("Kimi")
@@ -239,7 +239,7 @@ def test_add_repo_inspect_save_queue_edit_delete(page):
     tab.locator("[data-testid^=custom-delete-]").first.click()
     tab.locator("[data-testid^=custom-delete-confirm-]").click()
     expect(tab.get_by_test_id("custom-item-list")).to_contain_text("No custom repos")
-    items = tab.request.get(ui["base"] + "/api/items?q=Demo%20GGUF").json()
+    items = tab.request.get(ui["base"] + "/api/items?q=Demo%20GGUF", headers=AUTH).json()
     assert items["count"] == 0
 
 
@@ -252,7 +252,7 @@ def test_v4_settings_revisions_manifest_and_batch(page):
     tab.get_by_test_id("desktop-notifications").check()
     tab.get_by_test_id("save-settings").click()
     expect(tab.get_by_test_id("settings-status")).to_contain_text("Saved")
-    settings = tab.request.get(ui["base"] + "/api/snapshot").json()["settings"]
+    settings = tab.request.get(ui["base"] + "/api/snapshot", headers=AUTH).json()["settings"]
     assert settings["auto_verify_checksums"] is True
     assert settings["checksum_max_retries"] == 4
     assert settings["post_queue_hook"] == "webhook_only"
@@ -263,11 +263,11 @@ def test_v4_settings_revisions_manifest_and_batch(page):
     expect(tab.get_by_test_id("queue-verify-line")).to_contain_text("4")
     tab.get_by_test_id("shutdown-armed").check()
     expect(tab.get_by_test_id("shutdown-armed")).to_be_checked()
-    armed = tab.request.get(ui["base"] + "/api/snapshot").json()["settings"]["shutdown_armed"]
+    armed = tab.request.get(ui["base"] + "/api/snapshot", headers=AUTH).json()["settings"]["shutdown_armed"]
     assert armed is True
     tab.get_by_test_id("tab-packs").click()
-    catalog = {row["id"]: row for row in tab.request.get(ui["base"] + "/api/items").json()["items"]}
-    packs = tab.request.get(ui["base"] + "/api/packs").json()["packs"]
+    catalog = {row["id"]: row for row in tab.request.get(ui["base"] + "/api/items", headers=AUTH).json()["items"]}
+    packs = tab.request.get(ui["base"] + "/api/packs", headers=AUTH).json()["packs"]
     methods = {"hf_snapshot", "hf_files", "git", "docker"}
     pack = next(row for row in packs if any(catalog.get(item_id, {}).get("method") in methods for item_id in row.get("item_ids") or []))
     target = next(item_id for item_id in pack["item_ids"] if catalog.get(item_id, {}).get("method") in methods)
@@ -454,7 +454,7 @@ def test_filters_tabs_and_modals(page):
     expect(tab.get_by_test_id("pack-list").locator("article").first).to_be_visible()
     tab.get_by_test_id("clear-pack-filters").click()
     expect(tab.get_by_test_id("pack-maker")).to_have_value("all")
-    packs = tab.request.get(ui["base"] + "/api/packs").json()["packs"]
+    packs = tab.request.get(ui["base"] + "/api/packs", headers=AUTH).json()["packs"]
     tab.get_by_test_id(f"inspect-pack-{packs[0]['id']}").click()
     expect(tab.get_by_test_id("pack-modal")).to_be_visible()
     tab.get_by_test_id("pack-modal-close").click()

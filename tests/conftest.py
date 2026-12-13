@@ -37,6 +37,10 @@ def prereq_runner(argv):
     return (0, "ok", "")
 
 
+TEST_TOKEN = "test-archive-token"
+AUTH = {"X-Archive-Token": TEST_TOKEN}
+
+
 def make_config(tmp_path: Path, **kwargs) -> AppConfig:
     data = tmp_path / "data"
     data.mkdir(exist_ok=True)
@@ -60,6 +64,8 @@ def make_config(tmp_path: Path, **kwargs) -> AppConfig:
         downloader=kwargs.pop("downloader", None),
         prereq_runner=kwargs.pop("prereq_runner", prereq_runner),
         settings=settings,
+        allowed_hosts=kwargs.pop("allowed_hosts", ("testserver",)),
+        api_token=kwargs.pop("api_token", TEST_TOKEN),
         **kwargs,
     )
 
@@ -81,5 +87,5 @@ def app(tmp_path, clock, disk):
 
 @pytest.fixture
 def client(app):
-    with TestClient(app) as test_client:
+    with TestClient(app, headers=AUTH) as test_client:
         yield test_client

@@ -22,7 +22,9 @@ from app.metadata import MetadataService
 from app.notifications import NotificationCenter
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
+from app.security import LocalGuard, build_allowed_hosts, new_api_token
 from app.state import StateStore
+from app.util import read_json
 
 
 def create_app(config: AppConfig | None = None) -> FastAPI:
@@ -33,6 +35,10 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     state = StateStore(config.base_dir, started)
     if config.settings:
         state.update_settings(config.settings)
+    stored = read_json(config.user_config_path) or {}
+    if state.settings().get("post_queue_command_enabled") and stored.get("allow_post_queue_command") is not True:
+        # The custom command only runs when this computer's own config allows it.
+        state.update_settings({"post_queue_command_enabled": False})
     custom = CustomStore(config.custom_path, config.base_dir)
     clock = config.clock or SystemClock()
     disk = config.disk or SystemDisk()
@@ -67,7 +73,14 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         queue.shutdown()
 
     app = FastAPI(title="Offline AI Archive", lifespan=lifespan)
+    api_token = config.api_token or new_api_token()
+    app.add_middleware(
+        LocalGuard,
+        allowed_hosts=build_allowed_hosts(config.host, config.allowed_hosts),
+        token=api_token,
+    )
     app.state.config = config
+    app.state.api_token = api_token
     app.state.catalog = catalog
     app.state.tokens = tokens
     app.state.state = state

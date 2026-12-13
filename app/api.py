@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 
@@ -31,7 +31,8 @@ from app.hashing import generate_sums, verify_sums
 from app.metadata import MetadataError
 from app.paths import join_path, resolve_under
 from app.queue_manager import QueueError, SpaceRequired
-from app.util import atomic_write_json, license_group
+from app.security import inject_token
+from app.util import atomic_write_json, license_group, read_json
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
@@ -170,7 +171,8 @@ def register_routes(app: FastAPI) -> None:
 
     @app.get("/")
     def index():
-        return FileResponse(STATIC / "index.html")
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
+        return HTMLResponse(inject_token(html, app.state.api_token), headers={"Cache-Control": "no-store"})
 
     @app.get("/favicon.ico")
     def favicon():
@@ -195,6 +197,7 @@ def register_routes(app: FastAPI) -> None:
             "categories": [{"id": key, "label": label, "pill": pill} for key, label, pill in CATEGORIES],
             "sections": [{"id": key, "label": label} for key, label in SECTIONS],
             "setup": catalog.data.get("setup_powershell"),
+            "post_queue_command_allowed": _command_allowed(app),
         }
 
     @app.get("/api/snapshot")
@@ -468,6 +471,7 @@ def register_routes(app: FastAPI) -> None:
     def save_settings(body: SettingsIn):
         values = body.model_dump(exclude_none=True)
         _validate_settings(values)
+        _guard_command_settings(app, values)
         return {"settings": app.state.queue.update_settings(values)}
 
     @app.post("/api/base-dir")
@@ -477,7 +481,9 @@ def register_routes(app: FastAPI) -> None:
             raise HTTPException(400, "Enter a folder path.")
         app.state.state.set_base(path)
         app.state.custom.set_base(path)
-        atomic_write_json(app.state.config.user_config_path, {"base_dir": path})
+        stored = read_json(app.state.config.user_config_path) or {}
+        stored["base_dir"] = path
+        atomic_write_json(app.state.config.user_config_path, stored)
         return {"base_dir": path, "warning": app.state.state.warning}
 
     @app.post("/api/auth/token")
@@ -622,6 +628,7 @@ def register_routes(app: FastAPI) -> None:
         if isinstance(payload.get("settings"), dict):
             values = {key: value for key, value in payload["settings"].items() if key in state.settings()}
             _validate_settings(values)
+            _guard_command_settings(app, values)
             app.state.queue.update_settings(values)
         if isinstance(payload.get("manual_checks"), dict):
             state.data["manual_checks"] = {str(key): bool(value) for key, value in payload["manual_checks"].items()}
@@ -636,11 +643,17 @@ def register_routes(app: FastAPI) -> None:
                     if key in record:
                         current[key] = record[key]
         custom_payload = payload.get("custom_items")
+        rejected: list[dict] = []
         if isinstance(custom_payload, dict):
             existing = {item["id"]: item for item in app.state.custom.items()}
             for item in custom_payload.get("items") or []:
-                if isinstance(item, dict) and item.get("id") and item.get("custom"):
-                    existing[item["id"]] = item
+                if not (isinstance(item, dict) and item.get("id") and item.get("custom")):
+                    continue
+                problem = _imported_item_problem(item)
+                if problem:
+                    rejected.append({"id": str(item.get("id")), "name": str(item.get("name") or ""), "reason": problem})
+                    continue
+                existing[item["id"]] = item
             app.state.custom.data["items"] = list(existing.values())
             known_packs = {pack["id"]: pack for pack in app.state.custom.packs()}
             for pack in custom_payload.get("packs") or []:
@@ -649,7 +662,7 @@ def register_routes(app: FastAPI) -> None:
             app.state.custom.data["packs"] = list(known_packs.values())
             app.state.custom.save()
         state.save()
-        return {"ok": True}
+        return {"ok": True, "rejected": rejected, "rejected_count": len(rejected)}
 
     @app.post("/api/presets")
     def save_preset(body: PresetIn):
@@ -990,6 +1003,9 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
     src = body.src.strip()
     if body.method in {"hf_snapshot", "hf_files", "git"} and not src:
         raise HTTPException(400, "A repo id is required.")
+    problem = _argument_problem(src, body.download_url, body.include)
+    if problem:
+        raise HTTPException(400, problem)
     if body.method == "http" and not (body.download_url or src).startswith(("http://", "https://")):
         raise HTTPException(400, "A direct http(s) file URL is required.")
     from app.categories import CATEGORY_IDS
@@ -1037,13 +1053,84 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
 
 
 def _open_path(path: str) -> tuple[bool, str]:
+    """Show a folder in the file manager. Never runs or opens a file itself."""
     try:
+        target = Path(path)
+        select = target.is_file()
+        folder = str(target.parent if select else target)
         if sys.platform == "win32":
-            os.startfile(path)  # type: ignore[attr-defined]
+            argv = ["explorer", f"/select,{target}"] if select else ["explorer", folder]
         elif sys.platform == "darwin":
-            subprocess.Popen(["open", path])  # noqa: S603
+            argv = ["open", "-R", str(target)] if select else ["open", folder]
         else:
-            subprocess.Popen(["xdg-open", path])  # noqa: S603
-        return True, path
+            argv = ["xdg-open", folder]
+        subprocess.Popen(argv)  # noqa: S603
+        return True, folder
     except Exception as exc:  # noqa: BLE001
         return False, str(exc)
+
+
+def _command_allowed(app: FastAPI) -> bool:
+    """The custom post-queue command can only be turned on from this computer.
+
+    Set "allow_post_queue_command": true in data/user_config.json to unlock it.
+    """
+    stored = read_json(app.state.config.user_config_path) or {}
+    return stored.get("allow_post_queue_command") is True
+
+
+def _guard_command_settings(app: FastAPI, values: dict) -> None:
+    if _command_allowed(app):
+        return
+    current = app.state.state.settings()
+    if values.get("post_queue_command_enabled") and not current.get("post_queue_command_enabled"):
+        raise HTTPException(
+            403,
+            'The custom command is locked. Add "allow_post_queue_command": true to data/user_config.json on this computer to unlock it.',
+        )
+    if "post_queue_command" in values and (values["post_queue_command"] or "") != (current.get("post_queue_command") or ""):
+        raise HTTPException(
+            403,
+            'The custom command is locked. Add "allow_post_queue_command": true to data/user_config.json on this computer to unlock it.',
+        )
+
+
+def _argument_problem(src: str, download_url: str | None, include: list[str]) -> str | None:
+    """Catch values that a command-line tool would read as an option."""
+    if src.startswith("-") or any(ch.isspace() for ch in src):
+        return "The repo id or URL cannot start with a dash or contain spaces."
+    if download_url and (download_url.startswith("-") or any(ch.isspace() for ch in download_url)):
+        return "The download URL cannot start with a dash or contain spaces."
+    for pattern in include or []:
+        if not isinstance(pattern, str) or pattern.startswith("-") or "\n" in pattern:
+            return "File patterns cannot start with a dash."
+    return None
+
+
+def _imported_item_problem(item: dict) -> str | None:
+    """Apply the same checks to an imported custom item that a new one gets."""
+    from app.categories import CATEGORY_IDS
+
+    method = item.get("method")
+    if method not in ALLOWED_METHODS:
+        return "Method must be a Hugging Face snapshot, Hugging Face files, git, or http."
+    if item.get("tier", "opt") not in ALLOWED_TIERS:
+        return "Tier must be core, crown, or opt."
+    if item.get("category", "custom") not in CATEGORY_IDS:
+        return "Unknown category."
+    src = str(item.get("src") or "").strip()
+    url = item.get("download_url")
+    if method in {"hf_snapshot", "hf_files", "git"} and not src:
+        return "A repo id is required."
+    if method == "http" and not str(url or src).startswith(("http://", "https://")):
+        return "A direct http(s) file URL is required."
+    include = item.get("include") or []
+    if not isinstance(include, list):
+        return "File patterns must be a list."
+    problem = _argument_problem(src, str(url) if url else None, include)
+    if problem:
+        return problem
+    relpath = str(item.get("relpath") or "")
+    if relpath.startswith(("/", "\\")) or ".." in relpath.replace("\\", "/").split("/") or ":" in relpath:
+        return "The item's folder must stay inside the archive."
+    return None

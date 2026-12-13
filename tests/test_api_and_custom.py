@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app.custom_items import CustomStore
 from app.main import create_app
 from app.metadata import parse_repo_input
-from tests.conftest import make_config
+from tests.conftest import AUTH, make_config
 from tests.hub import FILE_BYTES, Hub
 
 SECRET = "super-secret-token-xyz"
@@ -87,7 +87,7 @@ def test_add_repo_inspect_save_queue_edit_delete(tmp_path, clock, disk):
                 fake_polls=2,
             )
         )
-        with TestClient(app) as client:
+        with TestClient(app, headers=AUTH) as client:
             missing = client.post("/api/custom/inspect", json={"query": "missing/nope"})
             assert missing.status_code == 400
             client.post("/api/auth/token", json={"token": SECRET})

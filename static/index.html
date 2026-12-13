@@ -325,6 +325,7 @@
           <input id="post-queue-command" data-testid="post-queue-command" type="text" placeholder="optional command, one line">
         </label>
         <label class="check"><input id="post-queue-command-enabled" data-testid="post-queue-command-enabled" type="checkbox"> Enable custom command</label>
+        <p class="help" id="post-queue-command-lock" data-testid="post-queue-command-lock" hidden>The custom command is locked. To unlock it, add "allow_post_queue_command": true to data/user_config.json on this computer and restart the app.</p>
       </div>
       <button type="button" id="save-settings" data-testid="save-settings">Save settings</button>
       <p id="settings-status" data-testid="settings-status"></p>

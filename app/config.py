@@ -63,6 +63,8 @@ class AppConfig:
     updater: object | None = None
     hf_whoami: object | None = None
     settings: dict = field(default_factory=lambda: dict(DEFAULT_SETTINGS))
+    allowed_hosts: tuple[str, ...] = ()
+    api_token: str | None = None
 
     @classmethod
     def from_env(cls) -> "AppConfig":

@@ -86,14 +86,22 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
     )
 
 
+def safe_arg(value: str | None, what: str) -> str:
+    """Refuse values that a command-line tool would read as an option."""
+    text = value or ""
+    if not text or text.startswith("-") or any(ch in text for ch in "\r\n\0"):
+        raise ValueError(f"Refusing an unsafe {what}: {text[:60]!r}")
+    return text
+
+
 def hf_argv(spec: DownloadSpec) -> list[str]:
-    argv = ["hf", "download", spec.repo_id or ""]
+    argv = ["hf", "download", safe_arg(spec.repo_id, "repo id")]
     for pattern in spec.include:
         argv.extend(["--include", pattern])
     for pattern in spec.exclude:
         argv.extend(["--exclude", pattern])
     if spec.revision:
-        argv.extend(["--revision", spec.revision])
+        argv.extend(["--revision", safe_arg(spec.revision, "revision")])
     argv.extend(["--local-dir", spec.dest])
     return argv
 
@@ -102,7 +110,7 @@ def git_argv(spec: DownloadSpec) -> list[str]:
     git_dir = Path(spec.dest) / ".git"
     if git_dir.exists():
         return ["git", "-C", spec.dest, "pull", "--ff-only"]
-    return ["git", "clone", spec.git_url or "", spec.dest]
+    return ["git", "clone", "--", safe_arg(spec.git_url, "git URL"), spec.dest]
 
 
 def curl_argv(spec: DownloadSpec, limit_bps: float) -> list[str]:
@@ -111,7 +119,7 @@ def curl_argv(spec: DownloadSpec, limit_bps: float) -> list[str]:
     if limit_bps and limit_bps > 0:
         kilobytes = max(1, int(limit_bps / 1024))
         argv.extend(["--limit-rate", f"{kilobytes}K"])
-    argv.append(spec.url or "")
+    argv.extend(["--", safe_arg(spec.url, "download URL")])
     return argv
 
 
@@ -535,11 +543,11 @@ class GitCheckoutHandle(Handle):
         else:
             self.phase = "clone"
             self.logs.append(f"git clone {spec.git_url}")
-            self.proc = runner.start(["git", "clone", spec.git_url or "", spec.dest], env)
+            self.proc = runner.start(["git", "clone", "--", safe_arg(spec.git_url, "git URL"), spec.dest], env)
 
     def _start_checkout(self) -> None:
         self.logs.append(f"git checkout {self.spec.revision}")
-        self.proc = self.runner.start(["git", "-C", self.spec.dest, "checkout", self.spec.revision or ""], self.env)
+        self.proc = self.runner.start(["git", "-C", self.spec.dest, "checkout", "--detach", safe_arg(self.spec.revision, "revision")], self.env)
 
     def pause(self) -> None:
         self.control.pause.set()
@@ -578,7 +586,7 @@ class DockerHandle(Handle):
         self.phase = "pull"
         self.ref = docker_pull_ref(spec)
         self.logs = [f"docker pull {self.ref}"]
-        self.proc = runner.start(["docker", "pull", self.ref], env)
+        self.proc = runner.start(["docker", "pull", safe_arg(self.ref, "image reference")], env)
 
     def pause(self) -> None:
         self.control.pause.set()

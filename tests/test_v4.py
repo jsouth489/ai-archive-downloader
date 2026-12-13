@@ -12,7 +12,7 @@ from app.main import ROOT, create_app
 from app.manifest import export_manifest, verify_manifest
 from app.notifications import desktop_argv, shutdown_argv
 from app.revisions import resolve_local_revision
-from tests.conftest import make_config
+from tests.conftest import AUTH, make_config
 from tests.hub import Hub
 
 STUB = b"offline-ai-archive\n"
@@ -159,7 +159,7 @@ def test_pin_unpin_and_drift_do_not_overwrite_the_archive_sha(tmp_path, clock, d
 
     app = create_app(make_config(tmp_path, clock=clock, disk=disk, checksum_fetch=fetch))
     item = next(row for row in app.state.catalog.items.values() if row["src"] == "Qwen/Qwen4-35B-A3B")
-    with TestClient(app) as client:
+    with TestClient(app, headers=AUTH) as client:
         missing = client.post(f"/api/items/{item['id']}/pin-revision", json={"pinned": True, "revision": "nope"})
         assert missing.status_code == 400
         pinned = client.post(f"/api/items/{item['id']}/pin-revision", json={"pinned": True, "revision": PIN})
@@ -215,7 +215,7 @@ def test_manifest_export_and_offline_verify(tmp_path, clock, disk, monkeypatch):
     target = folder / "weights.bin"
     target.write_bytes(b"qwen-weights")
     app.state.state.update_record(item["id"], pinned_revision=PIN, resolved_revision=UPSTREAM)
-    with TestClient(app) as client:
+    with TestClient(app, headers=AUTH) as client:
         exported = client.post("/api/manifest/export")
         assert exported.status_code == 200
         body = exported.json()
@@ -251,12 +251,14 @@ def test_manifest_export_and_offline_verify(tmp_path, clock, disk, monkeypatch):
 
 
 def test_notifications_webhook_and_armed_hook(tmp_path, clock, disk):
-    app = create_app(make_config(tmp_path, clock=clock, disk=disk, fake_polls=1, settings={"auto_verify_checksums": False, "min_free_gb": 20}))
+    config = make_config(tmp_path, clock=clock, disk=disk, fake_polls=1, settings={"auto_verify_checksums": False, "min_free_gb": 20})
+    config.user_config_path.write_text('{"allow_post_queue_command": true}', encoding="utf-8")
+    app = create_app(config)
     calls = []
     posts = []
     app.state.notifications.runner = lambda argv: calls.append(list(argv)) or 0
     app.state.notifications.poster = lambda url, payload: posts.append((url, payload)) or 204
-    with TestClient(app) as client:
+    with TestClient(app, headers=AUTH) as client:
         saved = client.post(
             "/api/settings",
             json={
@@ -347,7 +349,7 @@ def test_batch_import_classifies_lines(tmp_path, clock, disk):
             )
         )
         text = "acme/demo-gguf\nnot a repo\nacme/demo-gguf\nhttps://github.com/acme/tool\nQwen/Qwen4-35B-A3B\n"
-        with TestClient(app) as client:
+        with TestClient(app, headers=AUTH) as client:
             inspected = client.post("/api/custom/batch-inspect", json={"text": text})
             assert inspected.status_code == 200
             rows = inspected.json()["lines"]
