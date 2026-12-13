@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=13">
+  <link rel="stylesheet" href="/static/styles.css?v=14">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the main content</a>
@@ -73,6 +73,10 @@
         </div>
       </header>
 
+      <div id="connection-banner" class="banner bad" data-testid="connection-banner" role="alert" hidden>
+        <span id="connection-text" data-testid="connection-text"></span>
+        <button type="button" id="connection-reload" data-testid="connection-reload">Reload Page</button>
+      </div>
       <div id="folder-banner" class="banner" data-testid="folder-banner" hidden>
         <strong>Choose where downloads go.</strong>
         Pick a local folder or a NAS share. Nothing downloads, and nothing is written to disk, until you do.
@@ -1081,6 +1085,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=14"></script>
 </body>
 </html>

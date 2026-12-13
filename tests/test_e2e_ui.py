@@ -389,8 +389,8 @@ def test_filters_tabs_and_modals(page):
     tab, _errors, _failed, ui = page
     script = tab.locator("script[src*='app.js']").get_attribute("src")
     style = tab.locator("link[href*='styles.css']").get_attribute("href")
-    assert script and "v=13" in script
-    assert style and "v=13" in style
+    assert script and "v=14" in script
+    assert style and "v=14" in style
 
     tab.get_by_test_id("tab-catalog").click()
     expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 289 of 289")

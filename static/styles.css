@@ -169,6 +169,8 @@ nav.tabs button.on { background: var(--accent-soft); color: var(--accent); font-
 main section { margin-bottom: var(--s5); }
 .add-panel, .login-pop, .installer, .drawer { padding: var(--s3); margin-bottom: var(--s3); box-shadow: var(--shadow); }
 .banner { padding: 12px var(--s3); margin-bottom: var(--s3); border-color: var(--warn); background: var(--warn-soft); }
+.banner.bad { border-color: var(--bad); background: var(--bad-soft); display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+.banner.bad[hidden] { display: none; }
 .panel-head, .row { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 .panel-head { justify-content: space-between; margin-bottom: var(--s2); }
 .panel-head h2 { min-width: 0; flex: 1; }

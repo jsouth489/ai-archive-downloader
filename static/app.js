@@ -1344,14 +1344,87 @@ async function refreshItems() {
   renderCustomList();
 }
 
-async function refreshSoon() {
-  state.snapshot = await api("/api/snapshot");
-  renderStats();
-  renderPrereqs();
-  renderPacks();
-  renderQueue();
-  renderCatalog();
-  renderManual();
+// Polling: only redraw what changed, keep the focused control focused, pause in a hidden
+// tab, and say so when the app stops answering.
+const poller = { failures: 0, lastSnapshot: "", lastCatalogKey: "", timer: null };
+
+function catalogKey(snap) {
+  const rows = (snap && snap.item_status) || {};
+  return Object.keys(rows).sort().map((id) => id + ":" + ((rows[id] && rows[id].status) || "")).join("|");
+}
+
+function keepFocus(render) {
+  const active = document.activeElement;
+  const testid = active && active.dataset ? active.dataset.testid : "";
+  const scroll = window.scrollY;
+  render();
+  if (testid && active !== document.body && !document.body.contains(active)) {
+    const again = document.querySelector('[data-testid="' + CSS.escape(testid) + '"]');
+    if (again && typeof again.focus === "function") again.focus({ preventScroll: true });
+    window.scrollTo(0, scroll);
+  }
+}
+
+function showConnection(message) {
+  const banner = document.getElementById("connection-banner");
+  if (!banner) return;
+  banner.hidden = !message;
+  document.getElementById("connection-text").textContent = message || "";
+}
+
+async function pollOnce() {
+  try {
+    await refreshSoon({ poll: true });
+    if (poller.failures) showConnection("");
+    poller.failures = 0;
+  } catch (err) {
+    poller.failures += 1;
+    if (err.status === 403 && /token/i.test(err.message || "")) {
+      showConnection("The archive app restarted, so this page lost its key. Reload the page to reconnect.");
+    } else if (poller.failures >= 2) {
+      showConnection("The archive app is not answering. It may have stopped or restarted. This page will keep trying.");
+    }
+  }
+}
+
+function schedulePoll() {
+  clearTimeout(poller.timer);
+  if (document.hidden || state.signedOut) return;
+  const rows = (state.snapshot && state.snapshot.queue) || [];
+  const busy = rows.some((row) => row.status === "downloading" || row.status === "verifying");
+  const wait = poller.failures ? Math.min(15000, 2000 * poller.failures) : busy ? 1000 : 3000;
+  poller.timer = setTimeout(async () => {
+    await pollOnce();
+    schedulePoll();
+  }, wait);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(poller.timer);
+  } else {
+    pollOnce().finally(schedulePoll);
+  }
+});
+
+async function refreshSoon(options) {
+  const poll = !!(options && options.poll);
+  const snap = await api("/api/snapshot");
+  const text = JSON.stringify(snap);
+  if (poll && text === poller.lastSnapshot) return;
+  poller.lastSnapshot = text;
+  state.snapshot = snap;
+  const key = catalogKey(snap);
+  const catalogChanged = !poll || key !== poller.lastCatalogKey;
+  poller.lastCatalogKey = key;
+  keepFocus(() => {
+    renderStats();
+    renderPrereqs();
+    renderPacks();
+    renderQueue();
+    if (catalogChanged) renderCatalog();
+    renderManual();
+  });
   fillSettingsOnce();
   if (typeof renderHome === "function") renderHome();
   const token = document.getElementById("token-status");
@@ -2486,9 +2559,7 @@ async function boot() {
     await refreshItems();
     await refreshSoon();
     startShell();
-    setInterval(() => {
-      if (!state.signedOut) refreshSoon().catch(() => {});
-    }, 1000);
+    schedulePoll();
   } catch (err) {
     flash(err.message);
   }
@@ -2777,6 +2848,8 @@ function startShell() {
     if (state.view === "home" && !state.signedOut) loadHomeAlerts().catch(() => {});
   }, 60000);
 }
+
+document.getElementById("connection-reload").addEventListener("click", () => location.reload());
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
