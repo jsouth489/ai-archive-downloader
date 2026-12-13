@@ -105,7 +105,7 @@ def test_filters_packs_queue_and_prereqs(page):
     expect(tab.locator("#item-list article.item-row")).to_have_count(0)
     tab.get_by_test_id("maker-filter").select_option("Qwen")
     expect(tab.get_by_test_id("item-list").get_by_text("Qwen4-35B-A3B (BF16 safetensors)")).to_be_visible()
-    expect(tab.get_by_test_id("item-list").get_by_text("Qwen4-35B-A3B Q4_K_M GGUF", exact=False)).to_be_visible()
+    expect(tab.get_by_test_id("item-list").get_by_text("Qwen4-35B-A3B Q4_K_M GGUF + vision projector", exact=True)).to_be_visible()
     expect(tab.get_by_test_id("item-list").get_by_text("llama.cpp source")).to_have_count(0)
     expect(tab.get_by_test_id("item-list").get_by_text("ComfyUI source")).to_have_count(0)
     tab.get_by_test_id("maker-filter").select_option("all")
@@ -403,8 +403,12 @@ def test_filters_tabs_and_modals(page):
     expect(tab.get_by_test_id("item-list").get_by_text("Qwen3-Coder-Next", exact=True)).to_be_visible()
     expect(tab.get_by_test_id("item-list").get_by_text("Qwen4-35B-A3B (BF16 safetensors)")).to_have_count(0)
     expect(tab.get_by_test_id("item-list").get_by_text("qwen_3_4b", exact=False).first).to_be_visible()
-    tab.get_by_test_id("maker-filter").select_option("DeepSeek")
+    # A maker with no Qwen3 rows resets the model filter. DeepSeek keeps Qwen3, because a
+    # DeepSeek-distilled Qwen3 model lists DeepSeek as a related maker.
+    tab.get_by_test_id("maker-filter").select_option("Mistral")
     expect(tab.get_by_test_id("model-filter")).to_have_value("all")
+    tab.get_by_test_id("maker-filter").select_option("DeepSeek")
+    tab.get_by_test_id("model-filter").select_option("all")
     expect(tab.get_by_test_id("item-list").get_by_text("DeepSeek V4", exact=False).first).to_be_visible()
     expect(tab.get_by_test_id("item-list").get_by_text("Qwen3-Coder-Next")).to_have_count(0)
     tab.get_by_test_id("clear-filters").click()
