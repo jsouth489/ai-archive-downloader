@@ -66,7 +66,8 @@ def test_a_changed_file_with_the_same_size_and_time_is_still_reread_after_a_touc
     first = cache.digest(path)
     stat = path.stat()
     path.write_bytes(b"two")
-    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1))
+    # NTFS keeps file times in 100 ns steps, so a 1 ns bump would round away there. One second shows on every file system.
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     assert cache.digest(path) == _hash_file(path) != first
 
 
