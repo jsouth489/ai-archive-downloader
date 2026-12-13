@@ -26,7 +26,8 @@ class NoStoreStatic(StaticFiles):
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = static_dir()
 
-ALLOWED_METHODS = {"hf_snapshot", "hf_files", "git", "http"}
+ALLOWED_METHODS = {"hf_snapshot", "hf_files", "git", "http", "modelscope", "ollama"}
+METHOD_HELP = "Method must be a Hugging Face snapshot, Hugging Face files, git, http, ModelScope, or Ollama."
 ALLOWED_TIERS = {"core", "crown", "opt"}
 
 
@@ -334,10 +335,13 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
     if body.tier not in ALLOWED_TIERS:
         raise HTTPException(400, "Tier must be core, crown, or opt.")
     if body.method not in ALLOWED_METHODS:
-        raise HTTPException(400, "Method must be a Hugging Face snapshot, Hugging Face files, git, or http.")
+        raise HTTPException(400, METHOD_HELP)
     src = body.src.strip()
-    if body.method in {"hf_snapshot", "hf_files", "git"} and not src:
+    if body.method in {"hf_snapshot", "hf_files", "git", "modelscope", "ollama"} and not src:
         raise HTTPException(400, "A repo id is required.")
+    source_problem = _source_src_problem(body.method, src)
+    if source_problem:
+        raise HTTPException(400, source_problem)
     if body.repo_type not in REPO_TYPES:
         raise HTTPException(400, "Repo type must be model, dataset, or space.")
     problem = _argument_problem(src, body.download_url, body.include)
@@ -440,6 +444,21 @@ def _guard_command_settings(app: FastAPI, values: dict) -> None:
         )
 
 
+def _source_src_problem(method: str, src: str) -> str | None:
+    """A ModelScope or Ollama src has to parse the same way a pasted one does."""
+    from app.sources import modelscope, ollama
+    from app.sources.multifile import SourceError
+
+    try:
+        if method == "modelscope" and modelscope.parse("modelscope:" + src) != src:
+            return "A ModelScope repo id looks like org/name."
+        if method == "ollama" and ollama.parse("ollama:" + src) != src:
+            return "An Ollama model looks like library/name:tag."
+    except SourceError as exc:
+        return str(exc)
+    return None
+
+
 def _argument_problem(src: str, download_url: str | None, include: list[str]) -> str | None:
     """Catch values that a command-line tool would read as an option."""
     if src.startswith("-") or any(ch.isspace() for ch in src):
@@ -458,15 +477,18 @@ def _imported_item_problem(item: dict) -> str | None:
 
     method = item.get("method")
     if method not in ALLOWED_METHODS:
-        return "Method must be a Hugging Face snapshot, Hugging Face files, git, or http."
+        return METHOD_HELP
     if item.get("tier", "opt") not in ALLOWED_TIERS:
         return "Tier must be core, crown, or opt."
     if item.get("category", "custom") not in CATEGORY_IDS:
         return "Unknown category."
     src = str(item.get("src") or "").strip()
     url = item.get("download_url")
-    if method in {"hf_snapshot", "hf_files", "git"} and not src:
+    if method in {"hf_snapshot", "hf_files", "git", "modelscope", "ollama"} and not src:
         return "A repo id is required."
+    source_problem = _source_src_problem(str(method), src)
+    if source_problem:
+        return source_problem
     if method == "http" and not str(url or src).startswith(("http://", "https://")):
         return "A direct http(s) file URL is required."
     include = item.get("include") or []

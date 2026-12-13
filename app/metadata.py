@@ -1,4 +1,4 @@
-"""Parse a pasted repo and fetch Hugging Face, GitHub, or file metadata."""
+"""Parse a pasted repo and fetch Hugging Face, GitHub, ModelScope, Ollama, or file metadata."""
 
 from __future__ import annotations
 
@@ -35,6 +35,9 @@ def parse_repo_input(raw: str) -> ParsedInput:
     lowered = text.lower()
     if lowered.startswith("file:") or lowered.startswith("javascript:") or lowered.startswith("data:"):
         raise MetadataError("Only http and https URLs, or a Hugging Face repo id, are accepted.")
+    source = _parse_other_source(text)
+    if source:
+        return source
     if "://" not in text:
         if lowered.startswith(("datasets/", "spaces/")):
             return _parse_hf_url(text, "/" + text)
@@ -51,6 +54,26 @@ def parse_repo_input(raw: str) -> ParsedInput:
     if host == "github.com":
         return _parse_github_url(text, path)
     return ParsedInput(kind="http", src=text, page_url=text, download_url=text.split("#")[0])
+
+
+def _parse_other_source(text: str) -> ParsedInput | None:
+    """ModelScope and Ollama: modelscope:org/name, ollama:name:tag, library/name:tag, or their URLs."""
+    from app.sources import modelscope, ollama
+    from app.sources.multifile import SourceError
+
+    lowered = text.lower()
+    try:
+        if lowered.startswith("library/") and ":" in text and "://" not in text:
+            text = "ollama:" + text
+        repo = modelscope.parse(text)
+        if repo:
+            return ParsedInput(kind="modelscope", src=repo, page_url=f"https://modelscope.cn/models/{repo}")
+        ref = ollama.parse(text)
+        if ref:
+            return ParsedInput(kind="ollama", src=ref, page_url="https://ollama.com/" + ref.removeprefix("library/"))
+    except SourceError as exc:
+        raise MetadataError(str(exc)) from exc
+    return None
 
 
 def _parse_hf_url(url: str, path: str) -> ParsedInput:
@@ -111,6 +134,8 @@ class MetadataService:
             result = self._inspect_hf(parsed)
         elif parsed.kind == "git":
             result = self._inspect_github(parsed)
+        elif parsed.kind in {"modelscope", "ollama"}:
+            result = self._inspect_source(parsed)
         else:
             result = self._inspect_http(parsed)
         result["suggested_category"] = suggest_category(result)
@@ -126,6 +151,29 @@ class MetadataService:
         finally:
             if owns:
                 client.close()
+
+    def _source_json(self, url: str, headers: dict | None = None):
+        """GET JSON from ModelScope or the Ollama registry. The Hugging Face token is never sent there."""
+        response = self._request("GET", url, {"User-Agent": _USER_AGENT, "Accept": "application/json", **(headers or {})})
+        if response.status_code == 404:
+            raise MetadataError("The source says that model was not found.")
+        if response.status_code != 200:
+            raise MetadataError(f"The source returned HTTP {response.status_code}.")
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise MetadataError("The source returned a response that was not JSON.") from exc
+
+    def _inspect_source(self, parsed: ParsedInput) -> dict:
+        from app.sources import modelscope, ollama
+        from app.sources.multifile import SourceError
+
+        try:
+            if parsed.kind == "modelscope":
+                return modelscope.inspect(parsed.src, self._source_json)
+            return ollama.inspect(parsed.src, self._source_json)
+        except SourceError as exc:
+            raise MetadataError(str(exc)) from exc
 
     def _hf_headers(self) -> dict:
         headers = {"User-Agent": _USER_AGENT, "Accept": "application/json"}

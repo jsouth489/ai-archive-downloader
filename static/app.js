@@ -32,6 +32,11 @@ const LABELS = {
 };
 
 const REPO_KIND_LABEL = { dataset: "Dataset", space: "Space" };
+const SOURCE_LABEL = { modelscope: "ModelScope", ollama: "Ollama" };
+
+function kindText(info) {
+  return SOURCE_LABEL[info.method] || SOURCE_LABEL[info.kind] || REPO_KIND_LABEL[info.repo_type] || "";
+}
 
 function el(tag, attrs, children) {
   const node = document.createElement(tag);
@@ -558,7 +563,7 @@ function renderItemRow(item) {
     if (item.companion_group) title.append(el("span", { class: "badge", text: "Companion set" }));
     if (item.bundles_companions) title.append(el("span", { class: "badge", text: "Includes encoder and VAE" }));
     if (item.custom) title.append(el("span", { class: "badge", text: "Custom" }));
-    if (REPO_KIND_LABEL[item.repo_type]) title.append(el("span", { class: "badge", "data-testid": "repo-kind-" + item.id, text: REPO_KIND_LABEL[item.repo_type] }));
+    if (kindText(item)) title.append(el("span", { class: "badge", "data-testid": "repo-kind-" + item.id, text: kindText(item) }));
     if (isUncensored(item)) title.append(el("span", { class: "badge uncensored", "data-testid": "uncensored-badge-" + item.id, title: "Refusals removed (abliterated or fine-tuned to comply). Third-party build: read the model card first.", text: "Uncensored" }));
     riskBadges(item).forEach((badge) => title.append(badge));
     title.append(el("div", { class: "meta", text: item.src }));
@@ -1055,10 +1060,15 @@ function renderFiles(files, preferred, kind) {
   const full = el("label", { class: "file" });
   const fullInput = el("input", { type: "radio", name: "filepick", value: "", "data-testid": "file-full" });
   full.append(fullInput);
-  full.append(el("span", { text: kind === "git" ? "Clone the repository" : "Full snapshot" }));
+  full.append(el("span", { text: kind === "git" ? "Clone the repository" : (kind === "ollama" ? "The whole model (every blob and manifest.json)" : "Full snapshot") }));
   box.append(full);
   const sorted = (files || []).slice().sort((a, b) => Number(b.gguf) - Number(a.gguf) || String(a.path).localeCompare(String(b.path)));
   sorted.slice(0, 300).forEach((file) => {
+    if (kind === "ollama") {
+      // Ollama blobs only work together, so they are listed but not picked one by one.
+      box.append(el("div", { class: "file", text: file.path + (file.layer ? " " + file.layer : "") + (file.size ? " (" + formatBytes(file.size) + ")" : "") }));
+      return;
+    }
     const label = el("label", { class: "file" });
     const input = el("input", { type: "radio", name: "filepick", value: file.path, "data-testid": "file-" + file.path });
     label.append(input);
@@ -1108,8 +1118,8 @@ async function inspectQuery() {
     if (result.suggested_category) document.getElementById("add-repo-category").value = result.suggested_category;
     renderFiles(result.files || [], result.preferred_file, result.kind);
     const kindLine = document.getElementById("add-repo-kind");
-    kindLine.hidden = !REPO_KIND_LABEL[result.repo_type];
-    kindLine.textContent = REPO_KIND_LABEL[result.repo_type] || "";
+    kindLine.hidden = !kindText(result);
+    kindLine.textContent = kindText(result);
     document.getElementById("add-repo-anyway").hidden = true;
   } catch (err) {
     error.hidden = false;
@@ -1123,9 +1133,9 @@ async function inspectQuery() {
 function customBody(queue) {
   const info = state.inspect || {};
   const pack = document.getElementById("add-repo-pack").value;
-  const file = info.kind === "hf" || String(info.method || "").startsWith("hf") ? selectedFile() : "";
+  const file = info.kind === "hf" || info.kind === "modelscope" || String(info.method || "").startsWith("hf") || info.method === "modelscope" ? selectedFile() : "";
   let method = info.method || "hf_snapshot";
-  if (file) method = "hf_files";
+  if (file && method !== "modelscope") method = "hf_files";
   if (!file && String(method) === "hf_files") method = "hf_snapshot";
   const assetName = info.kind === "git" ? selectedFile() : "";
   const asset = assetName ? (info.files || []).find((row) => row.path === assetName && row.asset) : null;
@@ -1314,10 +1324,10 @@ function editCustom(id) {
   document.getElementById("add-repo-category").value = item.category || "custom";
   fillPackSelect();
   if (item.pack_id) document.getElementById("add-repo-pack").value = item.pack_id;
-  renderFiles(item.known_files || [], (item.include || [])[0], item.method === "git" ? "git" : "hf");
+  renderFiles(item.known_files || [], (item.include || [])[0], item.method === "git" ? "git" : (SOURCE_LABEL[item.method] ? item.method : "hf"));
   const kindLine = document.getElementById("add-repo-kind");
-  kindLine.hidden = !REPO_KIND_LABEL[item.repo_type];
-  kindLine.textContent = REPO_KIND_LABEL[item.repo_type] || "";
+  kindLine.hidden = !kindText(item);
+  kindLine.textContent = kindText(item);
 }
 
 async function deleteCustom(id) {

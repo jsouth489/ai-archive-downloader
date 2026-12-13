@@ -524,7 +524,7 @@ def suggest_category(info: dict) -> str:
         return "config_files"
     kind = info.get("kind") or ""
     method = info.get("method") or ""
-    if kind == "hf" or method.startswith("hf"):
+    if kind == "hf" or method.startswith("hf") or method in {"modelscope", "ollama"}:
         if "vae" in name or "text encoder" in name or "encoder" in name:
             return "encoders_vaes"
         return "open_weight_model"

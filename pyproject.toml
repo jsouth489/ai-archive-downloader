@@ -23,7 +23,7 @@ offline-ai-archive = "app.cli:main"
 # The UI (static/) and the shipped catalog (data/catalog.json) stay where they are in the
 # source tree and are installed inside the package as app/webui and app/shipped.
 # A new folder of Python modules under app/ must be added here (tests/test_packaging.py checks).
-packages = ["app", "app.routes", "app.webui", "app.shipped"]
+packages = ["app", "app.routes", "app.sources", "app.webui", "app.shipped"]
 include-package-data = false
 
 [tool.setuptools.package-dir]

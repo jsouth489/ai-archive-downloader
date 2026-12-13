@@ -80,7 +80,7 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
         is_file=method in {"http", "docker"},
         label=item.get("name") or item["id"],
         bytes_total=int(item.get("size_bytes_est") or 0),
-        repo_id=item.get("src") if method in {"hf_snapshot", "hf_files"} else None,
+        repo_id=item.get("src") if method in {"hf_snapshot", "hf_files", "modelscope", "ollama"} else None,
         url=item.get("download_url") or (item.get("src") if method == "http" else None),
         include=list(item.get("include") or []),
         exclude=list(item.get("exclude") or []),
@@ -307,6 +307,13 @@ class RealDownloader:
         if spec.method == "docker":
             env = os.environ.copy()
             return DockerHandle(spec, self.runner, env)
+        if spec.method in {"modelscope", "ollama"}:
+            # The Hugging Face token stays home: these sources get no token at all.
+            from app.sources import modelscope, ollama
+            from app.sources.multifile import MultiFileHandle
+
+            source = modelscope if spec.method == "modelscope" else ollama
+            return MultiFileHandle(spec, limiter, source.resolver(), label="files" if spec.method == "modelscope" else "blobs")
         if spec.method == "git":
             env = os.environ.copy()
             # Fetch LFS objects in one pull after the clone, not one by one during checkout,

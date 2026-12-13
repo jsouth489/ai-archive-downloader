@@ -143,11 +143,13 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
     if include and all(known.get(path, 0) > 0 for path in include):
         size_bytes = sum(known[path] for path in include)
         gb = size_bytes / 1_000_000_000
-        method = "hf_files"
-    elif snapshot and method in {"hf_snapshot", "hf_files"} and not include:
+        if method in {"hf_snapshot", "hf_files"}:
+            method = "hf_files"
+    elif snapshot and method in {"hf_snapshot", "hf_files", "modelscope", "ollama"} and not include:
         size_bytes = snapshot
         gb = snapshot / 1_000_000_000
-        method = "hf_snapshot"
+        if method in {"hf_snapshot", "hf_files"}:
+            method = "hf_snapshot"
     else:
         gb = float(payload.get("gb") or 0)
         size_bytes = int(round(gb * 1_000_000_000))
@@ -208,8 +210,8 @@ def batch_identity(parsed) -> tuple[str, str, list[str]]:
         method = "hf_files" if include else "hf_snapshot"
         src = {"dataset": f"datasets/{parsed.src}", "space": f"spaces/{parsed.src}"}.get(parsed.repo_type, parsed.src)
         return method, src, include
-    if parsed.kind == "git":
-        return "git", parsed.src, []
+    if parsed.kind in {"git", "modelscope", "ollama"}:
+        return parsed.kind, parsed.src, []
     return "http", parsed.download_url or parsed.src, []
 
 
@@ -313,6 +315,8 @@ def _kind_for(method: str) -> str:
         return "hf"
     if method == "git":
         return "gh"
+    if method in {"modelscope", "ollama"}:
+        return method
     return "web"
 
 

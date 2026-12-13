@@ -19,7 +19,7 @@ from app.categories import is_uncensored
 from app.hardware import describe
 from app.planner import item_gb, variant_key
 
-REPO_METHODS = frozenset({"hf_snapshot", "hf_files", "git", "http"})
+REPO_METHODS = frozenset({"hf_snapshot", "hf_files", "git", "http", "modelscope", "ollama"})
 SIZE_TOLERANCE = 0.15
 
 

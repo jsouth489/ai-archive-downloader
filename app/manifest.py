@@ -104,6 +104,10 @@ def offline_restore(item: dict, record: dict, base: Path, sep: str = "/") -> str
         return f"Already local: the model files are at {path}. No hf download is needed."
     if method == "http":
         return f"Already local: the file is at {path}."
+    if method == "modelscope":
+        return f"Already local: the ModelScope files are at {path}. No download is needed."
+    if method == "ollama":
+        return f"Already local: the Ollama blobs and manifest.json are at {path}. Copy them into an Ollama models folder to serve the model."
     captured = (record or {}).get("captured_relpath") or ""
     if captured:
         return f"Manual install from this archived file, do not run it from the app: {captured.replace('/', sep)}"
@@ -139,6 +143,10 @@ def restore_command(item: dict, revision: str) -> str:
     if method == "pip":
         packages = " ".join(item.get("packages") or [])
         return f"pip download {packages} -d {rel}"
+    if method == "modelscope":
+        return f"modelscope download --model {item.get('src') or ''} --revision {rev or 'master'} --local_dir {rel}"
+    if method == "ollama":
+        return f"ollama pull {str(item.get('src') or '').removeprefix('library/')}"
     return f"Manual copy. Place the files at {rel}"
 
 

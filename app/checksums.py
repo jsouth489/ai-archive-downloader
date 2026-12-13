@@ -105,6 +105,10 @@ def upstream_files(item: dict, fetch, token: str | None = None) -> list[dict]:
     method = item.get("method") or ""
     if method.startswith("hf") and "/" in (item.get("src") or "") and not str(item.get("src")).startswith("http"):
         return _hf_files(item, fetch, token)
+    if method in {"modelscope", "ollama"}:
+        from app.sources import modelscope, ollama
+
+        return (modelscope if method == "modelscope" else ollama).upstream_files(item, fetch)
     url = item.get("download_url") or ""
     if "github.com/" in url and "/releases/download/" in url:
         return _github_asset(item, fetch)
