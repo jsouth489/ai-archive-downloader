@@ -1,6 +1,8 @@
 const state = {
   meta: null,
   items: [],
+  lists: [],
+  favorites: [],
   manual: [],
   snapshot: null,
   settingsReady: false,
@@ -391,6 +393,7 @@ function passesFilters(item, ignore) {
   if (!skip.uncensored && uncensored === "only" && !isUncensored(item)) return false;
   if (!skip.uncensored && uncensored === "hide" && isUncensored(item)) return false;
   if (!skip.hardware && !matchesHardware(item)) return false;
+  if (!skip.collection && !matchesCollection(item)) return false;
   if (!skip.search && query) {
     const hay = [item.name, item.src, item.note, item.license, item.download_url, item.maker, item.model_family, item.user_note]
       .concat(item.related_makers || [], item.related_models || [], item.tags || [], item.user_tags || [])
@@ -399,6 +402,14 @@ function passesFilters(item, ignore) {
     if (!hay.includes(query)) return false;
   }
   return true;
+}
+
+function matchesCollection(item) {
+  const node = document.getElementById("collection-filter");
+  const wanted = node ? node.value : "all";
+  if (wanted === "all") return true;
+  if (wanted === "favorites") return !!item.favorite;
+  return (item.lists || []).includes(wanted);
 }
 
 function matchesHardware(item) {
@@ -503,6 +514,7 @@ function filtersNarrowed() {
     || (document.getElementById("risk-filter") && document.getElementById("risk-filter").value !== "all")
     || (document.getElementById("uncensored-filter") && document.getElementById("uncensored-filter").value !== "all")
     || (document.getElementById("quant-filter") && document.getElementById("quant-filter").value !== "all")
+    || (document.getElementById("collection-filter") && document.getElementById("collection-filter").value !== "all")
     || (document.getElementById("vram-filter") && document.getElementById("vram-filter").value.trim() !== "")
     || search.length > 0;
 }
@@ -558,6 +570,18 @@ function renderItemRow(item) {
   const status = statusOf(item);
   const row = el("article", { class: "item-row", "data-testid": "item-" + item.id });
     const title = el("div", {});
+    title.append(el("button", {
+      type: "button",
+      class: item.favorite ? "star on" : "star",
+      "data-action": "favorite",
+      "data-id": item.id,
+      "data-testid": "star-" + item.id,
+      "data-role-min": "operator",
+      "aria-pressed": item.favorite ? "true" : "false",
+      "aria-label": item.favorite ? "Remove " + item.name + " from Favorites" : "Add " + item.name + " to Favorites",
+      title: item.favorite ? "In Favorites" : "Add to Favorites",
+      text: item.favorite ? "\u2605" : "\u2606",
+    }));
     title.append(el("strong", { text: item.name }));
     if (item.started) title.append(document.createTextNode(" "));
     if (item.started) title.append(el("span", { class: "badge started", text: "Started" }));
@@ -591,6 +615,7 @@ function renderItemRow(item) {
         text: onNas ? "Clear on NAS" : "On NAS",
       }));
     }
+    if (state.lists.length) actions.append(addToListSelect(item));
     actions.append(el("button", { type: "button", "data-action": "command", "data-id": item.id, text: "Command" }));
     actions.append(el("button", { type: "button", "data-action": "folder", "data-id": item.id, text: "Folder" }));
     actions.append(el("button", { type: "button", "data-action": "check-latest", "data-id": item.id, text: "Check Latest Version & Size" }));
@@ -1293,6 +1318,7 @@ async function queueBody(body) {
 async function refreshItems() {
   const payload = await api("/api/items");
   state.items = payload.items;
+  await refreshLists(false);
   try {
     state.overlap = (await api("/api/overlap?include_related=false")).groups || [];
   } catch (err) {
@@ -1394,7 +1420,7 @@ document.getElementById("vram-filter").addEventListener("input", renderCatalog);
 document.getElementById("search").addEventListener("input", renderCatalog);
 document.getElementById("clear-filters").addEventListener("click", () => {
   state.category = "all";
-  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter", "uncensored-filter", "quant-filter"].forEach((id) => {
+  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter", "uncensored-filter", "quant-filter", "collection-filter"].forEach((id) => {
     const node = document.getElementById(id);
     if (node) node.value = "all";
   });
@@ -2233,6 +2259,14 @@ document.body.addEventListener("click", async (event) => {
       await openPack(id);
     } else if (action === "verify-file") {
       await openPack(button.dataset.pack, true);
+    } else if (action === "favorite") {
+      const item = state.items.find((row) => row.id === id);
+      const on = !(item && item.favorite);
+      const result = await api("/api/favorites/" + encodeURIComponent(id), { method: on ? "PUT" : "DELETE" });
+      applyFavorites(result.items || []);
+      flash(on ? "Added to Favorites." : "Removed from Favorites.");
+    } else if (action && action.startsWith("list-")) {
+      await listAction(action, button);
     } else if (action === "category-pill") {
       state.category = button.dataset.category;
       renderCatalog();
@@ -2364,6 +2398,7 @@ const ACTIVE_STATUSES = ["queued", "downloading", "verifying", "paused"];
 const VIEWER_SAFE_ACTIONS = new Set([
   "prereq-info", "open-login", "prereq-click", "category-pill", "toggle-section", "folder-go",
   "command", "folder", "logs", "copy-fix", "inspect-pack", "review-diff",
+  "list-show", "list-export",
 ]);
 
 state.home = { updateWatch: null, driftWatch: null, pickle: null, bom: null, fromManifest: false, key: "" };
@@ -3851,3 +3886,201 @@ byId("audit-verify").addEventListener("click", async () => {
 
 // Start last, so every handler above is in place before the first request returns.
 boot();
+
+
+// Favorites and named lists.
+
+function applyFavorites(ids) {
+  const set = new Set(ids);
+  state.favorites = ids.slice();
+  state.items.forEach((item) => { item.favorite = set.has(item.id); });
+  renderLists();
+  renderCatalog();
+}
+
+function applyMembership() {
+  const byItem = new Map();
+  state.lists.forEach((entry) => (entry.items || []).forEach((itemId) => {
+    if (!byItem.has(itemId)) byItem.set(itemId, []);
+    byItem.get(itemId).push(entry.id);
+  }));
+  state.items.forEach((item) => { item.lists = byItem.get(item.id) || []; });
+}
+
+async function refreshLists(render) {
+  try {
+    state.lists = (await api("/api/lists")).lists || [];
+    state.favorites = (await api("/api/favorites")).items || [];
+  } catch (err) {
+    state.lists = [];
+    state.favorites = [];
+  }
+  applyMembership();
+  const set = new Set(state.favorites);
+  state.items.forEach((item) => { item.favorite = set.has(item.id); });
+  renderLists();
+  if (render !== false) renderCatalog();
+}
+
+function fillCollectionFilter() {
+  const select = document.getElementById("collection-filter");
+  if (!select) return;
+  const current = select.value || "all";
+  select.textContent = "";
+  select.append(el("option", { value: "all", text: "All models" }));
+  select.append(el("option", { value: "favorites", text: "Favorites (" + state.favorites.length + ")" }));
+  state.lists.forEach((entry) => select.append(el("option", { value: entry.id, text: entry.name + " (" + entry.count + ")" })));
+  select.value = Array.from(select.options).some((option) => option.value === current) ? current : "all";
+}
+
+function addToListSelect(item) {
+  const select = el("select", { "data-change": "add-to-list", "data-id": item.id, "data-testid": "add-to-list-" + item.id, "aria-label": "Add " + item.name + " to a list", "data-role-min": "operator" });
+  select.append(el("option", { value: "", text: "Add to list" }));
+  state.lists.forEach((entry) => {
+    const inList = (item.lists || []).includes(entry.id);
+    select.append(el("option", { value: entry.id, text: (inList ? "Remove from " : "Add to ") + entry.name }));
+  });
+  return select;
+}
+
+function renderLists() {
+  fillCollectionFilter();
+  const box = document.getElementById("list-rows");
+  const summary = document.getElementById("lists-summary");
+  if (summary) summary.textContent = state.favorites.length + " favorites, " + state.lists.length + " lists";
+  if (!box) return;
+  box.textContent = "";
+  if (!state.lists.length) {
+    box.append(el("p", { class: "help", text: "No lists yet. Name one above, or import a list file." }));
+    return;
+  }
+  state.lists.forEach((entry) => {
+    const row = el("div", { class: "list-row", "data-testid": "list-" + entry.id });
+    const name = el("input", { type: "text", maxlength: "80", value: entry.name, id: "list-name-" + entry.id, "data-testid": "list-name-" + entry.id, "aria-label": "Name of the list " + entry.name });
+    row.append(name);
+    let detail = rowsText(entry.count) + ", " + entry.gb + " GB, " + entry.done + " downloaded";
+    if (entry.missing) detail += ", " + entry.missing + " no longer in the catalog";
+    row.append(el("span", { class: "meta", text: detail }));
+    const actions = el("div", { class: "actions" });
+    const button = (action, text, role) => el("button", { type: "button", "data-action": action, "data-id": entry.id, "data-testid": action + "-" + entry.id, "data-role-min": role || "operator", text });
+    actions.append(button("list-show", "Show", "viewer"));
+    actions.append(button("list-rename", "Save name"));
+    actions.append(button("list-queue", "Queue"));
+    actions.append(button("list-plan", "Plan"));
+    actions.append(button("list-export", "Export", "viewer"));
+    actions.append(button("list-delete", "Delete"));
+    row.append(actions);
+    box.append(row);
+  });
+}
+
+function rowsText(count) {
+  return count + (count === 1 ? " row" : " rows");
+}
+
+function listStatus(text) {
+  const node = document.getElementById("list-status");
+  if (node) node.textContent = text;
+}
+
+async function listAction(action, button) {
+  const id = button.dataset.id;
+  const entry = state.lists.find((row) => row.id === id);
+  if (!entry) return;
+  const path = "/api/lists/" + encodeURIComponent(id);
+  if (action === "list-show") {
+    document.getElementById("collection-filter").value = id;
+    renderCatalog();
+    listStatus("Showing the rows in " + entry.name + ".");
+  } else if (action === "list-rename") {
+    const name = document.getElementById("list-name-" + id).value;
+    await api(path, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+    await refreshLists();
+    listStatus("Renamed to " + name.trim() + ".");
+  } else if (action === "list-queue") {
+    const known = new Set(state.items.map((item) => item.id));
+    const ids = (entry.items || []).filter((itemId) => known.has(itemId));
+    if (!ids.length) {
+      listStatus("That list has no catalog rows to queue.");
+      return;
+    }
+    await queueBody({ item_ids: ids });
+  } else if (action === "list-plan") {
+    const gb = Number(document.getElementById("list-plan-gb").value);
+    if (!Number.isFinite(gb) || gb <= 0) {
+      listStatus("Give a drive size in GB first.");
+      return;
+    }
+    const result = await api(path + "/plan", jsonOptions({ drive_gb: gb }));
+    const picked = (result.item_ids || []).length;
+    const size = result.total_gb != null ? result.total_gb : result.used_gb;
+    listStatus(entry.name + " on a " + gb + " GB drive: " + picked + " of " + entry.count + " rows fit" + (size != null ? ", about " + size + " GB" : "") + ".");
+  } else if (action === "list-export") {
+    const payload = await api(path + "/export");
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = (entry.id || "list") + ".list.json";
+    link.click();
+    listStatus("Exported " + entry.name + ".");
+  } else if (action === "list-delete") {
+    if (button.dataset.confirm !== "yes") {
+      button.dataset.confirm = "yes";
+      button.textContent = "Delete for good";
+      listStatus("Press Delete for good to remove " + entry.name + ". The models stay in the catalog and on disk.");
+      return;
+    }
+    await api(path, { method: "DELETE" });
+    const filter = document.getElementById("collection-filter");
+    if (filter && filter.value === id) filter.value = "all";
+    await refreshLists();
+    listStatus("Deleted " + entry.name + ".");
+  }
+}
+
+document.getElementById("collection-filter").addEventListener("change", renderCatalog);
+
+document.getElementById("list-new").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = document.getElementById("list-new-name").value;
+  const ids = document.getElementById("list-new-shown").checked ? state.items.filter((item) => passesFilters(item)).map((item) => item.id).slice(0, 2000) : [];
+  try {
+    const made = await api("/api/lists", jsonOptions({ name, item_ids: ids }));
+    document.getElementById("list-new-name").value = "";
+    await refreshLists();
+    listStatus("Made " + made.name + " with " + rowsText(made.count) + ".");
+  } catch (err) {
+    listStatus(err.message);
+  }
+});
+
+document.getElementById("list-import").addEventListener("change", async (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  try {
+    const payload = JSON.parse(await file.text());
+    const made = await api("/api/lists/import", jsonOptions({ payload }));
+    await refreshLists();
+    const missing = (made.not_found || []).length;
+    listStatus("Imported " + made.name + " with " + rowsText(made.count) + "." + (missing ? " " + rowsText(missing) + " from the file are not in this catalog." : ""));
+  } catch (err) {
+    listStatus(err instanceof SyntaxError ? "That file is not a list file." : err.message);
+  }
+  event.target.value = "";
+});
+
+document.body.addEventListener("change", async (event) => {
+  const select = event.target.closest("[data-change='add-to-list']");
+  if (!select || !select.value) return;
+  const listId = select.value;
+  const itemId = select.dataset.id;
+  const entry = state.lists.find((row) => row.id === listId);
+  const inList = entry && (entry.items || []).includes(itemId);
+  try {
+    await api("/api/lists/" + encodeURIComponent(listId) + "/items", jsonOptions(inList ? { remove: [itemId] } : { add: [itemId] }));
+    await refreshLists();
+    flash((inList ? "Removed from " : "Added to ") + (entry ? entry.name : "the list") + ".");
+  } catch (err) {
+    flash(err.message);
+  }
+});

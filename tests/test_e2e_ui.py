@@ -389,8 +389,8 @@ def test_filters_tabs_and_modals(page):
     tab, _errors, _failed, ui = page
     script = tab.locator("script[src*='app.js']").get_attribute("src")
     style = tab.locator("link[href*='styles.css']").get_attribute("href")
-    assert script and "v=12" in script
-    assert style and "v=12" in style
+    assert script and "v=13" in script
+    assert style and "v=13" in style
 
     tab.get_by_test_id("tab-catalog").click()
     expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 274 of 274")
@@ -905,3 +905,33 @@ def test_v9_team_mode_shows_sign_in(browser, tmp_path):
         if tab:
             tab.close()
         server.should_exit = True
+
+
+def test_v10_star_a_row_and_build_a_list(page):
+    tab, _errors, _failed, ui = page
+    items = tab.request.get(ui["base"] + "/api/items", headers=AUTH).json()["items"]
+    row = next(item for item in items if item["method"] != "manual")
+    tab.get_by_test_id("tab-catalog").click()
+    tab.get_by_test_id("search").fill(row["src"])
+    star = tab.get_by_test_id("star-" + row["id"])
+    expect(star).to_have_attribute("aria-pressed", "false")
+    star.click()
+    expect(tab.get_by_test_id("star-" + row["id"])).to_have_attribute("aria-pressed", "true")
+    tab.get_by_test_id("search").fill("")
+    tab.get_by_test_id("collection-filter").select_option("favorites")
+    expect(tab.locator("#item-list article.item-row")).to_have_count(1)
+    tab.get_by_test_id("lists-card").locator("summary").click()
+    tab.get_by_test_id("list-new-name").fill("Laptop kit")
+    tab.get_by_test_id("list-new-shown").check()
+    tab.get_by_test_id("list-new-save").click()
+    expect(tab.get_by_test_id("list-status")).to_contain_text("Made Laptop kit with 1 row.")
+    expect(tab.get_by_test_id("list-laptop-kit")).to_be_visible()
+    tab.get_by_test_id("collection-filter").select_option("laptop-kit")
+    expect(tab.locator("#item-list article.item-row")).to_have_count(1)
+    tab.get_by_test_id("list-plan-laptop-kit").click()
+    expect(tab.get_by_test_id("list-status")).to_contain_text("1 row fit")
+    tab.get_by_test_id("list-delete-laptop-kit").click()
+    tab.get_by_test_id("list-delete-laptop-kit").click()
+    expect(tab.get_by_test_id("list-laptop-kit")).to_have_count(0)
+    expect(tab.get_by_test_id("collection-filter")).to_have_value("all")
+    tab.request.delete(ui["base"] + "/api/favorites/" + row["id"], headers={**AUTH, "Origin": ui["base"]})
