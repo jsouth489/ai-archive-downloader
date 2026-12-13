@@ -163,6 +163,12 @@ class BatchTextIn(BaseModel):
 PLAIN_HTTP_WARNING = "This is a plain http:// link, so the file is not protected in transit and may have no checksum to check it against."
 
 
+class OverlapDismissIn(BaseModel):
+    a: str
+    b: str
+    restore: bool = False
+
+
 class CustomIn(BaseModel):
     name: str
     suite: int

@@ -597,6 +597,33 @@ function sectionItems(visible, sectionId) {
   return visible.filter((item) => item.section === sectionId);
 }
 
+function renderOverlapBanner(visible) {
+  const banner = document.getElementById("overlap-banner");
+  if (!banner) return;
+  const shown = new Set(visible.map((item) => item.id));
+  const groups = (state.overlap || []).filter((group) => group.items.every((row) => shown.has(row.id)));
+  banner.textContent = "";
+  if (!groups.length) {
+    banner.hidden = true;
+    return;
+  }
+  banner.hidden = false;
+  const first = groups[0];
+  const names = first.items.map((row) => row.name).join(" and ");
+  const lead = first.kind === "duplicate" ? "These rows are the same download: " : "These rows would store the same weights twice: ";
+  banner.append(document.createTextNode(lead + names + ". " + first.reason + " About " + first.extra_gb + " GB extra."));
+  if (groups.length > 1) banner.append(document.createTextNode(" " + (groups.length - 1) + " more in this view."));
+  banner.append(document.createTextNode(" "));
+  banner.append(el("button", {
+    type: "button",
+    "data-action": "dismiss-overlap",
+    "data-a": first.items[0].id,
+    "data-b": first.items[1].id,
+    "data-testid": "dismiss-overlap",
+    text: "Keep both",
+  }));
+}
+
 function renderCatalog() {
   const list = document.getElementById("item-list");
   syncCatalogFacets();
@@ -605,6 +632,7 @@ function renderCatalog() {
   if (count) count.textContent = "Showing " + visible.length + " of " + state.items.length;
   renderCategoryBar(state.items.filter((item) => passesFilters(item, { category: true })));
   renderBanners(visible);
+  renderOverlapBanner(visible);
   list.textContent = "";
   if (!visible.length) {
     list.append(el("p", { class: "help", text: "No items match these filters." }));
@@ -1184,6 +1212,11 @@ async function queueBody(body) {
 async function refreshItems() {
   const payload = await api("/api/items");
   state.items = payload.items;
+  try {
+    state.overlap = (await api("/api/overlap?include_related=false")).groups || [];
+  } catch (err) {
+    state.overlap = [];
+  }
   fillRelationalFilters();
   const manual = await api("/api/manual");
   state.manual = manual.items;
@@ -2072,6 +2105,10 @@ document.body.addEventListener("click", async (event) => {
     } else if (action === "up" || action === "down" || action === "top") {
       await api("/api/queue/reorder", jsonOptions({ id, direction: action }));
       await refreshSoon();
+    } else if (action === "dismiss-overlap") {
+      await api("/api/overlap/dismiss", jsonOptions({ a: button.dataset.a, b: button.dataset.b }));
+      state.overlap = (state.overlap || []).filter((group) => !(group.items[0].id === button.dataset.a && group.items[1].id === button.dataset.b));
+      renderCatalog();
     } else if (action === "on-nas") {
       await api("/api/items/" + id + "/on-nas", jsonOptions({ enabled: button.dataset.enabled === "true" }));
       await refreshSoon();

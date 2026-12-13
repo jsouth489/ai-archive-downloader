@@ -42,6 +42,7 @@ class StateStore:
             "settings": dict(DEFAULT_SETTINGS),
             "manual_checks": {},
             "presets": [],
+            "overlap_dismissed": [],
             "updated_at": _now(),
         }
 
@@ -103,6 +104,7 @@ class StateStore:
             loaded.setdefault("queue", [])
             loaded.setdefault("manual_checks", {})
             loaded.setdefault("presets", [])
+            loaded.setdefault("overlap_dismissed", [])
             settings = dict(DEFAULT_SETTINGS)
             settings.update(loaded.get("settings") or {})
             loaded["settings"] = settings
@@ -196,6 +198,16 @@ class StateStore:
     def presets(self) -> list[dict]:
         with self._lock:
             return deepcopy(self.data["presets"])
+
+    def overlap_dismissed(self) -> list[str]:
+        with self._lock:
+            return list(self.data.get("overlap_dismissed") or [])
+
+    def set_overlap_dismissed(self, pairs: list[str]) -> None:
+        with self._lock:
+            clean = sorted({str(pair) for pair in pairs if isinstance(pair, str) and pair.count("|") == 1 and len(pair) < 400})
+            self.data["overlap_dismissed"] = clean[:5000]
+            self.save()
 
     def delete_record(self, item_id: str) -> None:
         with self._lock:

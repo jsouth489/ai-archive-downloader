@@ -67,6 +67,7 @@ def register(app: FastAPI) -> None:
             "queue": state["queue"],
             "manual_checks": state["manual_checks"],
             "presets": state["presets"],
+            "overlap_dismissed": state.get("overlap_dismissed") or [],
             "custom_items": {
                 "items": app.state.custom.items(),
                 "packs": app.state.custom.packs(),
@@ -105,6 +106,8 @@ def register(app: FastAPI) -> None:
                         current[key] = record[key]
                 if "url_override" in record and not url_override_problem(record["url_override"]):
                     current["url_override"] = record["url_override"] or None
+        if isinstance(payload.get("overlap_dismissed"), list):
+            state.set_overlap_dismissed(state.overlap_dismissed() + payload["overlap_dismissed"])
         custom_payload = payload.get("custom_items")
         rejected: list[dict] = []
         if isinstance(custom_payload, dict):
