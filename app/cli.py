@@ -43,6 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
     verify = sub.add_parser("verify", help="Check an archive's ARCHIVE-MANIFEST.json offline")
     verify.add_argument("path", help="The archive folder")
     verify.add_argument("--quiet", action="store_true", help="Print only the summary")
+    smoke = sub.add_parser("smoke", help="Run the offline smoke checks before the air-gap drill")
+    smoke.add_argument("--archive", required=True, help="The archive folder (a UNC path is fine)")
+    smoke.add_argument("--offline", action="store_true", help="Run local checks only (the only mode; kept so the drill command reads plainly)")
+    smoke.add_argument("--report", action="store_true", help="Also write smoke-report.json in the app data folder")
+    smoke.add_argument("--json", action="store_true", help="Print the full result as JSON")
     from app.sync import SCHEDULE_HELP
 
     sync = sub.add_parser(
@@ -147,6 +152,18 @@ def run_verify(args) -> int:
     return 0 if result["ok"] else 1
 
 
+def run_smoke_command(args) -> int:
+    from app.smoke import run_smoke, summary_lines
+
+    try:
+        result = run_smoke(args.archive, _data_dir(args.data_dir) if args.report else None)
+    except FileNotFoundError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=2) if args.json else "\n".join(summary_lines(result)))
+    return 0 if result["ok"] else 1
+
+
 def run_sync_command(args) -> int:
     data_dir = _data_dir(args.data_dir)
     os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
@@ -191,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_verify(args)
         if args.command == "sync":
             return run_sync_command(args)
+        if args.command == "smoke":
+            return run_smoke_command(args)
         return run_server(args)
     except CliError as exc:
         print(str(exc), file=sys.stderr)

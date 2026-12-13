@@ -32,6 +32,7 @@ offline-ai-archive --port 9000
 offline-ai-archive mcp                # MCP server for AI agents, on stdin and stdout
 offline-ai-archive verify /path/to/archive
 offline-ai-archive sync --archive "<archive folder>"   # download everything queued, then exit
+offline-ai-archive smoke --archive "<archive folder>" --offline   # local checks before the air-gap drill
 offline-ai-archive --version
 ```
 

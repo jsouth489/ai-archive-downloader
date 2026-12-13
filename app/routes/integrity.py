@@ -180,6 +180,15 @@ def register(app: FastAPI) -> None:
             raise HTTPException(404, "No signing key yet. Export a manifest to make one.")
         return found
 
+    @app.post("/api/manifest/smoke")
+    def manifest_smoke():
+        from app.smoke import run_smoke
+
+        try:
+            return run_smoke(app.state.state.base_dir, app.state.config.data_dir)
+        except FileNotFoundError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
     @app.post("/api/manifest/verify")
     def manifest_verify():
         from app.manifest import verify_manifest

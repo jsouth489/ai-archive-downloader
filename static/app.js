@@ -1674,6 +1674,18 @@ document.getElementById("license-report").addEventListener("click", async () => 
     status.textContent = err.message;
   }
 });
+document.getElementById("offline-smoke").addEventListener("click", async () => {
+  const box = document.getElementById("manifest-result");
+  box.textContent = "Running the offline checks...";
+  try {
+    const result = await api("/api/manifest/smoke", { method: "POST" });
+    const lines = result.checks.map((check) => (check.ok ? "PASS " : "FAIL ") + check.name + " (" + check.checked + " checked)" + (check.problems.length ? ": " + check.problems.slice(0, 5).join("; ") : ""));
+    lines.push(result.ok ? "The archive is consistent. Same check from a terminal: python -m app smoke --archive <folder> --offline" : "Fix the failures above before you disconnect the network.");
+    box.textContent = lines.join("\n");
+  } catch (err) {
+    box.textContent = err.message;
+  }
+});
 document.getElementById("offline-verify").addEventListener("click", async () => {
   const box = document.getElementById("manifest-result");
   try {
