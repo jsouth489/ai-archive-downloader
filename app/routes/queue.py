@@ -64,6 +64,14 @@ def register(app: FastAPI) -> None:
         app.state.queue.retry(item_id)
         return {"ok": True}
 
+    @app.post("/api/items/{item_id}/relock")
+    def relock_item(item_id: str):
+        try:
+            app.state.queue.relock(item_id)
+        except QueueError as exc:
+            raise HTTPException(404 if exc.message == "Unknown item." else 400, exc.message) from exc
+        return {"ok": True}
+
     @app.post("/api/items/{item_id}/on-nas")
     def on_nas(item_id: str, body: OnNasIn):
         try:

@@ -38,6 +38,8 @@ class DownloadSpec:
     http_engine: str = "python"
     revision: str | None = None
     connections: int = 4
+    wheel_python: str = "3.12"
+    wheel_platform: str = "win_amd64"
 
 
 @dataclass
@@ -86,6 +88,8 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
         http_engine=engine,
         revision=(item.get("pinned_revision") or None),
         connections=int(settings.get("aria2_connections") or 4),
+        wheel_python=str(settings.get("wheel_python") or "3.12"),
+        wheel_platform=str(settings.get("wheel_platform") or "win_amd64"),
     )
 
 
@@ -160,8 +164,10 @@ def aria2_argv(spec: DownloadSpec, limit_bps: float, connections: int = 4, binar
 
 def pip_argv(spec: DownloadSpec) -> list[str]:
     from app.util import pip_command
+    from app.wheels import pip_target_args
 
-    return pip_command("download", *spec.packages, "-d", spec.dest)
+    packages = [safe_arg(name, "package name") for name in spec.packages]
+    return pip_command("download", *pip_target_args(spec.wheel_python, spec.wheel_platform), *packages, "-d", spec.dest)
 
 
 class SubprocessRunner:
@@ -338,7 +344,19 @@ class ProcDownloadHandle(Handle):
         code = self.proc.returncode()
         if code == 0:
             _touch_dest_if_needed(self.spec)
-            return Progress(finished=True, bytes_done=max(done, 1), bytes_total=self.spec.bytes_total or done or 1, logs=logs + ["finished"])
+            record: dict = {}
+            if self.spec.method == "pip":
+                try:
+                    from app.wheels import write_lock
+
+                    lock = write_lock(self.spec.dest, self.spec.wheel_python, self.spec.wheel_platform)
+                except OSError as exc:
+                    error = f"The wheels downloaded but the lock file could not be written: {exc}"
+                    return Progress(failed=True, transient=True, error=error, logs=logs + [error])
+                record = {"wheel_lock_count": len(lock["wheels"]), "wheel_target": f"{lock['python']} {lock['platform']}"}
+                logs = logs + [f"Locked {len(lock['wheels'])} wheels for Python {lock['python']} on {lock['platform']}"]
+            total = self.spec.bytes_total or done or 1
+            return Progress(finished=True, bytes_done=max(done, 1), bytes_total=total, logs=logs + ["finished"], record=record)
         error = "\n".join(logs[-12:]) or f"process exited {code}"
         return Progress(
             failed=True,

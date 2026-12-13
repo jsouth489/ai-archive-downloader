@@ -734,6 +734,23 @@
             </label>
           </div>
           <div class="card">
+            <h3>Python wheels</h3>
+            <p class="help">Wheels are saved for the machine you will restore on, not this one. This machine's platform is not used unless it matches.</p>
+            <label>Python version
+              <select id="wheel-python" data-testid="wheel-python">
+                <option value="3.10">3.10</option><option value="3.11">3.11</option><option value="3.12">3.12</option><option value="3.13">3.13</option>
+              </select>
+            </label>
+            <label>Platform
+              <select id="wheel-platform" data-testid="wheel-platform">
+                <option value="win_amd64">Windows 64-bit</option>
+                <option value="manylinux2014_x86_64">Linux 64-bit</option>
+                <option value="macosx_11_0_arm64">macOS Apple silicon</option>
+                <option value="macosx_10_9_x86_64">macOS Intel</option>
+              </select>
+            </label>
+          </div>
+          <div class="card">
             <h3>Catalog feed</h3>
             <p class="help">A signed feed can bring new catalog entries without updating the app. The app checks the signature before it uses anything.</p>
             <label>Feed URL (https only)

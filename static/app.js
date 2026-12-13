@@ -549,6 +549,9 @@ function renderItemRow(item) {
     actions.append(el("button", { type: "button", "data-action": "command", "data-id": item.id, text: "Command" }));
     actions.append(el("button", { type: "button", "data-action": "folder", "data-id": item.id, text: "Folder" }));
     actions.append(el("button", { type: "button", "data-action": "check-latest", "data-id": item.id, text: "Check Latest Version & Size" }));
+    if (item.method === "pip" && (status === "completed" || status === "failed")) {
+      actions.append(el("button", { type: "button", "data-action": "relock", "data-id": item.id, "data-testid": "relock-" + item.id, text: "Relock wheels" }));
+    }
     if ((item.risk || {}).pickle === true && (status === "completed" || status === "on_nas")) {
       actions.append(el("button", { type: "button", "data-action": "scan-item", "data-id": item.id, "data-testid": "scan-" + item.id, text: "Scan now" }));
     }
@@ -816,6 +819,8 @@ function fillSettingsOnce() {
   document.getElementById("lmstudio-models-dir").value = settings.lmstudio_models_dir || "";
   document.getElementById("catalog-feed-url").value = settings.catalog_feed_url || "";
   if (settings.team_session_hours) document.getElementById("team-session-hours").value = settings.team_session_hours;
+  document.getElementById("wheel-python").value = settings.wheel_python || "3.12";
+  document.getElementById("wheel-platform").value = settings.wheel_platform || "win_amd64";
   const token = document.getElementById("token-status");
   token.textContent = state.snapshot.token_set ? "A token is set in memory." : "No token in memory.";
   state.settingsReady = true;
@@ -1251,6 +1256,8 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     scan_pickles: document.getElementById("scan-pickles").checked,
     lmstudio_models_dir: document.getElementById("lmstudio-models-dir").value.trim(),
     team_session_hours: Number(document.getElementById("team-session-hours").value || 12),
+    wheel_python: document.getElementById("wheel-python").value,
+    wheel_platform: document.getElementById("wheel-platform").value,
   };
   const feedUrl = document.getElementById("catalog-feed-url").value.trim();
   if (!feedUrl.startsWith("(set,")) payload.catalog_feed_url = feedUrl;
@@ -1919,6 +1926,10 @@ document.body.addEventListener("click", async (event) => {
       await refreshSoon();
     } else if (action === "cancel") {
       await api("/api/items/" + id + "/cancel", { method: "POST" });
+      await refreshSoon();
+    } else if (action === "relock") {
+      await api("/api/items/" + id + "/relock", { method: "POST" });
+      flash("Wheels queued again for the target in Settings.");
       await refreshSoon();
     } else if (action === "retry") {
       await api("/api/items/" + id + "/retry", { method: "POST" });

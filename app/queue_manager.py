@@ -265,6 +265,15 @@ class QueueManager:
                 self.state.set_queue(queue)
             self.state.save()
 
+    def relock(self, item_id: str) -> None:
+        """Queue a wheel capture again on purpose, so it downloads for the current target and writes a new lock."""
+        item = self._item(item_id)
+        if item is None:
+            raise QueueError("Unknown item.")
+        if item.get("method") != "pip":
+            raise QueueError("Only wheel downloads can be relocked.")
+        self.retry(item_id)
+
     def pause_all(self) -> None:
         with self._lock:
             for item_id in list(self.state.queue()):

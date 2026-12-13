@@ -49,6 +49,8 @@ DEFAULT_SETTINGS = {
     "lmstudio_models_dir": "",
     "catalog_feed_url": "",
     "team_session_hours": 12,
+    "wheel_python": "3.12",
+    "wheel_platform": "win_amd64",
     "policy": {
         "block_license_kinds": [],
         "block_pickle": False,

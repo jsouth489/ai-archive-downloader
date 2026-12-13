@@ -77,6 +77,8 @@ class SettingsIn(BaseModel):
     lmstudio_models_dir: str | None = None
     catalog_feed_url: str | None = None
     team_session_hours: int | None = None
+    wheel_python: str | None = None
+    wheel_platform: str | None = None
 
 
 class AgentQueueIn(BaseModel):
@@ -244,6 +246,12 @@ def _validate_settings(values: dict) -> None:
         raise HTTPException(400, "Update check interval must be from 1 to 168 hours.")
     if "drift_check_hours" in values and not 0 <= int(values["drift_check_hours"]) <= 168:
         raise HTTPException(400, "Upstream check interval must be from 0 to 168 hours (0 turns it off).")
+    from app.wheels import PLATFORMS, PYTHONS
+
+    if "wheel_python" in values and values["wheel_python"] not in PYTHONS:
+        raise HTTPException(400, "Wheel Python version must be one of " + ", ".join(PYTHONS) + ".")
+    if "wheel_platform" in values and values["wheel_platform"] not in PLATFORMS:
+        raise HTTPException(400, "Wheel platform must be one of " + ", ".join(PLATFORMS) + ".")
     if "team_session_hours" in values and not 1 <= int(values["team_session_hours"]) <= 720:
         raise HTTPException(400, "Sign-in length must be from 1 to 720 hours.")
     if "lmstudio_models_dir" in values and values["lmstudio_models_dir"]:
