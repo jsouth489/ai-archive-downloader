@@ -1,6 +1,6 @@
 ; Inno Setup script for the Windows installer. Per-user install: no administrator rights.
 ; Build after PyInstaller, from the repository root:
-;     iscc /DAppVersion=5.0.0 packaging\windows\installer.iss
+;     iscc /DAppVersion=6.0.0 packaging\windows\installer.iss
 ; Output: dist\installer\OfflineAIArchive-Setup-<version>.exe
 ; Signing the installer needs a code-signing certificate (see packaging/README.md).
 
