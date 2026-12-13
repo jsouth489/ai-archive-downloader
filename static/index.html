@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=6">
+  <link rel="stylesheet" href="/static/styles.css?v=7">
 </head>
 <body>
   <header class="top">
@@ -202,10 +202,20 @@
         <p id="filter-count" data-testid="filter-count" class="meta">Showing the catalog</p>
         <button type="button" id="clear-filters" data-testid="clear-filters">Clear filters</button>
       </div>
-      <div class="filters filters-3">
+      <div class="filters filters-4">
         <label>Project maker <select id="maker-filter" data-testid="maker-filter"></select></label>
         <label>Model <select id="model-filter" data-testid="model-filter"></select></label>
         <label>Type / section <select id="section-filter" data-testid="section-filter"></select></label>
+        <label>Safety <select id="risk-filter" data-testid="risk-filter">
+          <option value="all">Any</option>
+          <option value="pickle">Has pickle files</option>
+          <option value="pickle_unknown">Formats not known yet</option>
+          <option value="safe_formats">Safetensors, GGUF or ONNX only</option>
+          <option value="gated">Gated</option>
+          <option value="license_custom">Custom license terms</option>
+          <option value="license_restricted">Non-commercial license</option>
+          <option value="open_license">Open license</option>
+        </select></label>
       </div>
       <div class="filters filters-5">
         <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
@@ -229,16 +239,6 @@
           <option value="manual">Manual</option>
         </select></label>
         <label>License <select id="license-filter" data-testid="license-filter"></select></label>
-        <label>Safety <select id="risk-filter" data-testid="risk-filter">
-          <option value="all">Any</option>
-          <option value="pickle">Has pickle files</option>
-          <option value="pickle_unknown">Formats not known yet</option>
-          <option value="safe_formats">Safetensors, GGUF or ONNX only</option>
-          <option value="gated">Gated</option>
-          <option value="license_custom">Custom license terms</option>
-          <option value="license_restricted">Non-commercial license</option>
-          <option value="open_license">Open license</option>
-        </select></label>
         <label class="grow">Search <input id="search" data-testid="search" type="search" placeholder="name, repo, maker, license, note"></label>
       </div>
       <pre id="command-output" data-testid="command-output" hidden></pre>
@@ -436,6 +436,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>
