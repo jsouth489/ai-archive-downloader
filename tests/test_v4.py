@@ -10,7 +10,7 @@ from app.commands import display_command
 from app.downloaders import DownloadSpec, RealDownloader, RecordingRunner, build_spec, docker_pull_ref, hf_argv
 from app.main import ROOT, create_app
 from app.manifest import export_manifest, verify_manifest
-from app.notifications import desktop_argv, shutdown_argv
+from app.notifications import _is_shutdown, desktop_argv, shutdown_argv
 from app.revisions import resolve_local_revision
 from tests.conftest import AUTH, git_args, make_config
 from tests.hub import Hub
@@ -301,13 +301,14 @@ def test_notifications_webhook_and_armed_hook(tmp_path, clock, disk):
     queue.enqueue([third["id"]])
     queue.tick()
     queue.tick()
-    assert not any(argv and argv[0] == "shutdown" for argv in calls)
+    assert not any(_is_shutdown(argv) for argv in calls)
     queue.update_settings({"shutdown_armed": True})
     fourth = next(row for row in app.state.catalog.items.values() if row["name"] == "jev-decision-head (head weights and patches)")
     queue.enqueue([fourth["id"]])
     queue.tick()
     queue.tick()
-    assert any(argv and argv[0] == "shutdown" for argv in calls)
+    # shutdown on Windows and Linux, osascript "shut down" on macOS
+    assert any(_is_shutdown(argv) for argv in calls)
 
 
 def test_disk_hold_notifies_once(tmp_path, clock):
