@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
 
-from app.api import CaptureIn, ManualIn, UrlOverrideIn, _open_path, _require_item
+from app.api import CaptureIn, ItemMetaIn, ManualIn, UrlOverrideIn, _open_path, _require_item
 from app.commands import display_command
 from app.paths import join_path
 from app.toolchain import CaptureError, capture, url_override_problem
@@ -35,6 +35,25 @@ def register(app: FastAPI) -> None:
         info = folder(item_id)
         ok, detail = _open_path(info["path"])
         return {"ok": ok, "path": info["path"], "detail": detail}
+
+    @app.patch("/api/items/{item_id}/meta")
+    def item_meta(item_id: str, body: ItemMetaIn):
+        from app.item_meta import MetaError, clean_note, clean_tags
+
+        _require_item(app, item_id)
+        fields = {}
+        try:
+            if body.note is not None:
+                fields["user_note"] = clean_note(body.note) or None
+            if body.tags is not None:
+                fields["user_tags"] = clean_tags(body.tags) or None
+        except MetaError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if fields:
+            app.state.state.update_record(item_id, **fields)
+            app.state.state.save()
+        record = app.state.state.record(item_id)
+        return {"id": item_id, "user_note": record.get("user_note") or "", "user_tags": list(record.get("user_tags") or [])}
 
     @app.get("/api/items/{item_id}/logs")
     def logs(item_id: str):

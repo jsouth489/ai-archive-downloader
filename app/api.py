@@ -85,6 +85,11 @@ class SettingsIn(BaseModel):
     mirror_target: str | None = None
 
 
+class ItemMetaIn(BaseModel):
+    note: str | None = None
+    tags: list[str] | None = None
+
+
 class CaptureIn(BaseModel):
     path: str = Field(min_length=1, max_length=2000)
 

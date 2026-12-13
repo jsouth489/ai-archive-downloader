@@ -242,6 +242,10 @@ main section { margin-bottom: var(--s5); }
 .badge.started, .badge.ok { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
 .badge.bad { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
 .badge.uncensored { color: var(--bad); border-color: var(--bad); background: transparent; font-weight: 600; }
+.user-meta { margin-top: 4px; font-size: 0.9em; }
+.user-meta textarea, .user-meta input { display: block; width: 100%; margin: 4px 0; }
+.user-meta .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.badge.tag { background: transparent; }
 .status-counts { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s2) 0; }
 .prereqs, .stats { display: flex; gap: var(--s2); flex-wrap: wrap; padding: var(--s1) 0 var(--s2); }
 .prereq-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

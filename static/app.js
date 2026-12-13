@@ -383,8 +383,8 @@ function passesFilters(item, ignore) {
   if (!skip.uncensored && uncensored === "hide" && isUncensored(item)) return false;
   if (!skip.hardware && !matchesHardware(item)) return false;
   if (!skip.search && query) {
-    const hay = [item.name, item.src, item.note, item.license, item.download_url, item.maker, item.model_family]
-      .concat(item.related_makers || [], item.related_models || [], item.tags || [])
+    const hay = [item.name, item.src, item.note, item.license, item.download_url, item.maker, item.model_family, item.user_note]
+      .concat(item.related_makers || [], item.related_models || [], item.tags || [], item.user_tags || [])
       .join(" ")
       .toLowerCase();
     if (!hay.includes(query)) return false;
@@ -561,6 +561,7 @@ function renderItemRow(item) {
     title.append(el("div", { class: "meta", text: item.src }));
     const hw = hardwareText(item.hardware);
     if (hw) title.append(el("div", { class: "meta", "data-testid": "hardware-" + item.id, title: item.hardware.source === "estimate" ? "Estimated from the name and download size." : "Read from " + item.hardware.source + ".", text: hw }));
+    title.append(metaBlock(item));
     row.append(title);
     row.append(el("div", { text: "Suite " + item.suite }));
     row.append(el("div", { text: item.tier }));
@@ -591,6 +592,43 @@ function renderItemRow(item) {
     }
     row.append(actions);
     return row;
+}
+
+function metaBlock(item) {
+  const block = el("details", { class: "user-meta", "data-testid": "meta-" + item.id });
+  const tags = item.user_tags || [];
+  const label = item.user_note || tags.length ? "Your note and tags" : "Add a note or tags";
+  block.append(el("summary", { text: label }));
+  if (tags.length) {
+    const chips = el("div", { class: "chips", "data-testid": "meta-tags-" + item.id });
+    tags.forEach((tag) => chips.append(el("span", { class: "badge tag", text: tag })));
+    block.prepend(chips);
+  }
+  if (item.user_note) block.append(el("p", { class: "meta", "data-testid": "meta-note-" + item.id, text: item.user_note }));
+  const note = el("textarea", { rows: "2", maxlength: "2000", "data-testid": "meta-note-input-" + item.id, placeholder: "Why you keep this row, where it is used" });
+  note.value = item.user_note || "";
+  const tagInput = el("input", { type: "text", "data-testid": "meta-tags-input-" + item.id, placeholder: "Tags, separated by commas", value: tags.join(", ") });
+  block.append(note, tagInput);
+  block.append(el("button", { type: "button", "data-action": "save-meta", "data-id": item.id, "data-testid": "meta-save-" + item.id, text: "Save note and tags" }));
+  return block;
+}
+
+async function saveMeta(id, button) {
+  const block = button.closest("details");
+  const note = block.querySelector("textarea").value;
+  const tags = block.querySelector("input").value.split(",").map((tag) => tag.trim()).filter(Boolean);
+  const saved = await api("/api/items/" + encodeURIComponent(id) + "/meta", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note, tags }),
+  });
+  const item = state.items.find((row) => row.id === id);
+  if (item) {
+    item.user_note = saved.user_note;
+    item.user_tags = saved.user_tags;
+  }
+  flash("Saved your note and tags.");
+  renderCatalog();
 }
 
 function sectionItems(visible, sectionId) {
@@ -2097,6 +2135,8 @@ document.body.addEventListener("click", async (event) => {
       await refreshSoon();
       const modal = document.getElementById("pack-modal");
       if (state.openPackId && modal && !modal.hidden) await openPack(state.openPackId);
+    } else if (action === "save-meta") {
+      await saveMeta(id, button);
     } else if (action === "review-diff") {
       await openDiff(id);
     } else if (action === "check-drift-pack") {

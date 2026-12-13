@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 
 from app.api import ApplyPresetIn, BaseDirIn, PresetIn, SettingsIn, _guard_command_settings, _imported_item_problem, _validate_settings
 from app.config import DEFAULT_SETTINGS
+from app.item_meta import MetaError, clean_note, clean_tags
 from app.policy import validate_policy
 from app.queue_manager import SpaceRequired
 from app.toolchain import url_override_problem
@@ -104,6 +105,13 @@ def register(app: FastAPI) -> None:
                 for key in ("captured_relpath", "captured_sha256", "captured_bytes", "captured_files"):
                     if key in record:
                         current[key] = record[key]
+                try:
+                    if "user_note" in record:
+                        current["user_note"] = clean_note(record["user_note"]) or None
+                    if "user_tags" in record:
+                        current["user_tags"] = clean_tags(record["user_tags"]) or None
+                except MetaError:
+                    pass  # a bad note or tag list in an old file is skipped, the rest still imports
                 if "url_override" in record and not url_override_problem(record["url_override"]):
                     current["url_override"] = record["url_override"] or None
         if isinstance(payload.get("overlap_dismissed"), list):

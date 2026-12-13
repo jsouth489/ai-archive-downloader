@@ -89,6 +89,7 @@ def register(app: FastAPI) -> None:
         uncensored: str | None = None,
         quant: str | None = None,
         vram_max: float | None = None,
+        tag: str | None = None,
     ):
         from app.hardware import describe
         from app.hardware import matches as hardware_matches
@@ -110,6 +111,7 @@ def register(app: FastAPI) -> None:
             section=section,
             q=q,
             uncensored=uncensored,
+            tag=tag,
         )
         rows = []
         for item in selected:
@@ -139,6 +141,8 @@ def register(app: FastAPI) -> None:
                     "tags": list(item.get("tags") or []),
                     "uncensored": is_uncensored(item),
                     "hardware": hardware,
+                    "user_note": (record or {}).get("user_note") or "",
+                    "user_tags": list((record or {}).get("user_tags") or []),
                 }
             )
         return {"items": rows, "count": len(rows)}
