@@ -248,6 +248,8 @@ def main(argv: list[str] | None = None) -> int:
         print("Choose the archive folder with --archive.", file=sys.stderr)
         return 2
     catalog = Path(args.catalog or os.environ.get("AI_ARCHIVE_CATALOG") or data_dir / "catalog.json")
+    if not args.catalog and not catalog.is_file():
+        catalog = ROOT / "data" / "catalog.json"
     serve(ArchiveReader(archive, catalog, data_dir))
     return 0
 
