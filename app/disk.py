@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
 
 
@@ -12,7 +13,23 @@ class DiskProbe:
 
 
 class SystemDisk(DiskProbe):
+    """Measures free space, and remembers it for a few seconds because NAS calls are slow."""
+
+    CACHE_SECONDS = 5.0
+
+    def __init__(self) -> None:
+        self._cache: dict[str, tuple[float, int | None]] = {}
+
     def free_bytes(self, path: str) -> int | None:
+        now = time.monotonic()
+        cached = self._cache.get(path)
+        if cached and now - cached[0] < self.CACHE_SECONDS:
+            return cached[1]
+        value = self._measure(path)
+        self._cache[path] = (now, value)
+        return value
+
+    def _measure(self, path: str) -> int | None:
         candidate = path
         for _ in range(6):
             try:

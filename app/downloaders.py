@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -260,6 +261,18 @@ class ProcDownloadHandle(Handle):
         self.token = token
         self.control = Control()
         self._saw_stop = False
+        self._measured_at = 0.0
+        self._measured = 0
+
+    MEASURE_SECONDS = 2.0
+
+    def _bytes(self, fresh: bool = False) -> int:
+        """Folder sizes on a NAS are slow to add up, so measure at most every two seconds."""
+        now = time.monotonic()
+        if fresh or not self._measured_at or now - self._measured_at >= self.MEASURE_SECONDS:
+            self._measured = _measure_bytes(self.spec.dest)
+            self._measured_at = now
+        return self._measured
 
     def pause(self) -> None:
         self.control.pause.set()
@@ -271,7 +284,8 @@ class ProcDownloadHandle(Handle):
 
     def poll(self) -> Progress:
         logs = [redact(line, self.token) for line in list(getattr(self.proc, "logs", []))]
-        done = _measure_bytes(self.spec.dest)
+        running = self.proc.running() and not self.control.cancel.is_set() and not self.control.pause.is_set()
+        done = self._bytes(fresh=not running)
         if self.control.cancel.is_set():
             return Progress(bytes_done=done, bytes_total=self.spec.bytes_total or None, cancelled=True, logs=logs)
         if self.control.pause.is_set():
@@ -538,8 +552,10 @@ class GitCheckoutHandle(Handle):
         self.logs: list[str] = []
         git_dir = Path(spec.dest) / ".git"
         if git_dir.exists():
-            self.phase = "checkout"
-            self._start_checkout()
+            # An older clone may not have the pinned commit yet, so fetch before checking out.
+            self.phase = "fetch"
+            self.logs.append("git fetch --tags origin")
+            self.proc = runner.start(["git", "-C", spec.dest, "fetch", "--tags", "origin"], env)
         else:
             self.phase = "clone"
             self.logs.append(f"git clone {spec.git_url}")
@@ -568,7 +584,7 @@ class GitCheckoutHandle(Handle):
         if self.proc.returncode() != 0:
             error = "\n".join(logs[-8:]) or "git failed"
             return Progress(failed=True, transient=is_transient_error(error), error=error, logs=logs)
-        if self.phase == "clone":
+        if self.phase in {"clone", "fetch"}:
             self.phase = "checkout"
             self._start_checkout()
             return Progress(bytes_total=self.spec.bytes_total or None, logs=self.logs)

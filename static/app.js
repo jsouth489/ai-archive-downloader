@@ -19,6 +19,7 @@ const LABELS = {
   started: "Started",
   queued: "Queued",
   downloading: "Downloading",
+  verifying: "Verifying",
   paused: "Paused",
   completed: "Completed",
   failed: "Failed",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from copy import deepcopy
 from datetime import datetime, timezone
 
@@ -18,6 +19,7 @@ def _now() -> str:
 class StateStore:
     def __init__(self, base_dir: str, started_ids: list[str] | None = None):
         self._lock = threading.RLock()
+        self._last_save = 0.0
         self.base_dir = base_dir
         self.started_ids = list(started_ids or [])
         self.warning: str | None = None
@@ -84,7 +86,7 @@ class StateStore:
             settings.update(loaded.get("settings") or {})
             loaded["settings"] = settings
             for record in loaded["items"].values():
-                if record.get("status") == "downloading":
+                if record.get("status") in {"downloading", "verifying"}:
                     record["status"] = "queued"
                     record["error"] = record.get("error") or "Interrupted. It will resume."
             for item_id in self.started_ids:
@@ -92,8 +94,19 @@ class StateStore:
             self.data = loaded
             self.warning = None
 
+    SAVE_INTERVAL = 2.0
+
+    def save_if_due(self, interval: float | None = None) -> bool:
+        """Write the state file at most every few seconds. Progress ticks use this."""
+        wait = self.SAVE_INTERVAL if interval is None else interval
+        if time.monotonic() - self._last_save < wait:
+            return False
+        self.save()
+        return True
+
     def save(self) -> None:
         with self._lock:
+            self._last_save = time.monotonic()
             self.data["updated_at"] = _now()
             try:
                 path = self._path()

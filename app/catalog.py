@@ -10,7 +10,7 @@ from app.util import license_group
 
 
 DONE_STATUSES = {"completed", "on_nas"}
-ACTIVE_STATUSES = {"queued", "downloading", "paused"}
+ACTIVE_STATUSES = {"queued", "downloading", "verifying", "paused"}
 
 
 class Catalog:

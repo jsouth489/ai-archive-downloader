@@ -7,18 +7,58 @@ import json
 import re
 from fnmatch import fnmatch
 from pathlib import Path
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 from app.paths import join_path
 
 
+HF_HOSTS = frozenset({"huggingface.co", "hf.co"})
+MAX_TREE_PAGES = 200
+_NEXT_LINK = re.compile(r'<([^>]+)>\s*;\s*rel="?next"?')
+
+
+def _is_hf(url: str) -> bool:
+    parts = urlsplit(url)
+    return parts.scheme == "https" and (parts.hostname or "").lower() in HF_HOSTS
+
+
+def _next_link(header: str | None) -> str | None:
+    match = _NEXT_LINK.search(header or "")
+    return match.group(1) if match else None
+
+
 def default_fetch(url: str, token: str | None = None):
-    headers = {"User-Agent": "offline-ai-archive/1.0", "Accept": "application/vnd.github+json"}
-    if token and "huggingface.co" in url:
-        headers["Authorization"] = f"Bearer {token}"
-    request = Request(url, headers=headers)
-    with urlopen(request, timeout=30) as response:  # noqa: S310
-        return json.loads(response.read().decode())
+    """GET JSON. A Hugging Face file listing is followed through every page."""
+    rows: list = []
+    pages = 0
+    while url:
+        headers = {"User-Agent": "offline-ai-archive/1.0", "Accept": "application/vnd.github+json"}
+        if token and _is_hf(url):
+            headers["Authorization"] = f"Bearer {token}"
+        request = Request(url, headers=headers)  # noqa: S310 - https URLs built by this module
+        with urlopen(request, timeout=30) as response:  # noqa: S310
+            body = json.loads(response.read().decode())
+            link = response.headers.get("Link")
+        if not isinstance(body, list):
+            return body
+        rows.extend(body)
+        pages += 1
+        following = _next_link(link)
+        # Only follow pages on the same Hugging Face host, so the token never leaves it.
+        if not following or pages >= MAX_TREE_PAGES or not _is_hf(following) or not _is_hf(url):
+            break
+        url = following
+    return rows
+
+
+def tree_ref(item: dict) -> str:
+    """The revision a file listing should describe: the pin, then the recorded revision, then main."""
+    for key in ("pinned_revision", "resolved_revision"):
+        value = str(item.get(key) or "").strip()
+        if value and not value.startswith("-"):
+            return value
+    return "main"
 
 
 def upstream_files(item: dict, fetch, token: str | None = None) -> list[dict]:
@@ -33,7 +73,8 @@ def upstream_files(item: dict, fetch, token: str | None = None) -> list[dict]:
 
 def _hf_files(item: dict, fetch, token: str | None) -> list[dict]:
     repo = item["src"]
-    tree = fetch(f"https://huggingface.co/api/models/{repo}/tree/main?recursive=1", token)
+    ref = quote(tree_ref(item), safe="")
+    tree = fetch(f"https://huggingface.co/api/models/{repo}/tree/{ref}?recursive=1", token)
     if not isinstance(tree, list):
         return []
     patterns = list(item.get("include") or [])
@@ -179,6 +220,7 @@ class ChecksumCache:
         return self.data.get(item_id)
 
     def put(self, item_id: str, payload: dict) -> None:
+        from app.util import atomic_write_json
+
         self.data[item_id] = payload
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self.data), encoding="utf-8")
+        atomic_write_json(self.path, self.data)
