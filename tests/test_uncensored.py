@@ -14,7 +14,7 @@ TAGGED = [item for item in ITEMS if is_uncensored(item)]
 
 def test_uncensored_suite_is_tagged_and_warned():
     suite = [item for item in ITEMS if item["suite"] == 11]
-    assert len(suite) == 68
+    assert len(suite) == 102
     assert all(is_uncensored(item) for item in suite)
     assert {item["id"] for item in TAGGED} - {item["id"] for item in suite} == {
         next(i["id"] for i in ITEMS if i["name"] == "Qwen4-35B-A3B abliterated Q4_K_M (community)")

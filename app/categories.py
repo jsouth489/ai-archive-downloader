@@ -242,6 +242,12 @@ MODEL_SIGNATURES = [
     (re.compile(r"daredevil", re.I), "Meta Llama", "Llama 3"),
     (re.compile(r"hermes", re.I), "Nous Research", "Hermes"),
     (re.compile(r"cyberstrike", re.I), "CyberStrike", "CyberStrike"),
+    (re.compile(r"ministral", re.I), "Mistral", "Ministral"),
+    (re.compile(r"omnicoder", re.I), "Tesslate", "OmniCoder"),
+    (re.compile(r"mero[\s._-]*artemis", re.I), "Mero-Artemis", "Mero-Artemis"),
+    (re.compile(r"\bflint\b", re.I), "RecursiveSI", "Flint"),
+    (re.compile(r"ternary[\s._-]*bonsai", re.I), "PrismML", "Bonsai"),
+    (re.compile(r"\blfm[\s._-]*\d", re.I), "Liquid AI", "LFM"),
 ]
 
 PROJECT_FAMILIES = [

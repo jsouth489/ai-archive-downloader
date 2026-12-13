@@ -225,7 +225,7 @@ def _items():
 
 def test_every_catalog_item_has_the_reviewed_mapping():
     items = _items()
-    assert len(items) == 240
+    assert len(items) == 274
     assert len(EXPECTED) == 172
     for item in items:
         if item["suite"] != 11:
@@ -268,7 +268,7 @@ def test_dropdown_facets_have_no_empty_options_and_filters_combine():
         assert filter_items(items, {}, model=family), family
     for section in sections:
         assert filter_items(items, {}, section=section), section
-    assert len(filter_items(items, {})) == 240
+    assert len(filter_items(items, {})) == 274
     assert filter_items(items, {}, maker="DeepSeek", model="FLUX.2") == []
 
     qwen = [item["name"] for item in filter_items(items, {}, maker="Qwen")]
@@ -293,16 +293,15 @@ def test_dropdown_facets_have_no_empty_options_and_filters_combine():
         "FLUX.2 klein 4B VAE",
         "FLUX.2 klein 4B canonical repo",
     ]
-    both = [item["name"] for item in filter_items(items, {}, maker="Qwen", model="Qwen4")]
-    assert both == [
+    both = filter_items(items, {}, maker="Qwen", model="Qwen4")
+    assert [item["name"] for item in both if item["suite"] != 11] == [
         "Qwen4-35B-A3B (BF16 safetensors)",
         "Qwen4-35B-A3B FP8",
         "Qwen4-35B-A3B Q4_K_M GGUF + vision projector",
         "Qwen4-35B-A3B abliterated Q4_K_M (community)",
-        "OBLITERATUS Qwen4-35B-A3B (safetensors)",
-        "OBLITERATUS Qwen4-35B-A3B Q4_K_M GGUF",
-        "OBLITERATUS Qwen4-35B-A3B split Q4_K_M GGUF",
     ]
+    assert all("uncensored" in item["tags"] for item in both if item["suite"] == 11)
+    assert "OBLITERATUS Qwen4-35B-A3B (safetensors)" in [item["name"] for item in both]
     assert [item["name"] for item in filter_items(items, {}, q="bartowski")] == ["Nanbeige4.3-33B Q4_K_M GGUF"]
     unsloth = [item["name"] for item in filter_items(items, {}, q="unsloth")]
     assert "Gemma 4 31B Q4_K_M GGUF" in unsloth
@@ -331,7 +330,7 @@ def test_static_assets_are_cache_busted_at_v7():
 
 def test_api_maker_model_and_section_filters(client):
     qwen = client.get("/api/items", params={"maker": "Qwen", "model": "Qwen4"}).json()
-    assert qwen["count"] == 7
+    assert qwen["count"] == 14
     assert all(item["model_family"] == "Qwen4" for item in qwen["items"])
     flux = client.get("/api/items", params={"model": "FLUX.2", "section": "configs_companions"}).json()
     assert flux["count"] == 2

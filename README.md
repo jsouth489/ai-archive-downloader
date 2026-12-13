@@ -1,6 +1,6 @@
 # Offline AI Archive
 
-A local app that builds and looks after an offline archive of open AI models, runtimes, tools and knowledge bases. It downloads a 240-item catalog (or your own repos) into a folder you choose, on this computer, an external drive or a NAS share. It checks every file, signs what it holds, and helps you move it, back it up and run it with no network.
+A local app that builds and looks after an offline archive of open AI models, runtimes, tools and knowledge bases. It downloads a 274-item catalog (or your own repos) into a folder you choose, on this computer, an external drive or a NAS share. It checks every file, signs what it holds, and helps you move it, back it up and run it with no network.
 
 The app runs on your computer at http://127.0.0.1:8765 and only answers that address unless you say otherwise.
 

@@ -914,6 +914,567 @@
    "include": [],
    "exclude": [],
    "bytes": 41857495906
+  },
+  {
+   "repo": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "AtomicChat Qwen4-35B-A3B Uncensored Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "Featured by the Hugging Models account on X. The most downloaded uncensored Qwen4 GGUF. The full repo is about 600 GB with BF16, FP8 and NVFP4 folders, so only the Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-*.gguf",
+    "mmproj-Qwen4-35B-A3B-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 39479536256,
+   "gated": false
+  },
+  {
+   "repo": "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "synthetic0x Qwen4-35B-A3B Heretic Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "Featured by the Hugging Models account on X. Heretic build of Qwen4-35B-A3B. The full repo is about 775 GB, so only the Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-Heretic-Q4_K_M.gguf",
+    "mmproj-Qwen4-35B-A3B-Heretic-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 36910737696,
+   "gated": false
+  },
+  {
+   "repo": "dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF",
+   "license": "Custom (see repo)",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "dealignai Qwen4-35B-A3B UNCENSORED Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Uses the maker's own community license, so read it before you share the files.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-Q4_K_M.gguf",
+    "mmproj-Qwen4-35B-A3B-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 38352025280,
+   "gated": false
+  },
+  {
+   "repo": "OpenUncensored/Qwen4-35B-A3B-Uncensored",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "OpenUncensored Qwen4-35B-A3B Uncensored (safetensors)",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Full BF16 safetensors. Ships custom Python code that runs with trust_remote_code, so read it before loading.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 113677022144,
+   "gated": false
+  },
+  {
+   "repo": "master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "master-is-six/Qwen4-35B-A3B-RP-Uncensored",
+   "family_hint": null,
+   "name": "master-is-six Qwen4-35B-A3B RP Uncensored Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Roleplay-tuned build. The repo also ships launcher scripts, which are skipped.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-RP-Uncensored-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 35508814752,
+   "gated": false
+  },
+  {
+   "repo": "master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored",
+   "family_hint": null,
+   "name": "master-is-six Prompt-Omni Qwen4-35B-A3B Uncensored Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Prompt-Omni-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf",
+    "Prompt-Omni-Qwen4-35B-A3B-Uncensored-mmproj-F16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 36963959360,
+   "gated": false
+  },
+  {
+   "repo": "orcarouter/Qwen4-35B-A3B-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "orcarouter Qwen4-35B-A3B abliterated Mix 31G GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Gated: accept the terms on Hugging Face and add a token first. Only the smaller of the two mixed quants is pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-abliterated-Mix-31G.gguf"
+   ],
+   "exclude": [],
+   "bytes": 30881001728,
+   "gated": true
+  },
+  {
+   "repo": "0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.8-27B",
+   "family_hint": null,
+   "name": "0bserverx Qwen3.8-27B Heretic Abliterated Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "Featured by the Hugging Models account on X. The full repo is about 1.6 TB of quant variants, so only the main Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-Heretic-Q4_K_M.gguf",
+    "mmproj-Qwen3.8-27B-Q8_0.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17176647040,
+   "gated": false
+  },
+  {
+   "repo": "DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX-MTP-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU",
+   "family_hint": null,
+   "name": "DavidAU Qwen3.8-27B Turbo Fable Cold Fusion Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Heretic coding merge. The full repo is about 490 GB, so only one Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf",
+    "mmproj-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19429719776,
+   "gated": false
+  },
+  {
+   "repo": "DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored",
+   "family_hint": null,
+   "name": "DavidAU Qwen3.8-27B Ultimate Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Its model card holds text written to steer AI agents, so treat the card as untrusted.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-Ultimate-Heretic-Uncn-Turbo-Brilli-50x-AGI-NEO-MTP-Q4_K_M.gguf",
+    "mmproj-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17742100096,
+   "gated": false
+  },
+  {
+   "repo": "DavidAU/Qwen3.6-27B-Fable-Fusion-711-Uncensored-Heretic-NM-DAU-NEO-MAX-MTP-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "DavidAU/Qwen3.6-27B-Fable-Fusion-711-Uncensored-Heretic-NM-DAU-MTP",
+   "family_hint": null,
+   "name": "DavidAU Qwen3.6-27B Fable Fusion 711 Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. The full repo is about 465 GB, so only one Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.6-27B-Fable-Fus-711-UnHeretic-NM-DAU-NEO-MAX-NEO-MTP-Q4_K_M.gguf",
+    "mmproj-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19429722144,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Qwen3.8-27B-heretic-ara-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "trohrbaugh/Qwen3.8-27B-heretic-ara",
+   "family_hint": null,
+   "name": "mradermacher Qwen3.8-27B Heretic ARA Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-heretic-ara.Q4_K_M.gguf",
+    "Qwen3.8-27B-heretic-ara.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17738322144,
+   "gated": false
+  },
+  {
+   "repo": "orcarouter/Qwen3.8-27B-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.8-27B",
+   "family_hint": null,
+   "name": "orcarouter Qwen3.8-27B Uncensored Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Gated: accept the terms on Hugging Face and add a token first.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-Uncensored-Q4_K_M.gguf",
+    "mmproj-Qwen3.8-27B-Uncensored-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17741860480,
+   "gated": true
+  },
+  {
+   "repo": "IsValorum/Qwen3.8-35B-A3B-Distill-MTP-APEX-I-MiniPlus-V2.1-Abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "empero-ai/Qwen3.8-35B-A3B-Distill",
+   "family_hint": null,
+   "name": "IsValorum Qwen3.8-35B-A3B Distill APEX Abliterated GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. One APEX mixed-precision GGUF.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-35B-A3B-Distill.APEX-I-MiniPlus-V2.1-Abliterated.gguf",
+    "mmproj-Q8_0.gguf"
+   ],
+   "exclude": [],
+   "bytes": 15272884864,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Ornith-1.5-9B-uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "junafinity/Ornith-1.5-9B-uncensored",
+   "family_hint": null,
+   "name": "mradermacher Ornith-1.5-9B uncensored Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Ornith-1.5-9B-uncensored.Q4_K_M.gguf",
+    "Ornith-1.5-9B-uncensored.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 6547275424,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Qwen3.5-9B-Heretic-ARA-v2-i1-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "NullpoLab/Qwen3.5-9B-Heretic-ARA-v2",
+   "family_hint": null,
+   "name": "mradermacher Qwen3.5-9B Heretic ARA v2 i1 Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.5-9B-Heretic-ARA-v2.i1-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 5629110240,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Huihui-OmniCoder-9B-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "huihui-ai/Huihui-OmniCoder-9B-abliterated",
+   "family_hint": null,
+   "name": "mradermacher Huihui OmniCoder 9B abliterated Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Huihui-OmniCoder-9B-abliterated.Q4_K_M.gguf",
+    "Huihui-OmniCoder-9B-abliterated.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 6547275648,
+   "gated": false
+  },
+  {
+   "repo": "xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic",
+   "license": "Apache 2.0",
+   "base_model": "Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B",
+   "family_hint": null,
+   "name": "xtools-at DeepSeek V4 Pro Qwen3.5-9B Uncensored Heretic",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Heretic build of a DeepSeek-distilled Qwen3.5-9B.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 18845071996,
+   "gated": false
+  },
+  {
+   "repo": "HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive",
+   "license": "Apache 2.0",
+   "base_model": null,
+   "family_hint": null,
+   "name": "HauhauCS Qwen3.5-4B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. The card does not say how it was made.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+    "mmproj-Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 3383082464,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/gemma-4-31B-it-ARA-heretic-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "richardyoung/gemma-4-31B-it-ARA-heretic",
+   "family_hint": null,
+   "name": "mradermacher Gemma 4 31B ARA Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "gemma-4-31B-it-ARA-heretic.Q4_K_M.gguf",
+    "gemma-4-31B-it-ARA-heretic.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19886022144,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "sh0ck0r/gemma-4-31B-it-scotoma-2-heretic",
+   "family_hint": null,
+   "name": "mradermacher Gemma 4 31B scotoma 2 Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "gemma-4-31B-it-scotoma-2-heretic.Q4_K_M.gguf",
+    "gemma-4-31B-it-scotoma-2-heretic.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19886022336,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/gemma-4-31B-it-Claude-Opus-Distill-v2-heretic-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "darkc0de/gemma-4-31B-it-Claude-Opus-Distill-v2-heretic",
+   "family_hint": null,
+   "name": "mradermacher Gemma 4 31B Opus Distill v2 Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "gemma-4-31B-it-Claude-Opus-Distill-v2-heretic.Q4_K_M.gguf",
+    "gemma-4-31B-it-Claude-Opus-Distill-v2-heretic.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19886021888,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Mero-Artemis-31B-v1-heretic-2-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "sh0ck0r/Mero-Artemis-31B-v1-heretic-2",
+   "family_hint": null,
+   "name": "mradermacher Mero-Artemis 31B Heretic 2 Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Mero-Artemis-31B-v1-heretic-2.Q4_K_M.gguf",
+    "Mero-Artemis-31B-v1-heretic-2.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19886022464,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/gemma-4-26B-A4B-it-abliterated-v3-GGUF",
+   "license": "Custom (see repo)",
+   "base_model": "jsantillana/gemma-4-26B-A4B-it-abliterated-v3",
+   "family_hint": null,
+   "name": "mradermacher Gemma 4 26B-A4B abliterated v3 Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. The card's license limits use to research.",
+   "method": "hf_files",
+   "include": [
+    "gemma-4-26B-A4B-it-abliterated-v3.Q4_K_M.gguf",
+    "gemma-4-26B-A4B-it-abliterated-v3.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17989077472,
+   "gated": false
+  },
+  {
+   "repo": "p-e-w/gemma-3-12b-it-heretic",
+   "license": "Custom (Gemma terms of use)",
+   "base_model": "google/gemma-3-12b-pt",
+   "family_hint": null,
+   "name": "Heretic Gemma 3 12B",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. The Heretic author's own Gemma 3 build.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 24409474543,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Mistral-Small-3.2-24B-Instruct-2506-ARA-heretic-i1-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "richardyoung/Mistral-Small-3.2-24B-Instruct-2506-ARA-heretic",
+   "family_hint": null,
+   "name": "mradermacher Mistral Small 3.2 24B ARA Heretic i1 Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Mistral-Small-3.2-24B-Instruct-2506-ARA-heretic.i1-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 14333924128,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Ministral-3-14B-Instruct-2512-BF16-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "s3nh/Ministral-3-14B-Instruct-2512-BF16-abliterated",
+   "family_hint": null,
+   "name": "mradermacher Ministral 3 14B abliterated Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Ministral-3-14B-Instruct-2512-BF16-abliterated.Q4_K_M.gguf",
+    "Ministral-3-14B-Instruct-2512-BF16-abliterated.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 9117102368,
+   "gated": false
+  },
+  {
+   "repo": "AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "thinkingmachines/Inkling-2-Mini",
+   "family_hint": null,
+   "name": "AtomicChat Inkling-2-Mini Uncensored Q4_K GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Inkling-2-Mini-Uncensored-AD-Q4_K.gguf",
+    "mmproj-Inkling-2-Mini-Uncensored-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17167365824,
+   "gated": false
+  },
+  {
+   "repo": "OpenUncensored/Inkling-2-Mini-Uncensored",
+   "license": "Apache 2.0",
+   "base_model": "thinkingmachines/Inkling-2-Mini",
+   "family_hint": null,
+   "name": "OpenUncensored Inkling-2-Mini Uncensored (safetensors)",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. A leftover edit.pt pickle file is skipped.",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.pt"
+   ],
+   "bytes": 20191596974,
+   "gated": false
+  },
+  {
+   "repo": "orcarouter/Inkling-2-Mini-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "thinkingmachines/Inkling-2-Mini",
+   "family_hint": null,
+   "name": "orcarouter Inkling-2-Mini abliterated Mix 16G GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Gated: accept the terms on Hugging Face and add a token first.",
+   "method": "hf_files",
+   "include": [
+    "Inkling-2-Mini-abliterated-Mix-16G.gguf"
+   ],
+   "exclude": [],
+   "bytes": 15721831424,
+   "gated": true
+  },
+  {
+   "repo": "orcarouter/Flint-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "RecursiveSI/flint",
+   "family_hint": null,
+   "name": "orcarouter Flint abliterated Mix 24G GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Gated: accept the terms on Hugging Face and add a token first.",
+   "method": "hf_files",
+   "include": [
+    "Flint-abliterated-Mix-24G.gguf"
+   ],
+   "exclude": [],
+   "bytes": 23993808416,
+   "gated": true
+  },
+  {
+   "repo": "AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+   "family_hint": null,
+   "name": "AtomicChat Ternary Bonsai 2.5 27B Uncensored GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. A 1-bit ternary quant, about 6 GB. It needs a llama.cpp build that reads this format.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 6002527372,
+   "gated": false
+  },
+  {
+   "repo": "AtomicChat/LFM3-1.7B-Uncensored-GGUF",
+   "license": "Custom (see repo)",
+   "base_model": "LiquidAI/LFM3-1.7B",
+   "family_hint": null,
+   "name": "AtomicChat LFM3 1.7B Uncensored Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Uses the LFM open license.",
+   "method": "hf_files",
+   "include": [
+    "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 1132208000,
+   "gated": false
+  },
+  {
+   "repo": "abenzerps/Qwen-Image-2.1-Uncensored-GGUF",
+   "license": "Custom (see repo)",
+   "base_model": "Qwen/Qwen-Image-2.1",
+   "family_hint": null,
+   "name": "Qwen-Image 2.1 Uncensored Q4_K_M GGUF with text encoder and VAE",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Uncensored text-to-image model for ComfyUI. Pulls the Q4_K_M diffusion model, the BF16 text encoder and the VAE. The repo no longer shows in a current Hugging Face search, so it may be taken down.",
+   "method": "hf_files",
+   "include": [
+    "qwen-image-2.1-UC-Q4_K_M.gguf",
+    "text_encoders/qwen3vl_8b_bf16.safetensors",
+    "vae/qwen_image_2.1_vae_bf16.safetensors",
+    "SHA256SUMS",
+    "README.md"
+   ],
+   "exclude": [],
+   "bytes": 22814411082,
+   "gated": false
   }
  ],
  "tools": [

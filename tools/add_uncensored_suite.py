@@ -94,6 +94,7 @@ def build_rows(sources: dict) -> list[dict]:
             "bytes": int(spec["bytes"]), "estimated": False, "tier": spec["tier"], "note": spec["note"],
             "include": list(spec["include"]), "exclude": list(spec["exclude"]), "method": spec["method"],
             "leaf": _leaf(spec["repo"], spec["name"]),
+            "gated": bool(spec.get("gated")),
         })
     items = []
     for index, row in enumerate(rows, 1):
@@ -118,7 +119,7 @@ def build_rows(sources: dict) -> list[dict]:
             "method": row["method"],
             "started": False,
             "estimated": row["estimated"],
-            "gated": False,
+            "gated": bool(row.get("gated")),
             "companion_group": None,
             "bundles_companions": False,
             "packages": [],

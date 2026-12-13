@@ -60,8 +60,8 @@ STARTER_PACKS = (
     {
         "id": "full-archive",
         "title": "Full archive",
-        "blurb": "Every catalog item and every variant, including frontier weights that need server-class memory. Plan on 20 TB or more.",
-        "drive_gb": 20000,
+        "blurb": "Every catalog item and every variant, including frontier weights that need server-class memory. Plan on 24 TB or more.",
+        "drive_gb": 24000,
         "vram_gb": None,
         "ram_gb": None,
         "goals": [],

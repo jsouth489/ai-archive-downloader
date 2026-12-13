@@ -30,7 +30,7 @@ def test_report_lists_only_archive_items_by_default(tmp_path, clock, disk):
         assert rows[0]["license_kind"] == "open"
         assert rows[0]["page_url"] == "https://huggingface.co/Qwen/Qwen4-35B-A3B"
         everything = _rows(client.get("/api/reports/licenses.csv", params={"scope": "all"}).text)
-        assert len(everything) == 240
+        assert len(everything) == 274
         assert {row["license_kind"] for row in everything} <= {"open", "restricted", "custom", "unknown"}
         assert client.get("/api/reports/licenses.csv", params={"scope": "nope"}).status_code == 400
 
