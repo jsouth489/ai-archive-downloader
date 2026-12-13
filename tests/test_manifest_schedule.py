@@ -44,11 +44,17 @@ def test_queue_drain_with_the_flag_on_writes_the_manifest(app, client, tmp_path)
     queue._drain_announced = False
     queue._after_terminal()
     manifest = tmp_path / "nas" / "ARCHIVE-MANIFEST.json"
-    deadline = time.time() + 5
-    while not manifest.exists() and time.time() < deadline:
+    # The export runs on a worker thread that writes the file first and the status after it,
+    # so wait for the status, which is the last step.
+    deadline = time.time() + 10
+    result = ""
+    while time.time() < deadline:
+        result = client.get("/api/mirror/status").json()["schedule"]["last_export_result"]
+        if result:
+            break
         time.sleep(0.05)
     assert manifest.exists()
-    assert "Manifest refreshed" in client.get("/api/mirror/status").json()["schedule"]["last_export_result"]
+    assert "Manifest refreshed" in result
 
 
 def test_queue_drain_with_the_flag_off_writes_nothing(app, tmp_path):
