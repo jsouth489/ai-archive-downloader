@@ -4,6 +4,9 @@ AI agents such as Claude Desktop or Claude Code can ask what is in the archive, 
 a model lives on disk, and whether its checksums were verified. The server reads the
 catalog, the archive state, custom items and the manifest.
 
+search_model_cards searches the full-text index the app builds in its data folder
+(data/search.db); it opens that file read-only and is listed once the index exists.
+
 One tool changes something: queue_items adds catalog items to the download queue.
 It works only while "Let AI agents queue downloads" is on in the app's Settings. The
 app then writes a separate agent token to data/agent_token.json, and this server uses
@@ -34,6 +37,8 @@ from app.config import ROOT
 from app.manifest import MANIFEST_NAME
 from app.paths import join_path
 from app.risk import item_risk
+from app.search_index import DB_NAME as SEARCH_DB
+from app.search_index import search_readonly
 from app.signing import verify_signature
 from app.util import read_json
 
@@ -98,6 +103,25 @@ TOOLS = [
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
     },
 ]
+
+SEARCH_TOOL = {
+    "name": "search_model_cards",
+    "title": "Search model cards",
+    "description": (
+        "Full-text search over the catalog and the README and model card files in archived items, from the index the app builds. "
+        "Listed once the index exists. Read-only."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "Words to look for, such as 'vision 8-bit quantized'"},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
+        },
+        "required": ["query"],
+        "additionalProperties": False,
+    },
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
+}
 
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 
@@ -185,6 +209,15 @@ class ArchiveReader:
             "size_gb": item.get("gb"),
             "safety": item_risk(item, record)["labels"],
         }
+
+    def search_ready(self) -> bool:
+        return bool(self.data_dir) and (Path(self.data_dir) / SEARCH_DB).is_file()
+
+    def search(self, query: str, limit: int = 10) -> dict:
+        if not self.data_dir:
+            raise ValueError("The app's data folder is not known, so the search index cannot be found.")
+        limit = max(1, min(50, int(limit or 10)))
+        return search_readonly(self.data_dir, str(query or ""), limit)
 
     def summary(self) -> dict:
         catalog, custom_items, records = self._load()
@@ -286,7 +319,7 @@ def handle(reader: ArchiveReader, message: dict, queue_client: AgentQueueClient 
     if method == "ping":
         return ok({})
     if method == "tools/list":
-        return ok({"tools": TOOLS})
+        return ok({"tools": TOOLS + ([SEARCH_TOOL] if reader.search_ready() else [])})
     if method == "tools/call":
         name = params.get("name")
         args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
@@ -298,6 +331,8 @@ def handle(reader: ArchiveReader, message: dict, queue_client: AgentQueueClient 
                 return ok(_text_result(found))
             if name == "get_item":
                 return ok(_text_result(reader.get_item(args.get("id") or "")))
+            if name == "search_model_cards":
+                return ok(_text_result(reader.search(args.get("query") or "", args.get("limit") or 10)))
             if name == "queue_items":
                 client = queue_client or AgentQueueClient(reader.data_dir)
                 return ok(_text_result(client.queue(args.get("item_ids"), bool(args.get("confirm_space")))))

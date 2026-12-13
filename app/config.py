@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.util import read_json
 
 ROOT = Path(__file__).resolve().parents[1]
+PACKAGE_DIR = Path(__file__).resolve().parent
+APP_NAME = "Offline AI Archive"
+APP_SLUG = "offline-ai-archive"
 # Suggested folder until the user picks one. Nothing is written there, and nothing
 # downloads, until a folder is chosen in the app or set with AI_ARCHIVE_BASE.
 DEFAULT_BASE_DIR = str(Path.home() / "AI Archive")
@@ -40,7 +45,85 @@ DEFAULT_SETTINGS = {
     "post_queue_command": "",
     "post_queue_command_enabled": False,
     "shutdown_armed": False,
+    "scan_pickles": True,
+    "lmstudio_models_dir": "",
+    "catalog_feed_url": "",
+    "team_session_hours": 12,
+    "policy": {
+        "block_license_kinds": [],
+        "block_pickle": False,
+        "block_gated": False,
+        "max_item_gb": None,
+        "allow_ids": [],
+        "note": "",
+    },
 }
+
+
+def is_source_checkout(root: Path = ROOT) -> bool:
+    """True when running from a git checkout or source folder, not an installed package."""
+    return (root / "pyproject.toml").is_file() and (root / "static" / "index.html").is_file()
+
+
+def static_dir(root: Path = ROOT, package_dir: Path = PACKAGE_DIR) -> Path:
+    """The web UI folder: static/ in a source folder, app/webui in an installed package."""
+    source = root / "static"
+    if (source / "index.html").is_file():
+        return source
+    return package_dir / "webui"
+
+
+def shipped_catalog(root: Path = ROOT, package_dir: Path = PACKAGE_DIR) -> Path:
+    """The catalog that ships with this version of the app."""
+    source = root / "data" / "catalog.json"
+    if source.is_file():
+        return source
+    return package_dir / "shipped" / "catalog.json"
+
+
+def user_data_dir(platform: str | None = None, env: dict | None = None, home: Path | None = None) -> Path:
+    """Per-user folder for settings and keys when the app is installed (never site-packages)."""
+    platform = platform or sys.platform
+    env = os.environ if env is None else env
+    home = home or Path.home()
+    if platform == "win32":
+        base = env.get("APPDATA") or str(home / "AppData" / "Roaming")
+        return Path(base) / APP_NAME
+    if platform == "darwin":
+        return home / "Library" / "Application Support" / APP_NAME
+    base = env.get("XDG_DATA_HOME") or str(home / ".local" / "share")
+    return Path(base) / APP_SLUG
+
+
+def default_data_dir(env: dict | None = None, root: Path = ROOT) -> Path:
+    env = os.environ if env is None else env
+    if env.get("AI_ARCHIVE_DATA_DIR"):
+        return Path(env["AI_ARCHIVE_DATA_DIR"])
+    if is_source_checkout(root):
+        return root / "data"
+    return user_data_dir(env=env)
+
+
+def _catalog_version(path: Path) -> str:
+    try:
+        return str(json.loads(path.read_text(encoding="utf-8")).get("version") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def resolve_catalog(data_dir: Path, env: dict | None = None, shipped: Path | None = None) -> Path:
+    """AI_ARCHIVE_CATALOG wins. Otherwise a catalog in the data folder is used only when it is
+    at least as new as the shipped one, so an old copy left in a volume never hides an upgrade."""
+    env = os.environ if env is None else env
+    if env.get("AI_ARCHIVE_CATALOG"):
+        return Path(env["AI_ARCHIVE_CATALOG"])
+    shipped = shipped or shipped_catalog()
+    local = Path(data_dir) / "catalog.json"
+    if local.is_file() and (not shipped.is_file() or local.resolve() == shipped.resolve()):
+        return local
+    if local.is_file() and _catalog_version(local) >= _catalog_version(shipped):
+        return local
+    return shipped
 
 
 @dataclass
@@ -76,7 +159,11 @@ class AppConfig:
 
     @classmethod
     def from_env(cls) -> AppConfig:
-        data_dir = Path(os.environ.get("AI_ARCHIVE_DATA_DIR", ROOT / "data"))
+        data_dir = default_data_dir()
+        try:
+            data_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass  # the folder is reported when the app first writes to it
         user_config_path = data_dir / "user_config.json"
         stored = read_json(user_config_path) or {}
         chosen = os.environ.get("AI_ARCHIVE_BASE") or stored.get("base_dir")
@@ -84,7 +171,7 @@ class AppConfig:
         fake_polls = int(os.environ.get("AI_ARCHIVE_FAKE_POLLS", "8"))
         return cls(
             base_dir=base,
-            catalog_path=Path(os.environ.get("AI_ARCHIVE_CATALOG", data_dir / "catalog.json")),
+            catalog_path=resolve_catalog(data_dir),
             data_dir=data_dir,
             custom_path=data_dir / "custom_items.json",
             user_config_path=user_config_path,

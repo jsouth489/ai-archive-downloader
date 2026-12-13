@@ -1,7 +1,12 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "offline-ai-archive"
-version = "5.0.0"
+dynamic = ["version"]
 description = "Local download manager for an offline AI model and tool archive."
+readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
@@ -10,6 +15,34 @@ dependencies = [
   "httpx>=0.27.2",
   "cryptography>=44.0.0",
 ]
+
+[project.scripts]
+offline-ai-archive = "app.cli:main"
+
+[tool.setuptools]
+# The UI (static/) and the shipped catalog (data/catalog.json) stay where they are in the
+# source tree and are installed inside the package as app/webui and app/shipped.
+# A new folder of Python modules under app/ must be added here (tests/test_packaging.py checks).
+packages = ["app", "app.routes", "app.webui", "app.shipped"]
+include-package-data = false
+
+[tool.setuptools.package-dir]
+"app" = "app"
+"app.routes" = "app/routes"
+"app.webui" = "static"
+"app.shipped" = "data"
+
+[tool.setuptools.package-data]
+# Files that are not Python but ship inside app/ (public keys and their notes).
+"app" = ["vendor_keys/*.pub", "vendor_keys/*.txt"]
+"app.webui" = ["*.html", "*.css", "*.js", "*.svg", "*.png", "*.ico", "*.woff2", "**/*.html", "**/*.css", "**/*.js", "**/*.svg", "**/*.png"]
+"app.shipped" = ["catalog.json"]
+
+[tool.setuptools.exclude-package-data]
+"app.shipped" = ["*_config.json", "custom_items.json", "*.pem", "*.pub", "*.tmp"]
+
+[tool.setuptools.dynamic]
+version = { attr = "app.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,4 +1,6 @@
 @echo off
+rem Start the archive manager from a source folder. To install it instead, use the Windows installer
+rem from the GitHub release, or run: pipx install .   (then: offline-ai-archive). See packaging\README.md.
 setlocal
 cd /d "%~dp0"
 where python >nul 2>&1

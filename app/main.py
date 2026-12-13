@@ -11,7 +11,9 @@ from fastapi import FastAPI
 
 from app.agent_access import AgentAccess, local_url
 from app.api import register_routes
+from app.audit import AuditLog
 from app.catalog import Catalog
+from app.catalog_feed import effective_catalog_path
 from app.catalog_updater import CatalogUpdater
 from app.checksums import ChecksumCache
 from app.checksums import default_fetch as checksum_fetch
@@ -20,20 +22,25 @@ from app.custom_items import CustomStore
 from app.disk import SystemDisk
 from app.downloaders import FakeDownloader, RealDownloader
 from app.drift_watch import DriftWatch
+from app.editions import load_plugins
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
 from app.notifications import NotificationCenter
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
+from app.runtimes import Runtimes
+from app.search_index import SearchIndex
 from app.second_opinion import run_second_opinion
 from app.security import LocalGuard, build_allowed_hosts, new_api_token
 from app.state import StateStore
+from app.team import TeamService
+from app.update_watch import UpdateWatch
 from app.util import read_json
 
 
 def create_app(config: AppConfig | None = None) -> FastAPI:
     config = config or AppConfig.from_env()
-    catalog = Catalog.load(config.catalog_path)
+    catalog = Catalog.load(effective_catalog_path(config.catalog_path, config.data_dir))
     tokens = TokenStore()
     started = [item["id"] for item in catalog.items.values() if item.get("started")]
     state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen)
@@ -78,6 +85,14 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         config.data_dir,
     )
     agent = AgentAccess(config.data_dir, local_url(config.host, config.port), state.settings)
+    updater = config.updater or CatalogUpdater(fetch=config.update_fetch)
+    update_watch = UpdateWatch(
+        updater,
+        lambda: catalog.all_items(custom.items()),
+        state,
+        queue.notifications,
+        config.data_dir,
+    )
     meta = MetadataService(config.hf_api_base, config.github_api_base, tokens.get, config.metadata_client)
 
     @asynccontextmanager
@@ -86,11 +101,13 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         if config.autostart:
             queue.start_background()
             drift.start_background()
+            update_watch.start_background()
         if config.open_browser:
             url = f"http://{config.host}:{config.port}"
             threading.Timer(0.8, lambda: webbrowser.open(url)).start()
         yield
         drift.shutdown()
+        update_watch.shutdown()
         agent.close()
         queue.shutdown()
 
@@ -115,12 +132,18 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.checksums = ChecksumCache(config.data_dir / "checksum_cache.json")
     app.state.checksum_fetch = config.checksum_fetch or checksum_fetch
     app.state.notifications = queue.notifications
-    app.state.updater = config.updater or CatalogUpdater(fetch=config.update_fetch)
+    app.state.updater = updater
+    app.state.update_watch = update_watch
     app.state.hf_whoami = config.hf_whoami
     app.state.meta = meta
     app.state.drift = drift
     app.state.agent = agent
+    app.state.runtimes = Runtimes(config.data_dir, lambda: state.base_dir, state.settings)
+    app.state.team = TeamService(config.data_dir, settings=state.settings)
+    app.state.audit = AuditLog(config.data_dir)
+    app.state.search = SearchIndex(config.data_dir)
     register_routes(app)
+    app.state.plugins = load_plugins(app, app.state.edition)
     return app
 
 

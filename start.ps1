@@ -1,3 +1,5 @@
+# Start the archive manager from a source folder. To install it instead, use the Windows installer
+# from the GitHub release, or run: pipx install .   (then: offline-ai-archive). See packaging/README.md.
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) {

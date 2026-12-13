@@ -161,7 +161,10 @@ def register(app: FastAPI) -> None:
         items = app.state.catalog.all_items(app.state.custom.items())
         records = app.state.state.snapshot()["items"]
         try:
-            payload = export_manifest(app.state.state.base_dir, items, records)
+            from app.policy import get_policy, is_active, policy_manifest_entry
+
+            policy = get_policy(app.state.state.settings())
+            payload = export_manifest(app.state.state.base_dir, items, records, policy_manifest_entry(policy) if is_active(policy) else None)
         except OSError as exc:
             raise HTTPException(400, f"Could not write the archive manifest: {exc}") from exc
         try:

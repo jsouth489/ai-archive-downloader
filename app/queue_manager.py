@@ -14,6 +14,9 @@ from app.catalog import DONE_STATUSES, item_status, queue_warnings
 from app.checksums import checksum_outcome, local_path, verify_item
 from app.downloaders import build_spec, write_complete_marker
 from app.notifications import NotificationCenter
+from app.pickle_scan import scan_item
+from app.policy import evaluate as evaluate_policy
+from app.policy import get_policy
 from app.revisions import resolve_local_revision
 from app.risk import scan_formats
 from app.schedule import window_is_open, window_message
@@ -154,6 +157,10 @@ class QueueManager:
                     continue
                 if status == "downloading":
                     skipped.append({"id": item_id, "reason": "downloading"})
+                    continue
+                blocked = evaluate_policy(item, record, get_policy(self.state.settings()))
+                if blocked:
+                    skipped.append({"id": item_id, "reason": "policy", "detail": blocked})
                     continue
                 accepted.append(item_id)
             preflight = self.preflight(accepted)
@@ -765,6 +772,7 @@ class QueueManager:
         formats = self._scan_formats(merged)
         if formats is not None:
             self.state.update_record(item_id, local_formats=formats)
+        self._record_pickle_scan(item_id, merged, self._scan_pickles(merged, formats))
         if verify:
             merged.setdefault("resolved_revision", (self.state.snapshot()["items"].get(item_id) or {}).get("resolved_revision"))
             result = self._check_checksums(merged)
@@ -784,6 +792,7 @@ class QueueManager:
                 result = self._check_checksums(item)
             second = self._run_second_opinion(item, result) if verify else None
             formats = self._scan_formats(item)
+            scan = self._scan_pickles(item, formats)
             with self._lock:
                 record = self.state.snapshot()["items"].get(item_id) or {}
                 if record.get("status") != "verifying":
@@ -791,6 +800,7 @@ class QueueManager:
                 self._record_revision(item_id, found)
                 if formats is not None:
                     self.state.update_record(item_id, local_formats=formats)
+                self._record_pickle_scan(item_id, item, scan)
                 if verify:
                     self._record_second_opinion(item_id, second)
                     self._apply_verification(item_id, result)
@@ -859,6 +869,26 @@ class QueueManager:
             return scan_formats(local_path(self.state.base_dir, item))
         except OSError:
             return None
+
+    def _scan_pickles(self, item: dict, formats: dict | None) -> dict | None:
+        """Read the opcodes of downloaded pickle files. Skipped when no pickle file arrived."""
+        if not formats or not formats.get("pickle") or not self.state.settings().get("scan_pickles", True):
+            return None
+        try:
+            return scan_item(item, self.state.base_dir)
+        except Exception as exc:  # noqa: BLE001
+            return {"verdict": "error", "files": [], "summary": f"The pickle scan stopped: {exc.__class__.__name__}"}
+
+    def _record_pickle_scan(self, item_id: str, item: dict, found: dict | None) -> None:
+        if not found or found.get("verdict") in {None, "none"}:
+            return
+        verdict = str(found["verdict"])
+        detail = str(found.get("summary") or "")[:400]
+        self.state.update_record(item_id, pickle_scan=verdict, pickle_scan_detail=detail, pickle_scanned_at=found.get("scanned_at"))
+        self._append_logs(item_id, [f"Pickle scan: {detail}"])
+        if verdict == "dangerous":
+            name = (item or {}).get("name") or item_id
+            self._notify("pickle_dangerous", {"item_id": item_id, "name": name, "message": f"Do not load {name}. {detail}"})
 
     def _run_second_opinion(self, item: dict, result: dict | None) -> dict | None:
         """Run hf cache verify after our own check. Skipped when our check already found a bad file."""

@@ -18,6 +18,8 @@ SKIP_DIRS = frozenset({".git", ".cache", "__pycache__"})
 MAX_SCAN_FILES = 50_000
 OPEN_LICENSES = ("apache", "mit", "bsd", "gpl", "lgpl", "mpl", "psf", "cc0", "cc-by-4", "cc by 4", "cc-by-sa", "cc by-sa", "unlicense", "isc", "zlib")
 RESTRICTED_HINTS = ("non-commercial", "noncommercial", "cc-by-nc", "cc by-nc", "research only", "research-only", "no commercial")
+# Labels added once app.pickle_scan has read the downloaded pickle files.
+SCAN_LABELS = {"clean": "pickle_scanned_clean", "suspicious": "pickle_suspicious", "dangerous": "pickle_dangerous", "error": "pickle_unreadable"}
 CUSTOM_HINTS = ("community license", "eula", "proprietary", "custom", "microsoft", "mixed", "open webui", "llama", "gemma", "openrail")
 
 
@@ -100,16 +102,28 @@ def item_risk(item: dict, record: dict | None = None) -> dict:
             pickle = "pickle" in predicted
             source = "catalog"
     kind = license_kind(item.get("license") or "")
+    scan = str((record or {}).get("pickle_scan") or "")
     labels = []
     if pickle:
         labels.append("pickle")
     elif pickle is None:
         labels.append("pickle_unknown")
+    if scan in SCAN_LABELS:
+        labels.append(SCAN_LABELS[scan])
     if item.get("gated"):
         labels.append("gated")
     if kind in {"restricted", "custom"}:
         labels.append("license_" + kind)
-    return {"pickle": pickle, "formats": formats, "source": source, "gated": bool(item.get("gated")), "license_kind": kind, "labels": labels}
+    return {
+        "pickle": pickle,
+        "formats": formats,
+        "source": source,
+        "gated": bool(item.get("gated")),
+        "license_kind": kind,
+        "labels": labels,
+        "pickle_scan": scan,
+        "pickle_scan_detail": str((record or {}).get("pickle_scan_detail") or ""),
+    }
 
 
 def matches(risk: dict, wanted: str) -> bool:
@@ -119,6 +133,9 @@ def matches(risk: dict, wanted: str) -> bool:
         return risk["pickle"] is False and bool(risk["formats"])
     if wanted == "open_license":
         return risk["license_kind"] == "open"
+    if wanted == "pickle_cleared":
+        # No pickle files, or every pickle file scanned clean.
+        return risk["pickle"] is False or risk.get("pickle_scan") == "clean"
     return wanted in risk["labels"]
 
 

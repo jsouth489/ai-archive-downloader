@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
-# Start the archive manager on macOS or Linux. Windows users can run start.bat.
+# Start the archive manager on macOS or Linux from a source folder. Windows users can run start.bat.
+# To install it as a command instead: pipx install . (then run offline-ai-archive). See packaging/README.md.
 set -eu
 cd "$(dirname "$0")"
 if ! command -v python3 >/dev/null 2>&1; then

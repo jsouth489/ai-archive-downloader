@@ -232,6 +232,15 @@ def _copy(event: str, detail: dict) -> tuple[str, str]:
         shown = ", ".join(names[:3])
         more = f" and {count - 3} more" if count > 3 else ""
         return "Offline AI Archive", f"Upstream changed for {count} items: {shown}{more}. Your archived copies are older than the source."
+    if event == "updates_available":
+        names = [str(name) for name in detail.get("names") or []]
+        count = int(detail.get("count") or len(names) or 1)
+        if count == 1:
+            label = names[0] if names else "1 new item"
+            return "Offline AI Archive", f"New in the catalog check: {label}. Open Check for Updates to add it. Nothing was downloaded."
+        shown = ", ".join(names[:3])
+        more = f" and {count - 3} more" if count > 3 else ""
+        return "Offline AI Archive", f"{count} new models or releases found: {shown}{more}. Open Check for Updates to add them. Nothing was downloaded."
     return "Offline AI Archive", detail.get("message") or event
 
 

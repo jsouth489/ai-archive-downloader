@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
 from app.api import STATIC, _command_allowed
@@ -12,7 +12,7 @@ from app.config import DEFAULT_BASE_DIR
 from app.queue_manager import QueueError
 from app.reports import license_rows, to_csv
 from app.risk import item_risk, matches
-from app.security import inject_token
+from app.security import inject_token, should_inject_token
 from app.util import license_group
 
 
@@ -23,9 +23,11 @@ def _with_archive(text: str | None, base_dir: str) -> str | None:
 
 def register(app: FastAPI) -> None:
     @app.get("/")
-    def index():
+    def index(request: Request):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
-        return HTMLResponse(inject_token(html, app.state.api_token), headers={"Cache-Control": "no-store"})
+        client = request.client.host if request.client else None
+        token = app.state.api_token if should_inject_token(getattr(app.state, "team", None), client) else ""
+        return HTMLResponse(inject_token(html, token), headers={"Cache-Control": "no-store"})
 
     @app.get("/favicon.ico")
     def favicon():
