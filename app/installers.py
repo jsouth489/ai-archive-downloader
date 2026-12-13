@@ -59,6 +59,8 @@ def install_plan(tool: str, env: dict | None = None) -> dict:
                 "next_action": "curl ships with Windows 11. If winget is missing, install it from the Microsoft Store.",
             }
         return _package_plan("curl", "", system, managers, cask=False)
+    if tool == "aria2":
+        return _package_plan("aria2", "aria2.aria2", system, managers, cask=False)
     if tool == "docker":
         plan = _package_plan("docker", "Docker.DockerDesktop", system, managers, cask=True)
         plan["next_action"] = "Open Docker Desktop once so it can finish its own setup."

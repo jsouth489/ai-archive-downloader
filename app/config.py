@@ -26,6 +26,7 @@ DEFAULT_SETTINGS = {
     "retry_base_seconds": 5.0,
     "retry_cap_seconds": 300.0,
     "http_engine": "auto",
+    "aria2_connections": 4,
     "updates_enabled": False,
     "updates_interval_hours": 24,
     "auto_verify_checksums": True,

@@ -173,10 +173,12 @@ function renderPrereqs() {
     ["git", "git"],
     ["curl", "curl"],
     ["docker", "docker"],
+    ["aria2", "aria2c"],
   ];
   tools.forEach(([key, label]) => {
     const row = snap.prereqs[key];
     if (!row) return;
+    if (key === "aria2" && !(snap.settings && snap.settings.http_engine === "aria2")) return;
     const ok = !!row.ok;
     const extra = row.optional ? " optional" : "";
     const pill = el("button", {
@@ -708,6 +710,7 @@ function fillSettingsOnce() {
   document.getElementById("max-retries").value = settings.max_retries;
   document.getElementById("retry-base").value = settings.retry_base_seconds;
   document.getElementById("http-engine").value = settings.http_engine || "auto";
+  document.getElementById("aria2-connections").value = settings.aria2_connections || 4;
   const updates = document.getElementById("updates-enabled");
   if (updates) updates.checked = !!settings.updates_enabled;
   const interval = document.getElementById("updates-interval");
@@ -1149,6 +1152,7 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     max_retries: Number(document.getElementById("max-retries").value),
     retry_base_seconds: Number(document.getElementById("retry-base").value),
     http_engine: document.getElementById("http-engine").value,
+    aria2_connections: Number(document.getElementById("aria2-connections").value || 4),
     updates_enabled: document.getElementById("updates-enabled").checked,
     updates_interval_hours: Number(document.getElementById("updates-interval").value),
     auto_verify_checksums: document.getElementById("auto-verify-checksums").checked,

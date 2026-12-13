@@ -99,7 +99,7 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/prereqs/install")
     def install_tool(body: InstallIn):
-        if body.tool not in {"hf", "git", "curl", "docker"}:
+        if body.tool not in {"hf", "git", "curl", "docker", "aria2"}:
             raise HTTPException(400, "Choose hf, git, curl, or docker.")
         job = app.state.installer.start(body.tool)
         return job

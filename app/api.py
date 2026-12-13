@@ -58,6 +58,7 @@ class SettingsIn(BaseModel):
     retry_base_seconds: float | None = None
     retry_cap_seconds: float | None = None
     http_engine: str | None = None
+    aria2_connections: int | None = None
     updates_enabled: bool | None = None
     updates_interval_hours: int | None = None
     auto_verify_checksums: bool | None = None
@@ -202,8 +203,10 @@ def _validate_settings(values: dict) -> None:
             raise HTTPException(400, "Schedule hours must be 0 through 23.")
     if "max_retries" in values and not 0 <= int(values["max_retries"]) <= 20:
         raise HTTPException(400, "Retries must be from 0 to 20.")
-    if "http_engine" in values and values["http_engine"] not in {"auto", "python", "curl"}:
-        raise HTTPException(400, "HTTP engine must be auto, python, or curl.")
+    if "http_engine" in values and values["http_engine"] not in {"auto", "python", "curl", "aria2"}:
+        raise HTTPException(400, "HTTP engine must be auto, python, curl, or aria2.")
+    if "aria2_connections" in values and not 1 <= int(values["aria2_connections"]) <= 16:
+        raise HTTPException(400, "aria2 connections must be from 1 to 16.")
     if "checksum_max_retries" in values and not 0 <= int(values["checksum_max_retries"]) <= 10:
         raise HTTPException(400, "Checksum retries must be from 0 to 10.")
     if "post_queue_hook" in values and values["post_queue_hook"] not in {"none", "webhook_only", "custom_command", "shutdown_when_done"}:

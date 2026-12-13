@@ -37,6 +37,7 @@ class DownloadSpec:
     docker_image: str | None = None
     http_engine: str = "python"
     revision: str | None = None
+    connections: int = 4
 
 
 @dataclass
@@ -83,6 +84,7 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
         docker_image=item.get("docker_image"),
         http_engine=engine,
         revision=(item.get("pinned_revision") or None),
+        connections=int(settings.get("aria2_connections") or 4),
     )
 
 
@@ -120,6 +122,38 @@ def curl_argv(spec: DownloadSpec, limit_bps: float) -> list[str]:
         kilobytes = max(1, int(limit_bps / 1024))
         argv.extend(["--limit-rate", f"{kilobytes}K"])
     argv.extend(["--", safe_arg(spec.url, "download URL")])
+    return argv
+
+
+def aria2_binary() -> str | None:
+    return shutil.which("aria2c") or shutil.which("aria2c.exe")
+
+
+def aria2_argv(spec: DownloadSpec, limit_bps: float, connections: int = 4, binary: str = "aria2c") -> list[str]:
+    """aria2c with resume, a few connections per file and no renamed copies."""
+    dest = Path(spec.dest)
+    count = max(1, min(16, int(connections or 1)))
+    argv = [
+        binary,
+        "--continue=true",
+        f"--max-connection-per-server={count}",
+        f"--split={count}",
+        "--min-split-size=20M",
+        "--file-allocation=none",
+        "--auto-file-renaming=false",
+        "--allow-overwrite=false",
+        "--max-tries=5",
+        "--retry-wait=5",
+        "--summary-interval=0",
+        "--console-log-level=warn",
+        "--download-result=hide",
+        f"--dir={dest.parent}",
+        f"--out={dest.name}",
+    ]
+    if limit_bps and limit_bps > 0:
+        argv.append(f"--max-overall-download-limit={max(1, int(limit_bps / 1024))}K")
+    # safe_arg refuses a URL that aria2c would read as an option.
+    argv.append(safe_arg(spec.url, "download URL"))
     return argv
 
 
@@ -202,6 +236,10 @@ class RealDownloader:
         self.runner = runner or SubprocessRunner()
 
     def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> Handle:
+        if spec.method == "http" and spec.http_engine == "aria2" and not aria2_binary():
+            handle = PythonHttpHandle(spec, limiter, token)
+            handle.progress.logs.append("aria2c is not installed, so this download uses the built-in Python engine.")
+            return handle
         if spec.method == "http" and spec.http_engine == "python":
             return PythonHttpHandle(spec, limiter, token)
         if spec.method == "docker":
@@ -235,6 +273,8 @@ class RealDownloader:
             return git_argv(spec)
         if spec.method == "http":
             share = limiter.bytes_per_sec if limiter.enabled else 0
+            if spec.http_engine == "aria2":
+                return aria2_argv(spec, share, spec.connections, aria2_binary() or "aria2c")
             return curl_argv(spec, share)
         if spec.method == "pip":
             Path(spec.dest).mkdir(parents=True, exist_ok=True)
