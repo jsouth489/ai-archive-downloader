@@ -31,6 +31,7 @@ offline-ai-archive --no-browser       # start without a browser
 offline-ai-archive --port 9000
 offline-ai-archive mcp                # MCP server for AI agents, on stdin and stdout
 offline-ai-archive verify /path/to/archive
+offline-ai-archive sync --archive "<archive folder>"   # download everything queued, then exit
 offline-ai-archive --version
 ```
 

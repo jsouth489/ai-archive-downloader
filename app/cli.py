@@ -4,6 +4,7 @@
     offline-ai-archive --no-browser    start without opening a browser
     offline-ai-archive mcp             run the MCP server on stdin and stdout
     offline-ai-archive verify PATH     check an archive's manifest offline
+    offline-ai-archive sync            download everything queued, then exit (no browser, no listener)
     offline-ai-archive --version
 
 The app only listens on this computer (127.0.0.1) unless --allow-network is given or
@@ -42,6 +43,19 @@ def build_parser() -> argparse.ArgumentParser:
     verify = sub.add_parser("verify", help="Check an archive's ARCHIVE-MANIFEST.json offline")
     verify.add_argument("path", help="The archive folder")
     verify.add_argument("--quiet", action="store_true", help="Print only the summary")
+    from app.sync import SCHEDULE_HELP
+
+    sync = sub.add_parser(
+        "sync",
+        help="Download everything queued, then exit. Opens no browser and no network listener.",
+        description="Run the download queue until nothing is left, then exit.",
+        epilog=SCHEDULE_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    sync.add_argument("--archive", help="The archive folder (a UNC path is fine). Defaults to the folder chosen in the app.")
+    sync.add_argument("--no-download", action="store_true", help="Print the queue status and exit without downloading")
+    sync.add_argument("--export-manifest", action="store_true", help="Export and sign the archive manifest once the queue drains")
+    sync.add_argument("--max-hours", type=float, help="Stop after this many hours. Anything unfinished stays queued.")
     return parser
 
 
@@ -133,6 +147,41 @@ def run_verify(args) -> int:
     return 0 if result["ok"] else 1
 
 
+def run_sync_command(args) -> int:
+    data_dir = _data_dir(args.data_dir)
+    os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
+    os.environ["AI_ARCHIVE_NO_DEFAULT_APP"] = "1"
+    os.environ["AI_ARCHIVE_AUTOSTART"] = "0"
+    if args.archive:
+        os.environ["AI_ARCHIVE_BASE"] = args.archive
+    from app.config import AppConfig
+
+    config = AppConfig.from_env()
+    if not config.base_dir_chosen:
+        print("No archive folder is set. Pass --archive or choose a folder in the app first.", file=sys.stderr)
+        return 2
+    if not Path(config.base_dir).is_dir():
+        print(f"The archive folder is not reachable: {config.base_dir}", file=sys.stderr)
+        return 2
+    return sync_with_config(config, args)
+
+
+def sync_with_config(config, args) -> int:
+    from app.main import create_app
+    from app.sync import run_sync
+
+    app = create_app(config)
+    max_seconds = args.max_hours * 3600 if args.max_hours else None
+    try:
+        code, report = run_sync(app, no_download=args.no_download, export_manifest=args.export_manifest, max_seconds=max_seconds)
+    finally:
+        app.state.queue.shutdown()
+    print(json.dumps(report, indent=2))
+    if report.get("stopped"):
+        print(report["stopped"], file=sys.stderr)
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -140,6 +189,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_mcp(args)
         if args.command == "verify":
             return run_verify(args)
+        if args.command == "sync":
+            return run_sync_command(args)
         return run_server(args)
     except CliError as exc:
         print(str(exc), file=sys.stderr)
