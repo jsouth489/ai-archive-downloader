@@ -209,12 +209,12 @@ def test_git_checkout_and_docker_digest_stay_single_process(tmp_path):
 
 def test_manifest_export_and_offline_verify(tmp_path, clock, disk, monkeypatch):
     app = create_app(make_config(tmp_path, clock=clock, disk=disk))
-    item = next(row for row in app.state.catalog.items.values() if row.get("started"))
+    item = next(row for row in app.state.catalog.items.values() if row.get("src") == "Qwen/Qwen4-35B-A3B" and row.get("method") == "hf_snapshot")
     folder = Path(app.state.state.base_dir) / "01-llms" / "Qwen4-35B-A3B"
     folder.mkdir(parents=True)
     target = folder / "weights.bin"
     target.write_bytes(b"qwen-weights")
-    app.state.state.update_record(item["id"], pinned_revision=PIN, resolved_revision=UPSTREAM)
+    app.state.state.update_record(item["id"], status="completed", pinned_revision=PIN, resolved_revision=UPSTREAM)
     with TestClient(app, headers=AUTH) as client:
         exported = client.post("/api/manifest/export")
         assert exported.status_code == 200

@@ -213,7 +213,7 @@ def _copy(event: str, detail: dict) -> tuple[str, str]:
     if event == "queue_completed":
         return "Offline AI Archive", detail.get("message") or "Queue completed. All items finished."
     if event == "disk_hold":
-        return "Offline AI Archive", detail.get("message") or "NAS free space is low. The queue is paused."
+        return "Offline AI Archive", detail.get("message") or "Free space in the archive folder is low. The queue is paused."
     if event == "item_failed":
         name = detail.get("name") or detail.get("item_id") or "item"
         error = detail.get("error") or "The download failed."

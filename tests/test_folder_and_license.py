@@ -13,7 +13,7 @@ from app.queue_manager import SystemClock
 from app.throttle import RateLimiter
 from tests.conftest import AUTH, make_config
 
-PERSONAL = ("GigaNAS", "jsouth489", "Joe South")
+PERSONAL = ("GigaNAS", "jsouth489", "Joe South", "Joe ", "already started")
 
 
 def test_no_personal_folder_or_name_ships_in_the_code():

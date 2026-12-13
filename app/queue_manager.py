@@ -189,7 +189,7 @@ class QueueManager:
                 "ok": True,
                 "free_bytes": None,
                 "need_bytes": need,
-                "message": "Free space could not be measured. The NAS path may be offline. You can still queue the pack.",
+                "message": "Free space could not be measured. The archive folder may be offline. You can still queue the pack.",
             }
         ok = free >= need
         if ok:

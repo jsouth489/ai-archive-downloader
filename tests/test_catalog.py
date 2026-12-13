@@ -75,8 +75,7 @@ def test_sources_and_urls_are_well_formed():
 def test_started_gated_manual_and_solo_packs():
     data = catalog()
     items = data["items"]
-    started = [item for item in items if item["started"]]
-    assert [item["src"] for item in started] == ["Qwen/Qwen4-35B-A3B"]
+    assert not [item for item in items if item["started"]], "no item should ship marked as started"
     assert {item["src"] for item in items if item["gated"]} == {"Lightricks/LTX-2.5"}
     manual = [item["name"] for item in items if item["method"] == "manual"]
     assert len(manual) == 5

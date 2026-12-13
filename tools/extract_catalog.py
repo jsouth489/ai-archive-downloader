@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Packs are bite-sized groups. Frontier weights each get their own pack.
 # Names must match the source item names exactly.
 PACKS: list[dict] = [
-    {"title": "Qwen4-35B-A3B full weights (already started)", "suite": 1, "giant": True, "names": ["Qwen4-35B-A3B (BF16 safetensors)"]},
+    {"title": "Qwen4-35B-A3B full weights", "suite": 1, "giant": True, "names": ["Qwen4-35B-A3B (BF16 safetensors)"]},
     {"title": "Qwen4-35B-A3B FP8, GGUF and abliterated", "suite": 1, "giant": False, "names": ["Qwen4-35B-A3B FP8", "Qwen4-35B-A3B Q4_K_M GGUF + vision projector", "Qwen4-35B-A3B abliterated Q4_K_M (community)"]},
     {"title": "Qwen3.8-27B dense fallback", "suite": 1, "giant": False, "names": ["Qwen3.8-27B"]},
     {"title": "Gemma 4 31B weights and GGUF", "suite": 1, "giant": False, "names": ["Gemma 4 31B instruct", "Gemma 4 31B Q4_K_M GGUF"]},
@@ -467,7 +467,7 @@ def build_item(raw_args: list, dirs: list[str], index_in_suite: int) -> dict:
         "relpath": relpath,
         "download_url": download_url,
         "method": method,
-        "started": bool(extras.get("started")),
+        "started": False,  # nothing ships as started; real progress lives in the archive state
         "estimated": bool(extras.get("est")),
         "gated": "gated" in note.lower(),
         "companion_group": companion_group,

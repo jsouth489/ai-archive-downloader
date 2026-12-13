@@ -40,8 +40,8 @@ def test_queue_pause_resume_cancel_reorder_and_on_nas(tmp_path, clock, disk):
     queue.mark_on_nas(second["id"], True)
     assert queue.state.record(second["id"])["status"] == "on_nas"
     assert second["id"] not in queue.state.queue()
-    started = _item(app, src="Qwen/Qwen4-35B-A3B")
-    assert queue.state.record(started["id"])["status"] == "started"
+    untouched = _item(app, src="Qwen/Qwen4-35B-A3B")
+    assert queue.state.record(untouched["id"])["status"] == "not_started"
 
 
 def test_retry_backoff_and_permanent_failure(tmp_path, clock, disk):
