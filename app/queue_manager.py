@@ -291,8 +291,15 @@ class QueueManager:
                 raise QueueError("This item is pinned to a revision. Unpin it first, then update it.")
             if item_status(item, record) in {"downloading", "verifying"}:
                 raise QueueError("This item is downloading now. Update it once it finishes.")
-            if not plan.get("include"):
-                self.state.update_record(item_id, resolved_revision=plan.get("revision") or record.get("resolved_revision"), drift=False, update_plan=None)
+            needs_fetch = plan.get("fetch") if plan.get("method") else bool(plan.get("include"))
+            if not needs_fetch:
+                fields = {"drift": False, "update_plan": None}
+                if plan.get("method") == "http":
+                    if str(plan.get("revision") or "").startswith("sha256:"):
+                        fields["asset_digest"] = plan["revision"]
+                else:
+                    fields["resolved_revision"] = plan.get("revision") or record.get("resolved_revision")
+                self.state.update_record(item_id, **fields)
                 self.state.save()
                 return {"queued": [], "skipped": [], "warnings": [], "message": "Nothing to fetch. The archive already has every file."}
             self.state.update_record(item_id, update_plan=plan)
@@ -301,7 +308,10 @@ class QueueManager:
             except Exception:
                 self.state.update_record(item_id, update_plan=None)
                 raise
-            self._append_logs(item_id, [f"Update queued: {plan.get('files', len(plan['include']))} files at revision {plan.get('revision')}."])
+            if plan.get("method") == "git":
+                self._append_logs(item_id, [f"Update queued: fetch and check out {plan.get('revision')}."])
+            else:
+                self._append_logs(item_id, [f"Update queued: {plan.get('files', len(plan['include']))} files at revision {plan.get('revision')}."])
             return result
 
     def retry(self, item_id: str) -> None:
@@ -748,8 +758,16 @@ class QueueManager:
         record = self.state.snapshot()["items"].get(item_id) or {}
         if record.get("pinned_revision"):
             item["pinned_revision"] = record["pinned_revision"]
+        if record.get("upstream_url") and item.get("method") == "http":
+            item["download_url"] = record["upstream_url"]  # a release file updated earlier keeps its newer address
         plan = record.get("update_plan")
-        if isinstance(plan, dict) and plan.get("include") and plan.get("revision"):
+        if isinstance(plan, dict) and plan.get("method") == "git" and plan.get("revision"):
+            item["pinned_revision"] = plan["revision"]  # fetch, then check out exactly the commit that was reviewed
+        elif isinstance(plan, dict) and plan.get("method") == "docker" and plan.get("revision"):
+            item["pinned_revision"] = plan["revision"]  # pull by digest, so the saved image is the one reviewed
+        elif isinstance(plan, dict) and plan.get("method") == "http" and plan.get("url"):
+            item["download_url"] = plan["url"]
+        elif isinstance(plan, dict) and plan.get("include") and plan.get("revision"):
             # An upstream update fetches only the files the diff found, at that exact commit.
             item.update(include=list(plan["include"]), exclude=[], pinned_revision=plan["revision"])
         settings = self.state.settings()
@@ -855,7 +873,7 @@ class QueueManager:
         if record.get("pinned_revision"):
             merged["pinned_revision"] = record["pinned_revision"]
         plan = record.get("update_plan")
-        if isinstance(plan, dict) and plan.get("revision"):
+        if isinstance(plan, dict) and plan.get("revision") and plan.get("method") != "http":
             merged["pinned_revision"] = plan["revision"]  # check the files against the commit just fetched
         verify = bool(self.state.settings().get("auto_verify_checksums", True))
         if self._verifier is not None:
@@ -929,7 +947,15 @@ class QueueManager:
     def _mark_completed(self, item_id: str) -> None:
         record = self.state.snapshot()["items"].get(item_id) or {}
         plan = record.get("update_plan")
-        if isinstance(plan, dict) and plan.get("revision"):
+        if isinstance(plan, dict) and plan.get("method") == "http":
+            fields = {"update_plan": None, "drift": False}
+            if plan.get("url"):
+                fields["upstream_url"] = plan["url"]
+            if str(plan.get("revision") or "").startswith("sha256:"):
+                fields["asset_digest"] = plan["revision"]
+            self.state.update_record(item_id, **fields)
+            self._append_logs(item_id, [f"Updated the release file to {plan.get('url') or plan.get('revision')}."])
+        elif isinstance(plan, dict) and plan.get("revision"):
             self.state.update_record(item_id, update_plan=None, resolved_revision=plan["revision"], drift=False)
             self._append_logs(item_id, [f"Updated to revision {plan['revision']}."])
         self.state.update_record(item_id, status="completed", error=None, auto_retry=False, speed_bps=0, eta_seconds=0)

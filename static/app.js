@@ -728,7 +728,7 @@ function revisionBlock(item, prefix) {
   block.append(el("button", { type: "button", "data-action": "pin-revision", "data-id": item.id, "data-prefix": prefix || "", "data-testid": (prefix || "") + "pin-" + item.id, text: "Pin revision" }));
   block.append(el("button", { type: "button", "data-action": "unpin-revision", "data-id": item.id, "data-testid": (prefix || "") + "unpin-" + item.id, text: "Unpin" }));
   block.append(el("button", { type: "button", "data-action": "check-drift", "data-id": item.id, "data-testid": (prefix || "") + "drift-" + item.id, text: "Check upstream drift" }));
-  if ((item.method === "hf_snapshot" || item.method === "hf_files") && (item.resolved_revision || item.drift)) {
+  if (diffable(item) && (item.resolved_revision || item.drift || item.status === "completed")) {
     block.append(el("button", { type: "button", "data-action": "review-diff", "data-id": item.id, "data-testid": (prefix || "") + "diff-" + item.id, text: "Review upstream changes" }));
   }
   return block;
@@ -1752,6 +1752,19 @@ async function queueBodyFromPreset() {
   });
 });
 
+function diffable(item) {
+  if (item.method === "hf_snapshot" || item.method === "hf_files" || item.method === "git" || item.method === "docker") return true;
+  return item.method === "http" && /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//.test(item.download_url || "");
+}
+
+function diffTarget(diff) {
+  const short = String(diff.latest_revision || "").slice(0, 12);
+  if (diff.method === "git") return "commit " + short;
+  if (diff.method === "docker") return "image digest " + String(diff.latest_revision || "").slice(0, 19);
+  if (diff.method === "http") return "release " + (diff.release_tag || short);
+  return "commit " + short;
+}
+
 const STATUS_WORD = { match: "Verified Match", mismatch: "Mismatch", source_ready: "Source Checksum Ready (Not Downloaded Yet)", verify_local: "Verify Local File", local_only: "Local file only", unknown: "No checksum yet" };
 
 async function openDiff(itemId) {
@@ -1760,7 +1773,7 @@ async function openDiff(itemId) {
   const summary = document.getElementById("diff-summary");
   const apply = document.getElementById("diff-apply");
   list.replaceChildren();
-  summary.textContent = "Comparing with Hugging Face.";
+  summary.textContent = "Comparing with upstream.";
   apply.hidden = true;
   modal.hidden = false;
   let diff;
@@ -1771,18 +1784,28 @@ async function openDiff(itemId) {
     return;
   }
   state.pendingDiff = { id: itemId, revision: diff.latest_revision };
+  (diff.commits || []).forEach((commit) => {
+    list.append(el("li", { "data-testid": "diff-commit", text: "Commit " + commit.sha + ": " + commit.subject }));
+  });
   const groups = [["added", "Added"], ["changed", "Changed"], ["missing", "Missing here"], ["removed", "Removed upstream (kept)"]];
   groups.forEach(([key, label]) => {
     (diff[key] || []).slice(0, 200).forEach((row) => {
-      list.append(el("li", { text: label + ": " + row.path + " (" + formatBytes(row.size) + ")" }));
+      const size = diff.method === "git" ? "" : " (" + formatBytes(row.size) + ")";
+      list.append(el("li", { text: label + ": " + row.path + size }));
     });
   });
+  const note = diff.note ? " " + diff.note : "";
   if (diff.up_to_date) {
-    summary.textContent = "Your archive matches the newest commit " + String(diff.latest_revision).slice(0, 12) + ".";
+    summary.textContent = "Your archive matches the newest " + diffTarget(diff) + "." + note;
     return;
   }
-  summary.textContent = diff.files_to_fetch + " files to download (" + formatBytes(diff.bytes_to_fetch) + ") to reach commit " + String(diff.latest_revision).slice(0, 12) + "."
-    + (diff.removed && diff.removed.length ? " " + diff.removed.length + " files were removed upstream and stay in your archive." : "");
+  if (diff.method === "git") {
+    const count = diff.commits_total || (diff.commits || []).length;
+    summary.textContent = count + " new commits and " + ((diff.added || []).length + (diff.changed || []).length) + " changed files up to " + diffTarget(diff) + "." + note;
+  } else {
+    summary.textContent = diff.files_to_fetch + " files to download (" + formatBytes(diff.bytes_to_fetch) + ") to reach " + diffTarget(diff) + "."
+      + (diff.removed && diff.removed.length ? " " + diff.removed.length + " files were removed upstream and stay in your archive." : "") + note;
+  }
   apply.hidden = diff.files_to_fetch === 0 && diff.baseline_revision === diff.latest_revision;
 }
 
