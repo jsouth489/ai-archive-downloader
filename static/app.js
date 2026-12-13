@@ -884,6 +884,29 @@ function renderQueue() {
   });
 }
 
+async function watchInstallerFetch() {
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    let job;
+    try {
+      job = await api("/api/installers/fetch/status");
+    } catch (err) {
+      return;
+    }
+    if (job.status === "running") {
+      if (job.file) flash("Downloading " + job.file + ": " + formatBytes(job.bytes_done || 0) + (job.bytes_total ? " of " + formatBytes(job.bytes_total) : "") + ".");
+      continue;
+    }
+    if (job.status === "done") flash("Installer saved in the archive. sha256 " + ((job.fields || {}).captured_sha256 || ""));
+    else if (job.status === "cancelled") flash("Installer download stopped.");
+    else flash(job.message || "The installer download did not finish.");
+    const manual = await api("/api/manual");
+    state.manual = manual.items;
+    renderManual();
+    return;
+  }
+}
+
 function renderManual() {
   const list = document.getElementById("manual-list");
   const checks = (state.snapshot && state.snapshot.manual_checks) || {};
@@ -910,6 +933,13 @@ function renderManual() {
     capture.append(field);
     capture.append(el("button", { type: "button", "data-action": "capture", "data-id": item.id, "data-testid": "capture-" + item.id, text: "Copy installer into archive" }));
     row.append(capture);
+    if ((item.fetch_links || []).length) {
+      const hosts = item.fetch_links.map((url) => { try { return new URL(url).host; } catch (err) { return url; } });
+      const fetchRow = el("div", { class: "capture" });
+      fetchRow.append(el("span", { class: "meta", text: "Fixed link from " + Array.from(new Set(hosts)).join(", ") + ". The app saves the file and its hash. It never runs it." }));
+      fetchRow.append(el("button", { type: "button", "data-action": "fetch-installer", "data-id": item.id, "data-testid": "fetch-installer-" + item.id, text: "Download into archive" }));
+      row.append(fetchRow);
+    }
     if (item.captured_sha256) {
       const size = formatBytes(item.captured_bytes || 0);
       row.append(el("div", { class: "meta", "data-testid": "captured-" + item.id, text: "Archived at " + item.captured_relpath + " (" + size + "), sha256 " + item.captured_sha256 }));
@@ -2527,6 +2557,10 @@ document.body.addEventListener("click", async (event) => {
       const manual = await api("/api/manual");
       state.manual = manual.items;
       renderManual();
+    } else if (action === "fetch-installer") {
+      await api("/api/items/" + encodeURIComponent(id) + "/fetch-installer", { method: "POST" });
+      flash("Downloading the installer into the archive.");
+      watchInstallerFetch();
     } else if (action === "relock") {
       await api("/api/items/" + id + "/relock", { method: "POST" });
       flash("Wheels queued again for the target in Settings.");

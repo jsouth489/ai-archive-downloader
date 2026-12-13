@@ -6,6 +6,7 @@ import os
 import threading
 import webbrowser
 from contextlib import asynccontextmanager
+from urllib.request import urlopen
 
 from fastapi import FastAPI
 
@@ -23,6 +24,7 @@ from app.disk import SystemDisk
 from app.downloaders import FakeDownloader, RealDownloader
 from app.drift_watch import DriftWatch
 from app.editions import load_plugins
+from app.installer_fetch import InstallerFetchJob
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
 from app.model_lists import Collections
@@ -161,6 +163,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.audit = AuditLog(config.data_dir)
     app.state.search = SearchIndex(config.data_dir)
     app.state.lists = Collections(config.data_dir, base_dir=config.base_dir, mirror=config.base_dir_chosen)
+    app.state.installer_fetch = InstallerFetchJob(config.data_dir)
+    app.state.installer_opener = urlopen
     register_routes(app)
     app.state.plugins = load_plugins(app, app.state.edition)
     return app
