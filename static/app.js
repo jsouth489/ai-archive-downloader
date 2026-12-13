@@ -2733,6 +2733,8 @@ function homeAlerts() {
   const failed = (snap.queue || []).filter((row) => row.status === "failed").length;
   if (failed) out.push({ tone: "bad", text: failed + " download(s) failed. Retry them from the queue.", goto: "queue", label: "Open the queue" });
   if (snap.disk && snap.disk.hold) out.push({ tone: "bad", text: snap.disk.message || "Downloads are paused because the drive is nearly full.", goto: "settings", label: "Settings" });
+  if (snap.state_warning) out.push({ tone: "bad", text: snap.state_warning, goto: "queue", label: "Open the queue" });
+  if (snap.archive_lock && snap.archive_lock.held_by_other) out.push({ tone: "bad", text: snap.archive_lock.message, goto: "queue", label: "Open the queue" });
   const updates = state.home.updateWatch;
   if (updates && (updates.found || (updates.last_alert || []).length)) {
     const count = updates.found || (updates.last_alert || []).length;

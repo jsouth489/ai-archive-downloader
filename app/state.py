@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from copy import deepcopy
@@ -10,6 +11,8 @@ from datetime import UTC, datetime
 from app.config import DEFAULT_SETTINGS
 from app.paths import join_path
 from app.util import atomic_write_json, read_json
+
+STATE_NAME = "_archive_state.json"
 
 
 def _now() -> str:
@@ -22,6 +25,7 @@ class StateStore:
         # False until the user picks a folder: state then lives in memory only.
         self.chosen = chosen
         self._last_save = 0.0
+        self._last_backup = 0.0
         self.base_dir = base_dir
         self.started_ids = list(started_ids or [])
         self.warning: str | None = None
@@ -29,7 +33,44 @@ class StateStore:
         self.load()
 
     def _path(self) -> str:
-        return join_path(self.base_dir, "_archive_state.json")
+        return join_path(self.base_dir, STATE_NAME)
+
+    def _backup_path(self) -> str:
+        return join_path(self.base_dir, STATE_NAME + ".bak")
+
+    def _read_state(self) -> dict | None:
+        """The state file, or its backup when the file is damaged. Raises OSError when neither can be read."""
+        from pathlib import Path
+
+        path = Path(self._path())
+        try:
+            loaded = read_json(path)
+            if loaded is None or isinstance(loaded, dict):
+                return loaded
+            raise ValueError("the file does not hold a JSON object")
+        except ValueError as exc:
+            problem = str(exc)
+        damaged = path.with_name(path.name + ".damaged")
+        try:
+            os.replace(path, damaged)
+        except OSError:
+            damaged = path
+        backup = Path(self._backup_path())
+        try:
+            restored = read_json(backup)
+        except (OSError, ValueError):
+            restored = None
+        if isinstance(restored, dict):
+            self.warning = (
+                f"The archive state file was damaged ({problem}), so its backup was used. "
+                f"Downloads since that backup may show as not started. The damaged copy is kept as {damaged.name}."
+            )
+            return restored
+        self.warning = (
+            f"The archive state file was damaged ({problem}) and no backup could be read, so the queue starts empty. "
+            f"Files already on disk are untouched, and the damaged copy is kept as {damaged.name}."
+        )
+        return None
 
     def _empty(self) -> dict:
         items = {}
@@ -89,15 +130,15 @@ class StateStore:
                 self.data = self._empty()
                 self.warning = None
                 return
+            self.warning = None
             try:
-                loaded = read_json_from_str_path(self._path())
+                loaded = self._read_state()
             except OSError as exc:
                 self.warning = f"Could not read archive state: {exc}"
                 self.data = self._empty()
                 return
             if not loaded:
                 self.data = self._empty()
-                self.warning = None
                 self.save()
                 return
             loaded.setdefault("items", {})
@@ -121,9 +162,9 @@ class StateStore:
             for item_id in self.started_ids:
                 loaded["items"].setdefault(item_id, self._record(status="started"))
             self.data = loaded
-            self.warning = None
 
     SAVE_INTERVAL = 2.0
+    BACKUP_INTERVAL = 600.0
 
     def save_if_due(self, interval: float | None = None) -> bool:
         """Write the state file at most every few seconds. Progress ticks use this."""
@@ -143,10 +184,33 @@ class StateStore:
                 path = self._path()
                 from pathlib import Path
 
+                self._rotate_backup(Path(path))
                 atomic_write_json(Path(path), self.data)
-                self.warning = None
+                if self.warning and self.warning.startswith("Could not write archive state"):
+                    self.warning = None
             except OSError as exc:
                 self.warning = f"Could not write archive state: {exc}"
+
+    def _rotate_backup(self, path) -> None:
+        """Copy the last good state file to .bak, at most every BACKUP_INTERVAL seconds."""
+        import shutil
+
+        now = time.monotonic()
+        if self._last_backup and now - self._last_backup < self.BACKUP_INTERVAL:
+            return
+        if not path.is_file():
+            return
+        try:
+            loaded = read_json(path)
+        except (OSError, ValueError):
+            return  # never copy a damaged file over the good backup
+        if not isinstance(loaded, dict):
+            return
+        try:
+            shutil.copyfile(path, self._backup_path())
+            self._last_backup = now
+        except OSError:
+            pass
 
     def snapshot(self) -> dict:
         with self._lock:

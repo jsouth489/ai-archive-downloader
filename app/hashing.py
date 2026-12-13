@@ -11,6 +11,9 @@ SKIP_NAMES = {
     "SHA256SUMS",
     "SHA256SUMS-INDEX.txt",
     "_archive_state.json",
+    "_archive_state.json.bak",
+    "_archive_state.json.tmp",
+    "_archive_lock.json",
     "custom_items.json",
 }
 

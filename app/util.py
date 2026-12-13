@@ -10,10 +10,21 @@ from pathlib import Path
 
 
 def atomic_write_json(path: Path, payload: dict) -> None:
+    """Write to a temporary file, flush it to the disk, then rename it over the old copy.
+
+    The flush matters on a NAS share or a USB drive: without it a power cut can leave the
+    renamed file empty or short even though the rename itself went through.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     text = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
-    tmp.write_text(text, encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as handle:
+        handle.write(text)
+        handle.flush()
+        try:
+            os.fsync(handle.fileno())
+        except OSError:
+            pass  # some shares refuse fsync; the rename below is still atomic
     os.replace(tmp, path)
 
 
