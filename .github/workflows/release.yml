@@ -6,6 +6,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional: an existing release tag such as v6.0.0. The installers are built from that tag and attached to its release. Leave empty to build without publishing."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -16,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -39,6 +46,8 @@ jobs:
       HAS_CERT: ${{ secrets.WINDOWS_CERT_PFX != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -97,15 +106,19 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - name: Build the image
         run: docker build -t ai-archive:build .
       - name: Push to GitHub Container Registry (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+        # A refused push fails this job only. The installers are still attached to the release.
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker tag ai-archive:build "$image:$version"
           docker tag ai-archive:build "$image:latest"
@@ -113,9 +126,11 @@ jobs:
           docker push "$image:latest"
 
   publish:
-    # Attach everything to the GitHub release for the tag. Skipped on a manual run.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [python-package, windows, docker]
+    # Attach the installers and the Python package to the GitHub release for the tag.
+    # Runs for a tag push, or a manual run given a tag. The Docker image is not needed here,
+    # so a refused registry push never holds back the installers.
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+    needs: [python-package, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -129,8 +144,10 @@ jobs:
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          tag="${GITHUB_REF_NAME}"
+          tag="$RELEASE_TAG"
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "The tag must look like v6.0.0"; exit 1; fi
           if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$tag" --generate-notes
           fi
