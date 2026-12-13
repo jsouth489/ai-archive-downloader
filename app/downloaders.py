@@ -674,16 +674,36 @@ class DockerHandle(Handle):
         return Progress(finished=True, bytes_done=self.spec.bytes_total or 1, bytes_total=self.spec.bytes_total or 1, logs=logs + ["finished"])
 
 
+def complete_marker_path(spec: DownloadSpec) -> Path:
+    """The small file beside the download that says the transfer finished."""
+    if spec.is_file:
+        return Path(str(spec.dest) + ".download-complete.json")
+    return Path(spec.dest) / ".download-complete.json"
+
+
 def write_complete_marker(spec: DownloadSpec, byte_count: int) -> None:
+    from app.util import atomic_write_json
+
+    # Written in the same folder as the download, so the rename stays on one share.
+    atomic_write_json(complete_marker_path(spec), {"item_id": spec.item_id, "bytes": byte_count})
+
+
+def read_complete_marker(spec: DownloadSpec) -> dict | None:
+    """The marker for this item, or None when it is absent, torn or for another item."""
     import json
 
-    payload = {"item_id": spec.item_id, "bytes": byte_count}
-    if spec.is_file:
-        path = Path(str(spec.dest) + ".download-complete.json")
-        path.parent.mkdir(parents=True, exist_ok=True)
-    else:
-        folder = Path(spec.dest)
-        folder.mkdir(parents=True, exist_ok=True)
-        path = folder / ".download-complete.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
+    path = complete_marker_path(spec)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("item_id") != spec.item_id:
+        return None
+    return payload
 
+
+def clear_complete_marker(spec: DownloadSpec) -> None:
+    try:
+        complete_marker_path(spec).unlink(missing_ok=True)
+    except OSError:
+        pass

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app.catalog import DONE_STATUSES, item_status, queue_warnings
 from app.checksums import checksum_outcome, local_path, verify_item
-from app.downloaders import build_spec, write_complete_marker
+from app.downloaders import build_spec, clear_complete_marker, read_complete_marker, write_complete_marker
 from app.notifications import NotificationCenter
 from app.pickle_scan import scan_item
 from app.policy import evaluate as evaluate_policy
@@ -132,6 +132,7 @@ class QueueManager:
         with self._lock:
             before = self._status_signature()
             self._poll()
+            self._resume_checks()
             self._refresh_disk()
             self._apply_window()
             self._promote_retries()
@@ -655,6 +656,30 @@ class QueueManager:
             if self._start(item_id):
                 running += 1
 
+    def _resume_checks(self) -> None:
+        """After a restart, run the check again for downloads that had finished. Never download them again."""
+        for item_id, record in list(self.state.snapshot()["items"].items()):
+            if record.get("resume_check") and record.get("status") == "verifying":
+                self.state.update_record(item_id, resume_check=None)
+                self._append_logs(item_id, ["The app stopped while checking this download. Checking it again."])
+                self._finish_download(item_id)
+            elif record.get("interrupted_download") and record.get("status") == "queued":
+                self.state.update_record(item_id, interrupted_download=None)
+                item = self._item(item_id)
+                if item is None:
+                    continue
+                try:
+                    spec = build_spec(dict(item), self.state.base_dir, self.state.settings())
+                except Exception:  # noqa: BLE001, S112 - _start reports a bad spec when it runs
+                    continue
+                if read_complete_marker(spec) is None:
+                    continue  # the transfer had not finished, so it resumes as usual
+                self._append_logs(item_id, ["The transfer had finished before the app stopped. Checking it instead of downloading again."])
+                self.state.update_record(item_id, error=None)
+                self._finish_download(item_id)
+            elif record.get("resume_check") or record.get("interrupted_download"):
+                self.state.update_record(item_id, resume_check=None, interrupted_download=None)
+
     def _start(self, item_id: str) -> bool:
         item = self._item(item_id)
         if item is None:
@@ -670,6 +695,8 @@ class QueueManager:
         settings = self.state.settings()
         try:
             spec = build_spec(item, self.state.base_dir, settings)
+            # A new transfer has not finished yet, so an old marker must not say it has.
+            clear_complete_marker(spec)
             token = self.token_getter() if self.token_getter else None
             handle = self.downloader.start(spec, self.limiter, token)
         except Exception as exc:  # noqa: BLE001

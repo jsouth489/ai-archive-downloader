@@ -107,8 +107,14 @@ class StateStore:
             settings.update(loaded.get("settings") or {})
             loaded["settings"] = settings
             for record in loaded["items"].values():
-                if record.get("status") in {"downloading", "verifying"}:
+                if record.get("status") == "verifying":
+                    # The transfer had finished. Only the check runs again, never a new download.
+                    record["resume_check"] = True
+                    record["error"] = "Interrupted while checking. The check will run again."
+                elif record.get("status") == "downloading":
+                    # The queue looks for a completion marker before it downloads again.
                     record["status"] = "queued"
+                    record["interrupted_download"] = True
                     record["error"] = record.get("error") or "Interrupted. It will resume."
             for item_id in self.started_ids:
                 loaded["items"].setdefault(item_id, self._record(status="started"))
