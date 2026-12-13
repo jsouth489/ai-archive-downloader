@@ -92,6 +92,7 @@ def register(app: FastAPI) -> None:
         quant: str | None = None,
         vram_max: float | None = None,
         tag: str | None = None,
+        collection: str | None = None,
     ):
         from app.hardware import describe
         from app.hardware import matches as hardware_matches
@@ -115,6 +116,12 @@ def register(app: FastAPI) -> None:
             uncensored=uncensored,
             tag=tag,
         )
+        favorites = set(app.state.lists.favorites())
+        membership = app.state.lists.membership()
+        if collection == "favorites":
+            selected = [item for item in selected if item["id"] in favorites]
+        elif collection:
+            selected = [item for item in selected if collection in membership.get(item["id"], [])]
         rows = []
         for item in selected:
             record = records.get(item["id"])
@@ -145,6 +152,8 @@ def register(app: FastAPI) -> None:
                     "hardware": hardware,
                     "user_note": (record or {}).get("user_note") or "",
                     "user_tags": list((record or {}).get("user_tags") or []),
+                    "favorite": item["id"] in favorites,
+                    "lists": list(membership.get(item["id"], [])),
                 }
             )
         return {"items": rows, "count": len(rows)}

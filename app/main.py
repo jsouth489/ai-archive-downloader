@@ -25,6 +25,7 @@ from app.drift_watch import DriftWatch
 from app.editions import load_plugins
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
+from app.model_lists import Collections
 from app.notifications import NotificationCenter
 from app.parity import Parity
 from app.prereqs import PrereqChecker, TokenStore
@@ -157,6 +158,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.team = TeamService(config.data_dir, settings=state.settings)
     app.state.audit = AuditLog(config.data_dir)
     app.state.search = SearchIndex(config.data_dir)
+    app.state.lists = Collections(config.data_dir)
     register_routes(app)
     app.state.plugins = load_plugins(app, app.state.edition)
     return app
