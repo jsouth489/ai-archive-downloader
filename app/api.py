@@ -61,6 +61,8 @@ class SettingsIn(BaseModel):
     aria2_connections: int | None = None
     updates_enabled: bool | None = None
     updates_interval_hours: int | None = None
+    drift_check_hours: int | None = None
+    agent_queue_enabled: bool | None = None
     auto_verify_checksums: bool | None = None
     checksum_max_retries: int | None = None
     second_opinion_verify: bool | None = None
@@ -70,6 +72,11 @@ class SettingsIn(BaseModel):
     post_queue_command: str | None = None
     post_queue_command_enabled: bool | None = None
     shutdown_armed: bool | None = None
+
+
+class AgentQueueIn(BaseModel):
+    item_ids: list[str] = Field(min_length=1, max_length=20)
+    confirm_space: bool = False
 
 
 class BaseDirIn(BaseModel):
@@ -166,10 +173,10 @@ class CustomIn(BaseModel):
 
 
 def register_routes(app: FastAPI) -> None:
-    from app.routes import catalog, custom, integrity, items, mirror, queue, settings, system
+    from app.routes import agent, catalog, custom, integrity, items, mirror, queue, settings, system
 
     app.mount("/static", NoStoreStatic(directory=STATIC), name="static")
-    for module in (catalog, queue, items, integrity, settings, system, custom, mirror):
+    for module in (catalog, queue, items, integrity, settings, system, custom, mirror, agent):
         module.register(app)
 
 
@@ -207,6 +214,8 @@ def _validate_settings(values: dict) -> None:
         raise HTTPException(400, "HTTP engine must be auto, python, curl, or aria2.")
     if "aria2_connections" in values and not 1 <= int(values["aria2_connections"]) <= 16:
         raise HTTPException(400, "aria2 connections must be from 1 to 16.")
+    if "drift_check_hours" in values and not 0 <= int(values["drift_check_hours"]) <= 168:
+        raise HTTPException(400, "Upstream check interval must be from 0 to 168 hours (0 turns it off).")
     if "checksum_max_retries" in values and not 0 <= int(values["checksum_max_retries"]) <= 10:
         raise HTTPException(400, "Checksum retries must be from 0 to 10.")
     if "post_queue_hook" in values and values["post_queue_hook"] not in {"none", "webhook_only", "custom_command", "shutdown_when_done"}:

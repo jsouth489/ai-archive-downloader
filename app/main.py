@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.agent_access import AgentAccess, local_url
 from app.api import register_routes
 from app.catalog import Catalog
 from app.catalog_updater import CatalogUpdater
@@ -18,6 +19,7 @@ from app.config import ROOT, AppConfig  # noqa: F401 - ROOT is re-exported for t
 from app.custom_items import CustomStore
 from app.disk import SystemDisk
 from app.downloaders import FakeDownloader, RealDownloader
+from app.drift_watch import DriftWatch
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
 from app.notifications import NotificationCenter
@@ -66,16 +68,30 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         notifications=NotificationCenter(),
         second_opinion=second_opinion,
     )
+    drift = DriftWatch(
+        catalog,
+        state,
+        custom,
+        config.checksum_fetch or checksum_fetch,
+        tokens.get,
+        queue.notifications,
+        config.data_dir,
+    )
+    agent = AgentAccess(config.data_dir, local_url(config.host, config.port), state.settings)
     meta = MetadataService(config.hf_api_base, config.github_api_base, tokens.get, config.metadata_client)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        agent.sync()
         if config.autostart:
             queue.start_background()
+            drift.start_background()
         if config.open_browser:
             url = f"http://{config.host}:{config.port}"
             threading.Timer(0.8, lambda: webbrowser.open(url)).start()
         yield
+        drift.shutdown()
+        agent.close()
         queue.shutdown()
 
     app = FastAPI(title="Offline AI Archive", lifespan=lifespan)
@@ -84,6 +100,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         LocalGuard,
         allowed_hosts=build_allowed_hosts(config.host, config.allowed_hosts),
         token=api_token,
+        agent_token=lambda: agent.token,
     )
     app.state.config = config
     app.state.api_token = api_token
@@ -101,6 +118,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.updater = config.updater or CatalogUpdater(fetch=config.update_fetch)
     app.state.hf_whoami = config.hf_whoami
     app.state.meta = meta
+    app.state.drift = drift
+    app.state.agent = agent
     register_routes(app)
     return app
 

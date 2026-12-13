@@ -1,4 +1,4 @@
-"""Feature: a read-only MCP server that agents can ask about the archive."""
+"""Feature: an MCP server that agents can ask about the archive."""
 
 import io
 import json
@@ -30,8 +30,9 @@ def test_initialize_and_list_tools(tmp_path):
     assert init["result"]["protocolVersion"] == "2025-06-18" and "tools" in init["result"]["capabilities"]
     assert handle(reader, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
     names = [tool["name"] for tool in handle(reader, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]]
-    assert names == ["archive_summary", "list_items", "get_item"]
-    assert all(tool["annotations"]["readOnlyHint"] for tool in TOOLS)
+    assert names == ["archive_summary", "list_items", "get_item", "queue_items"]
+    writers = [tool["name"] for tool in TOOLS if not tool["annotations"]["readOnlyHint"]]
+    assert writers == ["queue_items"]
     assert handle(reader, {"jsonrpc": "2.0", "id": 3, "method": "resources/write"})["error"]["code"] == -32601
 
 

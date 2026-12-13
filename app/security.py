@@ -23,6 +23,7 @@ TOKEN_HEADER = "x-archive-token"  # noqa: S105 - a header name, not a secret
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 UNPROTECTED_PATHS = frozenset({"/api/health"})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+AGENT_PATH_PREFIX = "/api/agent/"
 
 
 def new_api_token() -> str:
@@ -63,10 +64,11 @@ def origin_host(origin: str) -> str | None:
 class LocalGuard:
     """ASGI middleware that enforces the Host, Origin and token checks."""
 
-    def __init__(self, app: ASGIApp, allowed_hosts: frozenset[str], token: str):
+    def __init__(self, app: ASGIApp, allowed_hosts: frozenset[str], token: str, agent_token=None):
         self.app = app
         self.allowed_hosts = allowed_hosts
         self.token = token
+        self.agent_token = agent_token  # a callable that returns the agent token, or None while agents are off
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in {"http", "websocket"}:
@@ -90,8 +92,14 @@ class LocalGuard:
                 return "Requests from other sites are not allowed."
         if path.startswith("/api/") and path not in UNPROTECTED_PATHS:
             supplied = headers.get(TOKEN_HEADER, "")
-            if not supplied or not secrets.compare_digest(supplied, self.token):
-                return "Missing or wrong archive token. Reload the page to get a fresh one."
+            if supplied and secrets.compare_digest(supplied, self.token):
+                return None
+            if path.startswith(AGENT_PATH_PREFIX) and self.agent_token is not None:
+                agent = self.agent_token()
+                if agent and supplied and secrets.compare_digest(supplied, agent):
+                    return None
+                return "Agent access is off or the agent token is wrong. Turn on agent queueing in Settings."
+            return "Missing or wrong archive token. Reload the page to get a fresh one."
         return None
 
 

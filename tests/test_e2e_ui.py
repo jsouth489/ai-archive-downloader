@@ -386,8 +386,8 @@ def test_filters_tabs_and_modals(page):
     tab, _errors, _failed, ui = page
     script = tab.locator("script[src*='app.js']").get_attribute("src")
     style = tab.locator("link[href*='styles.css']").get_attribute("href")
-    assert script and "v=7" in script
-    assert style and "v=7" in style
+    assert script and "v=8" in script
+    assert style and "v=8" in style
 
     tab.get_by_test_id("tab-catalog").click()
     expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 172 of 172")
@@ -642,3 +642,23 @@ def test_layout_bars_share_container_bounds(page):
         tab.get_by_test_id("add-repo-close").click()
 
     assert problems == [], "\n".join(problems)
+
+
+def test_v51_alert_schedule_agent_switch_and_check_now(page):
+    tab, _errors, _failed, ui = page
+    tab.get_by_test_id("tab-settings").click()
+    expect(tab.get_by_test_id("drift-check-hours")).to_have_value("24")
+    expect(tab.get_by_test_id("agent-queue-enabled")).not_to_be_checked()
+    tab.get_by_test_id("drift-check-hours").fill("12")
+    tab.get_by_test_id("agent-queue-enabled").check()
+    tab.get_by_test_id("save-settings").click()
+    expect(tab.get_by_test_id("settings-status")).to_contain_text("Saved")
+    settings = tab.request.get(ui["base"] + "/api/snapshot", headers=AUTH).json()["settings"]
+    assert settings["drift_check_hours"] == 12 and settings["agent_queue_enabled"] is True
+    tab.get_by_test_id("agent-queue-enabled").uncheck()
+    tab.get_by_test_id("save-settings").click()
+    expect(tab.get_by_test_id("settings-status")).to_contain_text("Saved")
+    tab.get_by_test_id("tab-integrity").click()
+    expect(tab.get_by_test_id("drift-watch-status")).to_contain_text("No check has run yet", timeout=10000)
+    tab.get_by_test_id("drift-watch-run").click()
+    expect(tab.get_by_test_id("drift-watch-status")).to_contain_text("changed upstream", timeout=15000)
