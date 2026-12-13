@@ -81,6 +81,14 @@ class SettingsIn(BaseModel):
     wheel_platform: str | None = None
 
 
+class CaptureIn(BaseModel):
+    path: str = Field(min_length=1, max_length=2000)
+
+
+class UrlOverrideIn(BaseModel):
+    url: str | None = Field(default=None, max_length=2000)
+
+
 class AgentQueueIn(BaseModel):
     item_ids: list[str] = Field(min_length=1, max_length=20)
     confirm_space: bool = False

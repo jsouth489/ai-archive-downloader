@@ -10,6 +10,7 @@ from app.api import ApplyPresetIn, BaseDirIn, PresetIn, SettingsIn, _guard_comma
 from app.config import DEFAULT_SETTINGS
 from app.policy import validate_policy
 from app.queue_manager import SpaceRequired
+from app.toolchain import url_override_problem
 from app.util import atomic_write_json, read_json
 
 
@@ -99,6 +100,11 @@ def register(app: FastAPI) -> None:
                 for key in ("status", "bytes_done", "bytes_total", "error", "attempts", "on_nas", "auto_retry"):
                     if key in record:
                         current[key] = record[key]
+                for key in ("captured_relpath", "captured_sha256", "captured_bytes", "captured_files"):
+                    if key in record:
+                        current[key] = record[key]
+                if "url_override" in record and not url_override_problem(record["url_override"]):
+                    current["url_override"] = record["url_override"] or None
         custom_payload = payload.get("custom_items")
         rejected: list[dict] = []
         if isinstance(custom_payload, dict):

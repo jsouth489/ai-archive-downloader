@@ -743,6 +743,17 @@ function renderManual() {
       row.append(el("div", { class: "meta", text: item.src }));
     }
     row.append(el("button", { type: "button", "data-action": "check-latest", "data-id": item.id, text: "Check Latest Version & Size" }));
+    const capture = el("div", { class: "capture" });
+    const pathLabel = item.id === "s10-006" ? "Layout folder you made" : "Installer you downloaded";
+    const field = el("input", { type: "text", id: "capture-path-" + item.id, "data-testid": "capture-path-" + item.id, placeholder: "Full path", "aria-label": pathLabel });
+    capture.append(el("label", { text: pathLabel }));
+    capture.append(field);
+    capture.append(el("button", { type: "button", "data-action": "capture", "data-id": item.id, "data-testid": "capture-" + item.id, text: "Copy installer into archive" }));
+    row.append(capture);
+    if (item.captured_sha256) {
+      const size = formatBytes(item.captured_bytes || 0);
+      row.append(el("div", { class: "meta", "data-testid": "captured-" + item.id, text: "Archived at " + item.captured_relpath + " (" + size + "), sha256 " + item.captured_sha256 }));
+    }
     list.append(row);
   });
 }
@@ -1927,6 +1938,18 @@ document.body.addEventListener("click", async (event) => {
     } else if (action === "cancel") {
       await api("/api/items/" + id + "/cancel", { method: "POST" });
       await refreshSoon();
+    } else if (action === "capture") {
+      const field = document.getElementById("capture-path-" + id);
+      const path = (field && field.value || "").trim();
+      if (!path) {
+        flash("Give the full path of the file first.");
+        return;
+      }
+      const result = await api("/api/items/" + id + "/capture", jsonOptions({ path }));
+      flash("Copied. sha256 " + result.captured_sha256);
+      const manual = await api("/api/manual");
+      state.manual = manual.items;
+      renderManual();
     } else if (action === "relock") {
       await api("/api/items/" + id + "/relock", { method: "POST" });
       flash("Wheels queued again for the target in Settings.");
