@@ -145,3 +145,12 @@ def test_release_workflow_signs_only_with_secrets():
     assert "WINDOWS_CERT_PFX" in text and "WINDOWS_CERT_PASSWORD" in text
     assert "HAS_CERT == 'true'" in text
     assert "contents: write" in text and "packages: write" in text
+
+
+def test_release_installers_do_not_wait_on_the_docker_push():
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    publish = text[text.index("\n  publish:"):]
+    assert "needs: [python-package, windows]\n" in publish
+    assert "docker" not in publish.split("steps:")[0].split("needs:")[1].splitlines()[0]
+    assert "workflow_dispatch:\n    inputs:\n      tag:" in text
+    assert "inputs.tag != ''" in publish
