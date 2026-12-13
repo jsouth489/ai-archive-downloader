@@ -47,7 +47,9 @@ def status_summary(app) -> dict:
     return {"archive": app.state.state.base_dir, "queue": _pending(app), "statuses": totals}
 
 
-def run_sync(app, *, no_download: bool = False, export_manifest: bool = False, max_seconds: float | None = None, sleep=time.sleep, poll: float = 1.0) -> tuple[int, dict]:
+def run_sync(
+    app, *, no_download: bool = False, export_manifest: bool = False, max_seconds: float | None = None, sleep=time.sleep, poll: float = 1.0
+) -> tuple[int, dict]:
     """Drain the queue. Exit code 0 when it drained, 1 when an item failed, 3 when it had to stop early."""
     queue = app.state.queue
     if no_download:
