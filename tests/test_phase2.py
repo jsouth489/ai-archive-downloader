@@ -214,5 +214,5 @@ def test_existing_clone_fetches_before_checkout(tmp_path):
     assert git_args(runner.calls[0]["argv"])[3:5] == ["fetch", "--tags"]
     handle.poll()
     handle.poll()
-    assert runner.calls[1]["argv"][3:5] == ["checkout", "--detach"]
+    assert git_args(runner.calls[1]["argv"])[3:5] == ["checkout", "--detach"]
     assert Path(runner.calls[1]["argv"][-1]).name == "d" * 40
