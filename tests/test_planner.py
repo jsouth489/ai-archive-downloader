@@ -170,3 +170,24 @@ def test_planner_queue_asks_before_running_out_of_space(tmp_path):
         assert plan_free["download_gb"] <= plan_free["budget_gb"]
         ok = client.post("/api/starter-packs/survival-kit/queue", json={"confirm_space": True})
         assert ok.status_code == 200 and ok.json()["result"]["queued"]
+
+
+def test_a_measured_gguf_header_beats_the_size_guess():
+    item = dict(BY_ID["s01-001"])
+    guess = memory_needed_gb(item)
+    measured = {"hardware": {"quant": "Q4_K_M", "vram_gb": 12.5, "source": "gguf header"}}
+    assert memory_needed_gb(item, measured) == 12.5
+    # A quant read from the header picks the factor even without a measured figure.
+    quant_only = {"hardware": {"quant": "Q4_K_M", "source": "gguf header"}}
+    assert memory_needed_gb(item, quant_only) == round(item_gb(item) * 1.1, 1) < guess
+    # An estimate stored earlier is not treated as measured.
+    assert memory_needed_gb(item, {"hardware": {"vram_gb": 1.0, "source": "estimate"}}) == guess
+
+
+def test_the_plan_uses_the_measured_memory():
+    item = BY_ID["s01-001"]
+    records = {item["id"]: {"hardware": {"quant": "Q4_K_M", "vram_gb": 20.0, "source": "gguf header"}}}
+    loose = plan([item], {}, drive_gb=10_000, vram_gb=24, ram_gb=0)
+    tight = plan([item], records, drive_gb=10_000, vram_gb=24, ram_gb=0)
+    assert loose["item_ids"] == [] and "memory" in str(loose["skipped"]).lower()
+    assert tight["item_ids"] == [item["id"]]
