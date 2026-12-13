@@ -56,7 +56,7 @@ def check_latest(item: dict, fetch=None) -> dict:
         }
     releases = (fetch or default_fetch)(f"https://api.github.com/repos/{repo}/releases?per_page=20")
     if not isinstance(releases, list):
-        return {"ok": False, "live": False, "message": "GitHub did not return a release list.", "page_url": f"https://github.com/{repo}/releases", "version": None, "size": None, "download_url": None}
+        return _no_release(repo, "GitHub did not return a release list.")
     rule = ASSET_RULES[kind]
     for release in releases:
         tag = release.get("tag_name") or ""
@@ -75,10 +75,22 @@ def check_latest(item: dict, fetch=None) -> dict:
                     "download_url": asset.get("browser_download_url"),
                     "asset_name": asset_name,
                 }
-    return {"ok": False, "live": False, "message": f"No matching stable asset was found for {repo}.", "page_url": f"https://github.com/{repo}/releases", "version": None, "size": None, "download_url": None}
+    return _no_release(repo, f"No matching stable asset was found for {repo}.")
+
+
+def _no_release(repo: str, message: str) -> dict:
+    return {
+        "ok": False,
+        "live": False,
+        "message": message,
+        "page_url": f"https://github.com/{repo}/releases",
+        "version": None,
+        "size": None,
+        "download_url": None,
+    }
 
 
 def default_fetch(url: str):
-    request = Request(url, headers={"User-Agent": "offline-ai-archive/1.0", "Accept": "application/vnd.github+json"})
+    request = Request(url, headers={"User-Agent": "offline-ai-archive/1.0", "Accept": "application/vnd.github+json"})  # noqa: S310 - fixed https URLs
     with urlopen(request, timeout=30) as response:  # noqa: S310
         return json.loads(response.read().decode())

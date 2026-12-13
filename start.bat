@@ -7,7 +7,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-python -m pip install -r requirements.txt
+python -m pip install --require-hashes -r requirements.lock
 if errorlevel 1 (
   echo Could not install Python packages.
   pause

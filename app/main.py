@@ -11,18 +11,22 @@ from fastapi import FastAPI
 
 from app.api import register_routes
 from app.catalog import Catalog
-from app.config import ROOT, AppConfig
+from app.catalog_updater import CatalogUpdater
+from app.checksums import ChecksumCache
+from app.checksums import default_fetch as checksum_fetch
+from app.config import ROOT, AppConfig  # noqa: F401 - ROOT is re-exported for tests and tools
 from app.custom_items import CustomStore
 from app.disk import SystemDisk
 from app.downloaders import FakeDownloader, RealDownloader
-from app.catalog_updater import CatalogUpdater
-from app.checksums import ChecksumCache, default_fetch as checksum_fetch
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
 from app.notifications import NotificationCenter
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
+from app.second_opinion import run_second_opinion
+from app.security import LocalGuard, build_allowed_hosts, new_api_token
 from app.state import StateStore
+from app.util import read_json
 
 
 def create_app(config: AppConfig | None = None) -> FastAPI:
@@ -30,10 +34,14 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     catalog = Catalog.load(config.catalog_path)
     tokens = TokenStore()
     started = [item["id"] for item in catalog.items.values() if item.get("started")]
-    state = StateStore(config.base_dir, started)
+    state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen)
     if config.settings:
         state.update_settings(config.settings)
-    custom = CustomStore(config.custom_path, config.base_dir)
+    stored = read_json(config.user_config_path) or {}
+    if state.settings().get("post_queue_command_enabled") and stored.get("allow_post_queue_command") is not True:
+        # The custom command only runs when this computer's own config allows it.
+        state.update_settings({"post_queue_command_enabled": False})
+    custom = CustomStore(config.custom_path, config.base_dir, mirror=config.base_dir_chosen)
     clock = config.clock or SystemClock()
     disk = config.disk or SystemDisk()
     if config.downloader is not None:
@@ -43,6 +51,9 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     else:
         downloader = RealDownloader()
     prereqs = PrereqChecker(tokens, config.prereq_runner)
+    second_opinion = config.second_opinion
+    if second_opinion is None and not config.fake_downloads and config.downloader is None:
+        second_opinion = run_second_opinion
     queue = QueueManager(
         catalog,
         state,
@@ -53,6 +64,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         tokens.get,
         checksum_fetch=config.checksum_fetch or checksum_fetch,
         notifications=NotificationCenter(),
+        second_opinion=second_opinion,
     )
     meta = MetadataService(config.hf_api_base, config.github_api_base, tokens.get, config.metadata_client)
 
@@ -67,7 +79,14 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         queue.shutdown()
 
     app = FastAPI(title="Offline AI Archive", lifespan=lifespan)
+    api_token = config.api_token or new_api_token()
+    app.add_middleware(
+        LocalGuard,
+        allowed_hosts=build_allowed_hosts(config.host, config.allowed_hosts),
+        token=api_token,
+    )
     app.state.config = config
+    app.state.api_token = api_token
     app.state.catalog = catalog
     app.state.tokens = tokens
     app.state.state = state

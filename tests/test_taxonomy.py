@@ -315,10 +315,10 @@ def test_hyphen_and_version_spellings_do_not_fall_through():
     assert model_family("LTX-2", "Lightricks") == "LTX-2"
 
 
-def test_static_assets_are_cache_busted_at_v6():
+def test_static_assets_are_cache_busted_at_v7():
     html = INDEX.read_text(encoding="utf-8")
-    assert 'styles.css?v=6' in html
-    assert 'app.js?v=6' in html
+    assert 'styles.css?v=7' in html
+    assert 'app.js?v=7' in html
     assert "\u2014" not in html
     assert "\u2013" not in html
 

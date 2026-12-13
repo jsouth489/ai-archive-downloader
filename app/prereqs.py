@@ -32,11 +32,14 @@ class TokenStore:
         return self.get() is not None
 
 
-HF_FIX = 'python -m pip install -U "huggingface_hub[cli]" hf_xet'
+# Known-good ranges. Raise them after testing a new release, so a broken upstream release cannot break installs.
+HF_PACKAGES = ("huggingface_hub[cli]>=2.7,<3", "hf_xet>=1.8,<2")
+HF_FIX = "python -m pip install -U " + " ".join(f'"{name}"' for name in HF_PACKAGES)
 GIT_FIX = "winget install --id Git.Git -e"
 CURL_FIX = "curl ships with Windows 11. If it is missing: winget install curl"
 LOGIN_FIX = "hf auth login"
 DOCKER_FIX = "Install Docker Desktop if you want the optional image packs."
+ARIA2_FIX = "Optional, for the aria2 download engine: winget install aria2.aria2, brew install aria2, or apt install aria2"
 
 
 class PrereqChecker:
@@ -56,6 +59,7 @@ class PrereqChecker:
                 "git": self._tool("git", GIT_FIX),
                 "curl": self._tool("curl", CURL_FIX),
                 "docker": {**self._tool("docker", DOCKER_FIX), "optional": True},
+                "aria2": {**self._tool("aria2c", ARIA2_FIX), "optional": True},
             }
             self._cache_at = now
         result = dict(self._cache)
@@ -63,7 +67,7 @@ class PrereqChecker:
         return result
 
     def install_hf(self) -> dict:
-        argv = [sys.executable, "-m", "pip", "install", "-U", "huggingface_hub[cli]", "hf_xet"]
+        argv = [sys.executable, "-m", "pip", "install", "-U", *HF_PACKAGES]
         code, out, err = self._run(argv)
         self.invalidate()
         return {"ok": code == 0, "command": " ".join(argv), "output": (out + "\n" + err).strip()}

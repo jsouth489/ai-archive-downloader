@@ -19,6 +19,7 @@ const LABELS = {
   started: "Started",
   queued: "Queued",
   downloading: "Downloading",
+  verifying: "Verifying",
   paused: "Paused",
   completed: "Completed",
   failed: "Failed",
@@ -80,8 +81,12 @@ function flash(message) {
   node.textContent = message;
 }
 
+const ARCHIVE_TOKEN = (document.querySelector('meta[name="archive-token"]') || {}).content || "";
+
 async function api(path, options) {
-  const response = await fetch(path, options);
+  const opts = Object.assign({}, options || {});
+  opts.headers = Object.assign({}, opts.headers || {}, { "X-Archive-Token": ARCHIVE_TOKEN });
+  const response = await fetch(path, opts);
   const text = await response.text();
   let body = null;
   if (text) {
@@ -143,8 +148,15 @@ function renderStats() {
   ];
   bits.forEach((text) => node.append(el("span", { class: "chip", text })));
   document.getElementById("base-line").textContent = "Archive folder: " + snap.base_dir;
+  const chosen = snap.base_dir_chosen !== false;
+  if (!chosen) document.getElementById("base-line").textContent = "No archive folder chosen yet.";
   const headerFolder = document.getElementById("header-folder");
-  if (headerFolder) headerFolder.textContent = snap.base_dir;
+  if (headerFolder) headerFolder.textContent = chosen ? snap.base_dir : "No folder chosen";
+  const banner = document.getElementById("folder-banner");
+  if (banner) {
+    banner.hidden = chosen;
+    document.getElementById("folder-banner-path").textContent = snap.base_dir;
+  }
   const schedule = document.getElementById("schedule-line");
   if (schedule) schedule.textContent = (snap.schedule && snap.schedule.message) || "";
   if (snap.disk && snap.disk.hold) flash(snap.disk.message);
@@ -161,10 +173,12 @@ function renderPrereqs() {
     ["git", "git"],
     ["curl", "curl"],
     ["docker", "docker"],
+    ["aria2", "aria2c"],
   ];
   tools.forEach(([key, label]) => {
     const row = snap.prereqs[key];
     if (!row) return;
+    if (key === "aria2" && !(snap.settings && snap.settings.http_engine === "aria2")) return;
     const ok = !!row.ok;
     const extra = row.optional ? " optional" : "";
     const pill = el("button", {
@@ -333,6 +347,8 @@ function passesFilters(item, ignore) {
   if (!skip.tier && tier !== "all" && item.tier !== tier) return false;
   if (!skip.license && license !== "all" && item.license_group !== license && item.license !== license) return false;
   if (!skip.status && status !== "all" && statusOf(item) !== status) return false;
+  const risk = document.getElementById("risk-filter") ? document.getElementById("risk-filter").value : "all";
+  if (!skip.risk && risk !== "all" && !riskMatches(item.risk, risk)) return false;
   if (!skip.search && query) {
     const hay = [item.name, item.src, item.note, item.license, item.download_url, item.maker, item.model_family]
       .concat(item.related_makers || [], item.related_models || [])
@@ -341,6 +357,27 @@ function passesFilters(item, ignore) {
     if (!hay.includes(query)) return false;
   }
   return true;
+}
+
+function riskMatches(risk, wanted) {
+  if (!risk) return false;
+  if (wanted === "safe_formats") return risk.pickle === false && (risk.formats || []).length > 0;
+  if (wanted === "open_license") return risk.license_kind === "open";
+  return (risk.labels || []).includes(wanted);
+}
+
+function riskBadges(item) {
+  const risk = item.risk || {};
+  const out = [];
+  const where = risk.source === "local" ? "Found in the download" : "From the catalog's file patterns";
+  if (risk.pickle === true) {
+    out.push(el("span", { class: "badge bad", "data-testid": "risk-pickle-" + item.id, title: where + ". Pickle files can run code when loaded.", text: "Pickle files" }));
+  } else if (risk.pickle === false && (risk.formats || []).length) {
+    out.push(el("span", { class: "badge ok", title: where + ".", text: (risk.formats || []).join(", ") }));
+  }
+  if (risk.license_kind === "restricted") out.push(el("span", { class: "badge moved", text: "Non-commercial" }));
+  else if (risk.license_kind === "custom") out.push(el("span", { class: "badge moved", title: item.license || "", text: "Custom license" }));
+  return out;
 }
 
 function renderBanners(visible) {
@@ -372,6 +409,7 @@ function filtersNarrowed() {
     || document.getElementById("tier-filter").value !== "all"
     || document.getElementById("status-filter").value !== "all"
     || document.getElementById("license-filter").value !== "all"
+    || (document.getElementById("risk-filter") && document.getElementById("risk-filter").value !== "all")
     || search.length > 0;
 }
 
@@ -433,6 +471,7 @@ function renderItemRow(item) {
     if (item.companion_group) title.append(el("span", { class: "badge", text: "Companion set" }));
     if (item.bundles_companions) title.append(el("span", { class: "badge", text: "Includes encoder and VAE" }));
     if (item.custom) title.append(el("span", { class: "badge", text: "Custom" }));
+    riskBadges(item).forEach((badge) => title.append(badge));
     title.append(el("div", { class: "meta", text: item.src }));
     row.append(title);
     row.append(el("div", { text: "Suite " + item.suite }));
@@ -517,6 +556,19 @@ function renderCatalog() {
   });
 }
 
+function secondOpinionBadge(row, testPrefix) {
+  const second = row.second_opinion || "";
+  const own = row.checksum_status || "";
+  if (!second) return null;
+  const attrs = { "data-testid": testPrefix + row.id, title: row.second_opinion_detail || "" };
+  if ((own === "verified" && second === "mismatch") || (own === "mismatch" && second === "ok")) {
+    return el("span", { ...attrs, class: "badge bad", text: "Checks disagree" });
+  }
+  if (second === "mismatch") return el("span", { ...attrs, class: "badge bad", text: "hf verify failed" });
+  if (second === "ok") return el("span", { ...attrs, class: "badge ok", text: "hf verify agrees" });
+  return null;
+}
+
 function revisionLabel(row) {
   if (!row) return "";
   if (row.pinned_revision) return "Pinned " + String(row.pinned_revision).slice(0, 12);
@@ -532,11 +584,17 @@ function revisionBlock(item, prefix) {
   if (item.checksum_status === "mismatch") block.append(el("span", { class: "badge bad", "data-testid": (prefix || "cat-") + "checksum-badge-" + item.id, text: "Checksum mismatch" }));
   else if (item.checksum_status === "verified") block.append(el("span", { class: "badge ok", text: "Checksum verified" }));
   else if (item.checksum_status === "retrying") block.append(el("span", { class: "badge", text: "Checksum retry" }));
+  else if (item.checksum_status === "unverified") block.append(el("span", { class: "badge", text: "No upstream checksum" }));
+  const opinion = secondOpinionBadge(item, (prefix || "cat-") + "second-opinion-");
+  if (opinion) block.append(opinion);
   const input = el("input", { type: "text", "data-testid": (prefix || "") + "revision-input-" + item.id, placeholder: "Commit SHA or digest", value: item.pinned_revision || item.resolved_revision || "" });
   block.append(input);
   block.append(el("button", { type: "button", "data-action": "pin-revision", "data-id": item.id, "data-prefix": prefix || "", "data-testid": (prefix || "") + "pin-" + item.id, text: "Pin revision" }));
   block.append(el("button", { type: "button", "data-action": "unpin-revision", "data-id": item.id, "data-testid": (prefix || "") + "unpin-" + item.id, text: "Unpin" }));
   block.append(el("button", { type: "button", "data-action": "check-drift", "data-id": item.id, "data-testid": (prefix || "") + "drift-" + item.id, text: "Check upstream drift" }));
+  if ((item.method === "hf_snapshot" || item.method === "hf_files") && (item.resolved_revision || item.drift)) {
+    block.append(el("button", { type: "button", "data-action": "review-diff", "data-id": item.id, "data-testid": (prefix || "") + "diff-" + item.id, text: "Review upstream changes" }));
+  }
   return block;
 }
 
@@ -565,7 +623,10 @@ function renderQueue() {
     if (row.checksum_status === "mismatch") title.append(el("span", { class: "badge bad", "data-testid": "checksum-badge-" + row.id, text: "Checksum mismatch" }));
     else if (row.checksum_status === "verified") title.append(el("span", { class: "badge ok", text: "Checksum verified" }));
     else if (row.checksum_status === "retrying") title.append(el("span", { class: "badge", text: "Checksum retry" }));
+    else if (row.checksum_status === "unverified") title.append(el("span", { class: "badge", text: "No upstream checksum" }));
     if (row.drift) title.append(el("span", { class: "badge moved", text: "Upstream moved" }));
+    const opinion = secondOpinionBadge(row, "second-opinion-");
+    if (opinion) title.append(opinion);
     const rev = revisionLabel(row);
     if (rev) title.append(el("div", { class: "meta", text: rev }));
     card.append(title);
@@ -649,12 +710,15 @@ function fillSettingsOnce() {
   document.getElementById("max-retries").value = settings.max_retries;
   document.getElementById("retry-base").value = settings.retry_base_seconds;
   document.getElementById("http-engine").value = settings.http_engine || "auto";
+  document.getElementById("aria2-connections").value = settings.aria2_connections || 4;
   const updates = document.getElementById("updates-enabled");
   if (updates) updates.checked = !!settings.updates_enabled;
   const interval = document.getElementById("updates-interval");
   if (interval && settings.updates_interval_hours) interval.value = settings.updates_interval_hours;
   const autoVerify = document.getElementById("auto-verify-checksums");
   if (autoVerify) autoVerify.checked = settings.auto_verify_checksums !== false;
+  const secondOpinion = document.getElementById("second-opinion-verify");
+  if (secondOpinion) secondOpinion.checked = settings.second_opinion_verify !== false;
   const checksumRetries = document.getElementById("checksum-max-retries");
   if (checksumRetries && settings.checksum_max_retries != null) checksumRetries.value = settings.checksum_max_retries;
   const desktop = document.getElementById("desktop-notifications");
@@ -667,6 +731,11 @@ function fillSettingsOnce() {
   if (command) command.value = settings.post_queue_command || "";
   const commandOn = document.getElementById("post-queue-command-enabled");
   if (commandOn) commandOn.checked = !!settings.post_queue_command_enabled;
+  const commandLocked = !!(state.meta && state.meta.post_queue_command_allowed === false);
+  if (command) command.disabled = commandLocked;
+  if (commandOn) commandOn.disabled = commandLocked;
+  const commandLock = document.getElementById("post-queue-command-lock");
+  if (commandLock) commandLock.hidden = !commandLocked;
   const token = document.getElementById("token-status");
   token.textContent = state.snapshot.token_set ? "A token is set in memory." : "No token in memory.";
   state.settingsReady = true;
@@ -820,6 +889,7 @@ async function inspectQuery() {
   try {
     const result = await api("/api/custom/inspect", jsonOptions({ query: document.getElementById("add-repo-query").value }));
     state.inspect = result;
+    state.confirmPlainHttp = false;
     state.editingId = null;
     state.confirmDuplicate = false;
     document.getElementById("add-repo-title").textContent = "Add Repo / Model";
@@ -869,6 +939,7 @@ function customBody(queue) {
     gb: Number(document.getElementById("add-repo-size").value || 0),
     kind: info.kind || null,
     confirm_duplicate: state.confirmDuplicate,
+    confirm_plain_http: !!state.confirmPlainHttp,
     queue,
     confirm_space: false,
   };
@@ -885,12 +956,18 @@ async function saveCustom(queue) {
   try {
     await api(path, options);
     state.confirmDuplicate = false;
+    state.confirmPlainHttp = false;
     document.getElementById("add-repo-anyway").hidden = true;
     flash(state.editingId ? "Custom repo updated." : "Custom repo saved.");
     await refreshItems();
     renderCustomList();
   } catch (err) {
     const detail = err.payload && err.payload.detail;
+    if (err.status === 409 && detail && detail.plain_http) {
+      state.confirmPlainHttp = true;
+      flash(detail.message);
+      return;
+    }
     if (err.status === 409 && detail && detail.duplicate_of) {
       document.getElementById("add-repo-anyway").hidden = false;
       flash(detail.message + " Use Save anyway to keep a second copy.");
@@ -1019,13 +1096,13 @@ document.getElementById("add-repo-pack").addEventListener("change", () => {
   const field = document.getElementById("add-repo-new-pack");
   field.hidden = document.getElementById("add-repo-pack").value !== "__new__";
 });
-["suite-filter", "tier-filter", "status-filter", "license-filter"].forEach((id) => {
+["suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter"].forEach((id) => {
   document.getElementById(id).addEventListener("change", renderCatalog);
 });
 document.getElementById("search").addEventListener("input", renderCatalog);
 document.getElementById("clear-filters").addEventListener("click", () => {
   state.category = "all";
-  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter"].forEach((id) => {
+  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter"].forEach((id) => {
     const node = document.getElementById(id);
     if (node) node.value = "all";
   });
@@ -1038,6 +1115,16 @@ document.getElementById("clear-pack-filters").addEventListener("click", () => {
     if (node) node.value = "all";
   });
   renderPacks();
+});
+
+document.getElementById("diff-close").addEventListener("click", () => {
+  document.getElementById("diff-modal").hidden = true;
+  state.pendingDiff = null;
+});
+document.getElementById("diff-apply").addEventListener("click", async (event) => {
+  const confirmSpace = event.currentTarget.dataset.confirm === "1";
+  event.currentTarget.dataset.confirm = "";
+  await applyDiff(confirmSpace);
 });
 
 document.getElementById("pause-all").addEventListener("click", async () => {
@@ -1065,9 +1152,11 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     max_retries: Number(document.getElementById("max-retries").value),
     retry_base_seconds: Number(document.getElementById("retry-base").value),
     http_engine: document.getElementById("http-engine").value,
+    aria2_connections: Number(document.getElementById("aria2-connections").value || 4),
     updates_enabled: document.getElementById("updates-enabled").checked,
     updates_interval_hours: Number(document.getElementById("updates-interval").value),
     auto_verify_checksums: document.getElementById("auto-verify-checksums").checked,
+    second_opinion_verify: document.getElementById("second-opinion-verify").checked,
     checksum_max_retries: Number(document.getElementById("checksum-max-retries").value),
     desktop_notifications: document.getElementById("desktop-notifications").checked,
     webhook_url: document.getElementById("webhook-url").value.trim(),
@@ -1196,16 +1285,74 @@ document.getElementById("notify-test").addEventListener("click", async () => {
 });
 document.getElementById("export-manifest").addEventListener("click", () => exportManifest("manifest-result"));
 document.getElementById("export-manifest-settings").addEventListener("click", () => exportManifest("notify-status"));
+document.getElementById("license-report").addEventListener("click", async () => {
+  const status = document.getElementById("license-report-status");
+  const scope = document.getElementById("license-report-scope").value;
+  try {
+    const response = await fetch("/api/reports/licenses.csv?scope=" + encodeURIComponent(scope), { headers: { "X-Archive-Token": ARCHIVE_TOKEN } });
+    const text = await response.text();
+    if (!response.ok) throw new Error(text || response.statusText);
+    const rows = Math.max(0, text.split("\r\n").filter((line) => line).length - 1);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+    link.download = scope === "all" ? "catalog-licenses.csv" : "archive-licenses.csv";
+    link.click();
+    status.textContent = "License report ready (" + rows + " items).";
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
 document.getElementById("offline-verify").addEventListener("click", async () => {
   const box = document.getElementById("manifest-result");
   try {
     const result = await api("/api/manifest/verify", { method: "POST" });
-    box.textContent = result.ok
+    const sig = result.signature || {};
+    const sigText = { valid: " Signature valid.", valid_untrusted: " Signature valid with the archive's own key " + (sig.key_id || "") + ".", invalid: " Signature INVALID: " + (sig.message || ""), unsigned: " Not signed." }[sig.status] || "";
+    box.textContent = (result.ok
       ? "Offline verify passed (" + result.passed + " files)."
-      : "Offline verify: passed " + result.passed + ", missing " + result.missing + ", mismatch " + result.mismatch + ".";
+      : "Offline verify: passed " + result.passed + ", missing " + result.missing + ", mismatch " + result.mismatch + ".") + sigText;
   } catch (err) {
     box.textContent = err.message;
   }
+});
+
+function mirrorText(job) {
+  if (!job || job.status === "idle") return "";
+  const parts = [
+    { running: "Mirroring", done: "Mirror finished", done_with_errors: "Mirror finished with problems", cancelled: "Mirror stopped", failed: "Mirror failed" }[job.status] || job.status,
+    (job.files_done || 0) + " of " + (job.files_total || 0) + " files, " + formatBytes(job.bytes_done || 0) + " of " + formatBytes(job.bytes_total || 0) + ".",
+    "Copied " + (job.copied || 0) + ", already matching " + (job.skipped || 0) + ", problems " + (job.failed || 0) + ".",
+  ];
+  if (job.current) parts.push("Now: " + job.current);
+  if (job.message) parts.push(job.message);
+  (job.errors || []).slice(0, 10).forEach((row) => parts.push(row.path + ": " + row.message));
+  return parts.join("\n");
+}
+
+async function pollMirror() {
+  const box = document.getElementById("mirror-result");
+  try {
+    const job = await api("/api/mirror");
+    box.textContent = mirrorText(job);
+    if (job.status === "running") setTimeout(pollMirror, 1000);
+  } catch (err) {
+    box.textContent = err.message;
+  }
+}
+
+document.getElementById("mirror-start").addEventListener("click", async () => {
+  const box = document.getElementById("mirror-result");
+  try {
+    const job = await api("/api/mirror", jsonOptions({ target: document.getElementById("mirror-target").value }));
+    box.textContent = mirrorText(job);
+    setTimeout(pollMirror, 500);
+  } catch (err) {
+    box.textContent = err.message;
+  }
+});
+document.getElementById("mirror-cancel").addEventListener("click", async () => {
+  await api("/api/mirror/cancel", { method: "POST" });
+  await pollMirror();
 });
 
 function renderBatchLines(lines) {
@@ -1224,12 +1371,16 @@ async function exportManifest(statusId) {
   const box = document.getElementById(statusId);
   try {
     const result = await api("/api/manifest/export", { method: "POST" });
-    const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+    const { signing, ...manifest } = result;
+    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = "ARCHIVE-MANIFEST.json";
     link.click();
-    if (box) box.textContent = "Exported " + (result.item_count || 0) + " items to ARCHIVE-MANIFEST.json.";
+    const signed = signing && signing.status === "signed"
+      ? " Signed with key " + signing.key_id + "."
+      : " Not signed: " + ((signing && signing.message) || "signing is unavailable.");
+    if (box) box.textContent = "Exported " + (result.item_count || 0) + " items to ARCHIVE-MANIFEST.json." + signed;
   } catch (err) {
     if (box) box.textContent = err.message;
   }
@@ -1283,6 +1434,58 @@ async function queueBodyFromPreset() {
 });
 
 const STATUS_WORD = { match: "Verified Match", mismatch: "Mismatch", source_ready: "Source Checksum Ready (Not Downloaded Yet)", verify_local: "Verify Local File", local_only: "Local file only", unknown: "No checksum yet" };
+
+async function openDiff(itemId) {
+  const modal = document.getElementById("diff-modal");
+  const list = document.getElementById("diff-list");
+  const summary = document.getElementById("diff-summary");
+  const apply = document.getElementById("diff-apply");
+  list.replaceChildren();
+  summary.textContent = "Comparing with Hugging Face.";
+  apply.hidden = true;
+  modal.hidden = false;
+  let diff;
+  try {
+    diff = await api("/api/items/" + encodeURIComponent(itemId) + "/diff", { method: "POST" });
+  } catch (err) {
+    summary.textContent = err.message;
+    return;
+  }
+  state.pendingDiff = { id: itemId, revision: diff.latest_revision };
+  const groups = [["added", "Added"], ["changed", "Changed"], ["missing", "Missing here"], ["removed", "Removed upstream (kept)"]];
+  groups.forEach(([key, label]) => {
+    (diff[key] || []).slice(0, 200).forEach((row) => {
+      list.append(el("li", { text: label + ": " + row.path + " (" + formatBytes(row.size) + ")" }));
+    });
+  });
+  if (diff.up_to_date) {
+    summary.textContent = "Your archive matches the newest commit " + String(diff.latest_revision).slice(0, 12) + ".";
+    return;
+  }
+  summary.textContent = diff.files_to_fetch + " files to download (" + formatBytes(diff.bytes_to_fetch) + ") to reach commit " + String(diff.latest_revision).slice(0, 12) + "."
+    + (diff.removed && diff.removed.length ? " " + diff.removed.length + " files were removed upstream and stay in your archive." : "");
+  apply.hidden = diff.files_to_fetch === 0 && diff.baseline_revision === diff.latest_revision;
+}
+
+async function applyDiff(confirmSpace) {
+  const pending = state.pendingDiff;
+  if (!pending) return;
+  try {
+    const result = await api("/api/items/" + encodeURIComponent(pending.id) + "/apply-update", jsonOptions({ revision: pending.revision, confirm_space: Boolean(confirmSpace) }));
+    flash(result.message || "Update queued.");
+    document.getElementById("diff-modal").hidden = true;
+    state.pendingDiff = null;
+    await refreshItems();
+    await refreshSoon();
+  } catch (err) {
+    if (err.status === 409 && err.payload && err.payload.detail && err.payload.detail.preflight) {
+      document.getElementById("diff-summary").textContent = err.message + " Press the button again to queue it anyway.";
+      document.getElementById("diff-apply").dataset.confirm = "1";
+      return;
+    }
+    document.getElementById("diff-summary").textContent = err.message;
+  }
+}
 
 async function openPack(packId, computeLocal) {
   state.openPackId = packId;
@@ -1373,6 +1576,15 @@ document.getElementById("verify-token").addEventListener("click", async () => {
 document.querySelector('[data-tab="settings"]').addEventListener("click", () => loadGated().catch(() => {}));
 
 document.getElementById("header-choose-folder").addEventListener("click", () => openFolderBrowser(""));
+document.getElementById("folder-banner-choose").addEventListener("click", () => openFolderBrowser(""));
+document.getElementById("folder-banner-default").addEventListener("click", async () => {
+  const path = state.snapshot && state.snapshot.base_dir;
+  if (!path) return;
+  await api("/api/base-dir", jsonOptions({ path }));
+  document.getElementById("base-dir").value = path;
+  flash("Archive folder saved.");
+  await refreshSoon();
+});
 document.getElementById("browse-folder").addEventListener("click", () => openFolderBrowser(document.getElementById("base-dir").value));
 document.getElementById("folder-close").addEventListener("click", () => { document.getElementById("folder-modal").hidden = true; });
 document.getElementById("folder-search").addEventListener("input", () => loadFolder(state.folderPath));
@@ -1533,6 +1745,8 @@ document.body.addEventListener("click", async (event) => {
       await refreshSoon();
       const modal = document.getElementById("pack-modal");
       if (state.openPackId && modal && !modal.hidden) await openPack(state.openPackId);
+    } else if (action === "review-diff") {
+      await openDiff(id);
     } else if (action === "check-drift-pack") {
       const pack = (state.snapshot.packs || []).find((row) => row.id === id);
       const result = await api("/api/revisions/check-drift", jsonOptions({ item_ids: (pack && pack.item_ids) || [] }));

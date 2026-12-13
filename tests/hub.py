@@ -6,7 +6,6 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-
 MODEL = {
     "id": "acme/demo-gguf",
     "gated": "manual",

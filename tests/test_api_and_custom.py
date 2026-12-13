@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app.custom_items import CustomStore
 from app.main import create_app
 from app.metadata import parse_repo_input
-from tests.conftest import make_config
+from tests.conftest import AUTH, make_config
 from tests.hub import FILE_BYTES, Hub
 
 SECRET = "super-secret-token-xyz"
@@ -35,8 +35,9 @@ def test_parse_repo_inputs():
 def test_snapshot_started_item_and_settings(client):
     snap = client.get("/api/snapshot").json()
     assert snap["totals"]["builtin_items"] == 172
-    items = client.get("/api/items", params={"status": "started", "q": "Qwen4-35B-A3B"}).json()["items"]
-    assert any(item["src"] == "Qwen/Qwen4-35B-A3B" and item["status"] == "started" for item in items)
+    assert client.get("/api/items", params={"status": "started"}).json()["items"] == []
+    items = client.get("/api/items", params={"status": "not_started", "q": "Qwen4-35B-A3B"}).json()["items"]
+    assert any(item["src"] == "Qwen/Qwen4-35B-A3B" and item["status"] == "not_started" for item in items)
     saved = client.post("/api/settings", json={"max_concurrent": 3, "throttle_enabled": True, "throttle_mbps": 12}).json()
     assert saved["settings"]["max_concurrent"] == 3
     assert saved["settings"]["throttle_enabled"] is True
@@ -87,7 +88,7 @@ def test_add_repo_inspect_save_queue_edit_delete(tmp_path, clock, disk):
                 fake_polls=2,
             )
         )
-        with TestClient(app) as client:
+        with TestClient(app, headers=AUTH) as client:
             missing = client.post("/api/custom/inspect", json={"query": "missing/nope"})
             assert missing.status_code == 400
             client.post("/api/auth/token", json={"token": SECRET})

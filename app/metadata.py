@@ -277,8 +277,17 @@ class MetadataService:
             "page_url": url,
             "download_url": url,
             "note": "Direct file download.",
-            "warnings": [] if size is not None else ["The server did not report a file size."],
+            "warnings": _http_warnings(url, size),
         }
+
+
+def _http_warnings(url: str, size) -> list[str]:
+    warnings = []
+    if url.startswith("http://"):
+        warnings.append("This is a plain http:// link, so the file is not protected in transit and may have no checksum.")
+    if size is None:
+        warnings.append("The server did not report a file size.")
+    return warnings
 
 
 def _license_tag(tags: list) -> str | None:

@@ -13,7 +13,7 @@ import os
 import shlex
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -21,7 +21,7 @@ HOOKS = {"none", "webhook_only", "custom_command", "shutdown_when_done"}
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 def _plain(value: str) -> str:
@@ -90,7 +90,7 @@ def default_runner(argv: list[str]) -> int:
 
 def default_poster(url: str, payload: dict) -> int:
     body = json.dumps(payload).encode("utf-8")
-    request = Request(
+    request = Request(  # noqa: S310 - the webhook URL is checked to be http(s)
         url,
         data=body,
         headers={"Content-Type": "application/json", "User-Agent": "offline-ai-archive/1.0"},
@@ -213,11 +213,14 @@ def _copy(event: str, detail: dict) -> tuple[str, str]:
     if event == "queue_completed":
         return "Offline AI Archive", detail.get("message") or "Queue completed. All items finished."
     if event == "disk_hold":
-        return "Offline AI Archive", detail.get("message") or "NAS free space is low. The queue is paused."
+        return "Offline AI Archive", detail.get("message") or "Free space in the archive folder is low. The queue is paused."
     if event == "item_failed":
         name = detail.get("name") or detail.get("item_id") or "item"
         error = detail.get("error") or "The download failed."
         return "Offline AI Archive", f"Permanent failure for {name}: {error}"
+    if event == "check_warning":
+        name = detail.get("name") or detail.get("item_id") or "item"
+        return "Offline AI Archive", f"The two checksum checks disagree for {name}. Look at it before you rely on it."
     return "Offline AI Archive", detail.get("message") or event
 
 

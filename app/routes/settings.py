@@ -1,0 +1,120 @@
+"""Settings, the archive folder, presets, alerts, and export and import."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from fastapi import FastAPI, HTTPException
+
+from app.api import ApplyPresetIn, BaseDirIn, PresetIn, SettingsIn, _guard_command_settings, _imported_item_problem, _validate_settings
+from app.queue_manager import SpaceRequired
+from app.util import atomic_write_json, read_json
+
+
+def register(app: FastAPI) -> None:
+    @app.post("/api/settings")
+    def save_settings(body: SettingsIn):
+        values = body.model_dump(exclude_none=True)
+        _validate_settings(values)
+        _guard_command_settings(app, values)
+        return {"settings": app.state.queue.update_settings(values)}
+
+    @app.post("/api/base-dir")
+    def save_base(body: BaseDirIn):
+        path = body.path.strip()
+        if not path:
+            raise HTTPException(400, "Enter a folder path.")
+        app.state.state.set_base(path)
+        app.state.custom.set_base(path)
+        stored = read_json(app.state.config.user_config_path) or {}
+        stored["base_dir"] = path
+        atomic_write_json(app.state.config.user_config_path, stored)
+        return {"base_dir": path, "warning": app.state.state.warning}
+
+    @app.get("/api/export")
+    def export_state():
+        state = app.state.state.snapshot()
+        return {
+            "exported_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
+            "base_dir": app.state.state.base_dir,
+            "settings": state["settings"],
+            "items": state["items"],
+            "queue": state["queue"],
+            "manual_checks": state["manual_checks"],
+            "presets": state["presets"],
+            "custom_items": {
+                "items": app.state.custom.items(),
+                "packs": app.state.custom.packs(),
+            },
+        }
+
+    @app.post("/api/import")
+    def import_state(payload: dict):
+        state = app.state.state
+        if isinstance(payload.get("settings"), dict):
+            values = {key: value for key, value in payload["settings"].items() if key in state.settings()}
+            _validate_settings(values)
+            _guard_command_settings(app, values)
+            app.state.queue.update_settings(values)
+        if isinstance(payload.get("manual_checks"), dict):
+            state.data["manual_checks"] = {str(key): bool(value) for key, value in payload["manual_checks"].items()}
+        if isinstance(payload.get("presets"), list):
+            state.data["presets"] = [row for row in payload["presets"] if isinstance(row, dict) and row.get("name")]
+        if isinstance(payload.get("items"), dict):
+            for item_id, record in payload["items"].items():
+                if not isinstance(record, dict):
+                    continue
+                current = state.record(str(item_id))
+                for key in ("status", "bytes_done", "bytes_total", "error", "attempts", "on_nas", "auto_retry"):
+                    if key in record:
+                        current[key] = record[key]
+        custom_payload = payload.get("custom_items")
+        rejected: list[dict] = []
+        if isinstance(custom_payload, dict):
+            existing = {item["id"]: item for item in app.state.custom.items()}
+            for item in custom_payload.get("items") or []:
+                if not (isinstance(item, dict) and item.get("id") and item.get("custom")):
+                    continue
+                problem = _imported_item_problem(item)
+                if problem:
+                    rejected.append({"id": str(item.get("id")), "name": str(item.get("name") or ""), "reason": problem})
+                    continue
+                existing[item["id"]] = item
+            app.state.custom.data["items"] = list(existing.values())
+            known_packs = {pack["id"]: pack for pack in app.state.custom.packs()}
+            for pack in custom_payload.get("packs") or []:
+                if isinstance(pack, dict) and pack.get("id"):
+                    known_packs[pack["id"]] = pack
+            app.state.custom.data["packs"] = list(known_packs.values())
+            app.state.custom.save()
+        state.save()
+        return {"ok": True, "rejected": rejected, "rejected_count": len(rejected)}
+
+    @app.post("/api/presets")
+    def save_preset(body: PresetIn):
+        name = body.name.strip()
+        if not name:
+            raise HTTPException(400, "Name the preset.")
+        return app.state.state.save_preset(name, body.item_ids)
+
+    @app.post("/api/presets/apply")
+    def apply_preset(body: ApplyPresetIn):
+        presets = app.state.state.presets()
+        match = next((row for row in presets if row.get("name") == body.name), None)
+        if match is None:
+            raise HTTPException(404, "No preset with that name.")
+        try:
+            return app.state.queue.enqueue(list(match.get("item_ids") or []), confirm_space=body.confirm_space)
+        except SpaceRequired as exc:
+            raise HTTPException(409, {"message": exc.preflight["message"], "preflight": exc.preflight}) from exc
+
+    @app.post("/api/notifications/test")
+    def test_notification():
+        settings = app.state.state.settings()
+        result = app.state.notifications.dispatch(
+            settings,
+            "test",
+            {"message": "Test notification from Offline AI Archive."},
+            run_hook=False,
+        )
+        return result

@@ -1,6 +1,6 @@
 """Windows, UNC, and local path helpers.
 
-The archive lives on a NAS path such as ``\\\\GigaNAS\\homes\\jsouth489\\AI Models``.
+The archive lives in a local folder or on a NAS path such as ``\\\\nas\\share\\AI Archive``.
 Those strings are not pathlib-friendly on every OS, so UNC paths stay as strings.
 """
 

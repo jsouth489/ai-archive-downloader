@@ -9,7 +9,9 @@ from pathlib import Path
 from app.util import read_json
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_BASE_DIR = "\\\\GigaNAS\\homes\\jsouth489\\AI Models"
+# Suggested folder until the user picks one. Nothing is written there, and nothing
+# downloads, until a folder is chosen in the app or set with AI_ARCHIVE_BASE.
+DEFAULT_BASE_DIR = str(Path.home() / "AI Archive")
 
 DEFAULT_SETTINGS = {
     "max_concurrent": 2,
@@ -24,10 +26,12 @@ DEFAULT_SETTINGS = {
     "retry_base_seconds": 5.0,
     "retry_cap_seconds": 300.0,
     "http_engine": "auto",
+    "aria2_connections": 4,
     "updates_enabled": False,
     "updates_interval_hours": 24,
     "auto_verify_checksums": True,
     "checksum_max_retries": 2,
+    "second_opinion_verify": True,
     "desktop_notifications": True,
     "webhook_url": "",
     "post_queue_hook": "none",
@@ -63,13 +67,18 @@ class AppConfig:
     updater: object | None = None
     hf_whoami: object | None = None
     settings: dict = field(default_factory=lambda: dict(DEFAULT_SETTINGS))
+    allowed_hosts: tuple[str, ...] = ()
+    api_token: str | None = None
+    base_dir_chosen: bool = True
+    second_opinion: object | None = None
 
     @classmethod
-    def from_env(cls) -> "AppConfig":
+    def from_env(cls) -> AppConfig:
         data_dir = Path(os.environ.get("AI_ARCHIVE_DATA_DIR", ROOT / "data"))
         user_config_path = data_dir / "user_config.json"
         stored = read_json(user_config_path) or {}
-        base = os.environ.get("AI_ARCHIVE_BASE") or stored.get("base_dir") or DEFAULT_BASE_DIR
+        chosen = os.environ.get("AI_ARCHIVE_BASE") or stored.get("base_dir")
+        base = chosen or DEFAULT_BASE_DIR
         fake_polls = int(os.environ.get("AI_ARCHIVE_FAKE_POLLS", "8"))
         return cls(
             base_dir=base,
@@ -85,4 +94,5 @@ class AppConfig:
             host=os.environ.get("AI_ARCHIVE_HOST", "127.0.0.1"),
             port=int(os.environ.get("AI_ARCHIVE_PORT", "8765")),
             open_browser=os.environ.get("AI_ARCHIVE_OPEN_BROWSER") == "1",
+            base_dir_chosen=bool(chosen),
         )

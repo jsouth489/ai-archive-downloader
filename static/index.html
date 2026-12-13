@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=6">
+  <link rel="stylesheet" href="/static/styles.css?v=7">
 </head>
 <body>
   <header class="top">
     <div>
-      <p class="eyebrow">Joe South</p>
+      <p class="eyebrow">Open source</p>
       <h1>Offline AI Archive</h1>
-      <p class="sub" id="base-line">Local download manager for the NAS archive.</p>
+      <p class="sub" id="base-line">Local download manager for an offline AI archive.</p>
       <div class="folder-chip">
         <span id="header-folder" data-testid="header-folder">Archive folder</span>
         <button type="button" id="header-choose-folder" data-testid="choose-folder">Choose Folder</button>
@@ -22,6 +22,15 @@
       <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open">Add Repo / Model</button>
     </div>
   </header>
+
+  <div id="folder-banner" class="banner" data-testid="folder-banner" hidden>
+    <strong>Choose where downloads go.</strong>
+    Pick a local folder or a NAS share. Nothing downloads, and nothing is written to disk, until you do.
+    <div class="row">
+      <button class="primary" type="button" id="folder-banner-choose" data-testid="folder-banner-choose">Choose Folder</button>
+      <button type="button" id="folder-banner-default" data-testid="folder-banner-default">Use <span id="folder-banner-path"></span></button>
+    </div>
+  </div>
 
   <section id="add-repo-panel" class="panel add-panel" data-testid="add-repo-panel" hidden>
     <div class="panel-head">
@@ -193,10 +202,20 @@
         <p id="filter-count" data-testid="filter-count" class="meta">Showing the catalog</p>
         <button type="button" id="clear-filters" data-testid="clear-filters">Clear filters</button>
       </div>
-      <div class="filters filters-3">
+      <div class="filters filters-4">
         <label>Project maker <select id="maker-filter" data-testid="maker-filter"></select></label>
         <label>Model <select id="model-filter" data-testid="model-filter"></select></label>
         <label>Type / section <select id="section-filter" data-testid="section-filter"></select></label>
+        <label>Safety <select id="risk-filter" data-testid="risk-filter">
+          <option value="all">Any</option>
+          <option value="pickle">Has pickle files</option>
+          <option value="pickle_unknown">Formats not known yet</option>
+          <option value="safe_formats">Safetensors, GGUF or ONNX only</option>
+          <option value="gated">Gated</option>
+          <option value="license_custom">Custom license terms</option>
+          <option value="license_restricted">Non-commercial license</option>
+          <option value="open_license">Open license</option>
+        </select></label>
       </div>
       <div class="filters filters-5">
         <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
@@ -258,6 +277,24 @@
         <button type="button" id="offline-verify" data-testid="offline-verify">Offline Verify Mode</button>
       </div>
       <pre id="manifest-result" data-testid="manifest-result"></pre>
+      <h3>License report</h3>
+      <p class="help">Download a CSV of each item's license, license type, gated access and pickle risk, for a compliance review.</p>
+      <div class="row">
+        <select id="license-report-scope" data-testid="license-report-scope" aria-label="Which items to list">
+          <option value="archive">Items in my archive</option>
+          <option value="all">Whole catalog</option>
+        </select>
+        <button type="button" id="license-report" data-testid="license-report">Download License Report</button>
+      </div>
+      <p id="license-report-status" data-testid="license-report-status" class="meta"></p>
+      <h3>Mirror to a second drive</h3>
+      <p class="help">Copies every file the manifest lists to another folder, skips files that already match, and checks each copy's SHA256. Nothing on the mirror is deleted. Export the manifest first.</p>
+      <div class="row">
+        <label class="grow">Mirror folder <input id="mirror-target" data-testid="mirror-target" type="text" placeholder="E:\AI Archive mirror or /mnt/backup/ai-archive"></label>
+        <button type="button" id="mirror-start" data-testid="mirror-start">Mirror now</button>
+        <button type="button" id="mirror-cancel" data-testid="mirror-cancel">Stop</button>
+      </div>
+      <pre id="mirror-result" data-testid="mirror-result"></pre>
     </section>
 
     <section data-view="settings" hidden>
@@ -277,6 +314,7 @@
         <label>Speed cap (MB/s)
           <input id="throttle-mbps" data-testid="throttle-mbps" type="number" min="0" step="0.1" value="10">
         </label>
+        <p class="help">The speed cap applies to direct file downloads. Hugging Face, git and Docker downloads run at full speed.</p>
         <label>Pause when free space is below (GB)
           <input id="min-free" data-testid="min-free" type="number" min="0" step="1" value="20">
         </label>
@@ -303,9 +341,14 @@
             <option value="auto">auto</option>
             <option value="python">python</option>
             <option value="curl">curl</option>
+            <option value="aria2">aria2 (several connections per file)</option>
           </select>
         </label>
+        <label>aria2 connections per file
+          <input id="aria2-connections" data-testid="aria2-connections" type="number" min="1" max="16" value="4">
+        </label>
         <label class="check"><input id="auto-verify-checksums" data-testid="auto-verify-checksums" type="checkbox" checked> Auto-verify upstream checksums after download</label>
+        <label class="check"><input id="second-opinion-verify" data-testid="second-opinion-verify" type="checkbox" checked> Also run hf cache verify on Hugging Face downloads (a second, independent check)</label>
         <label>Max checksum mismatch retries
           <input id="checksum-max-retries" data-testid="checksum-max-retries" type="number" min="0" max="10" value="2">
         </label>
@@ -325,6 +368,7 @@
           <input id="post-queue-command" data-testid="post-queue-command" type="text" placeholder="optional command, one line">
         </label>
         <label class="check"><input id="post-queue-command-enabled" data-testid="post-queue-command-enabled" type="checkbox"> Enable custom command</label>
+        <p class="help" id="post-queue-command-lock" data-testid="post-queue-command-lock" hidden>The custom command is locked. To unlock it, add "allow_post_queue_command": true to data/user_config.json on this computer and restart the app.</p>
       </div>
       <button type="button" id="save-settings" data-testid="save-settings">Save settings</button>
       <p id="settings-status" data-testid="settings-status"></p>
@@ -369,6 +413,20 @@
       <div id="pack-modal-body" data-testid="pack-modal-body"></div>
     </div>
   </div>
+  <div id="diff-modal" class="modal" data-testid="diff-modal" hidden>
+    <div class="modal-card">
+      <div class="panel-head">
+        <h2 id="diff-title">Upstream changes</h2>
+        <button type="button" id="diff-close" data-testid="diff-close">Close</button>
+      </div>
+      <p id="diff-summary" data-testid="diff-summary"></p>
+      <ul id="diff-list" data-testid="diff-list" class="file-list"></ul>
+      <div class="row-actions">
+        <button type="button" id="diff-apply" data-testid="diff-apply" class="primary">Download these changes</button>
+      </div>
+      <p class="meta">Only added, changed or missing files download. Files removed upstream stay in your archive.</p>
+    </div>
+  </div>
   <section id="updates-drawer" class="panel installer" data-testid="updates-drawer" hidden>
     <div class="panel-head">
       <h2>Updates</h2>
@@ -378,6 +436,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

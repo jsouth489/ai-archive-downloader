@@ -5,7 +5,7 @@ from app.fsbrowse import browse, make_subdir
 from app.installers import detect_environment, find_hf_binary, install_plan
 from app.latest import check_latest
 from app.main import create_app
-from tests.conftest import make_config
+from tests.conftest import AUTH, make_config
 
 
 def test_folder_browser_lists_searches_and_creates(tmp_path):
@@ -78,6 +78,7 @@ def test_check_latest_skips_release_candidates_and_vendor_pages():
 
 def test_relational_qwen_and_checksums_and_updates(tmp_path, clock, disk):
     import hashlib
+
     from fastapi.testclient import TestClient
 
     digest = hashlib.sha256(b"data").hexdigest()
@@ -93,7 +94,7 @@ def test_relational_qwen_and_checksums_and_updates(tmp_path, clock, disk):
         return {"tag_name": "v9", "assets": []}
 
     app = create_app(make_config(tmp_path, clock=clock, disk=disk, checksum_fetch=fetch_checksum, update_fetch=fetch_updates))
-    with TestClient(app) as client:
+    with TestClient(app, headers=AUTH) as client:
         qwen = client.get("/api/items", params={"q": "Qwen4-35B-A3B (BF16"}).json()["items"]
         assert qwen[0]["maker"] == "Qwen"
         assert qwen[0]["section"] == "open_weight_models"
@@ -121,7 +122,7 @@ def test_install_job_and_folder_api(tmp_path, clock, disk):
     app = create_app(make_config(tmp_path, clock=clock, disk=disk))
     from fastapi.testclient import TestClient
 
-    with TestClient(app) as client:
+    with TestClient(app, headers=AUTH) as client:
         listed = client.get("/api/fs/browse", params={"path": str(tmp_path)}).json()
         assert listed["path"]
         created = client.post("/api/fs/mkdir", json={"path": str(tmp_path), "name": "archive-root"}).json()

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 from urllib.request import Request, urlopen
+
+logger = logging.getLogger("archive.updates")
 
 DEFAULT_FEED = "https://raw.githubusercontent.com/jsouth489/ai-archive-downloader/main/data/catalog.json"
 HF_AUTHORS = ["Qwen", "deepseek-ai", "meta-llama", "mistralai", "black-forest-labs", "moonshotai", "google", "nvidia", "zai-org"]
@@ -11,7 +14,7 @@ GH_REPOS = ["ggml-org/llama.cpp", "ollama/ollama", "vllm-project/vllm", "Comfy-O
 
 
 def default_fetch(url: str):
-    request = Request(url, headers={"User-Agent": "offline-ai-archive/1.0", "Accept": "application/vnd.github+json"})
+    request = Request(url, headers={"User-Agent": "offline-ai-archive/1.0", "Accept": "application/vnd.github+json"})  # noqa: S310 - fixed https URLs
     with urlopen(request, timeout=30) as response:  # noqa: S310
         return json.loads(response.read().decode())
 
@@ -52,7 +55,8 @@ class CatalogUpdater:
         for author in HF_AUTHORS:
             try:
                 rows = self.fetch(f"https://huggingface.co/api/models?author={author}&sort=lastModified&limit=5&full=false")
-            except Exception:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001
+                logger.info("catalog update lookup failed: %s", exc)
                 continue
             if not isinstance(rows, list):
                 continue
@@ -71,7 +75,8 @@ class CatalogUpdater:
         for repo in GH_REPOS:
             try:
                 release = self.fetch(f"https://api.github.com/repos/{repo}/releases/latest")
-            except Exception:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001
+                logger.info("catalog update lookup failed: %s", exc)
                 continue
             if not isinstance(release, dict):
                 continue

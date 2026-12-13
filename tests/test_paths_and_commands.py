@@ -1,15 +1,15 @@
 import pytest
 
 from app.commands import display_command
-from app.downloaders import curl_argv, hf_argv, DownloadSpec
+from app.downloaders import DownloadSpec, curl_argv, hf_argv
 from app.paths import is_unc, join_path, resolve_under, sanitize_segment
 
 
 def test_unc_join_keeps_spaces_and_rejects_traversal(tmp_path):
-    base = r"\\GigaNAS\homes\jsouth489\AI Models"
+    base = r"\\nas\share\AI Archive"
     assert is_unc(base)
     target = join_path(base, "01-llms/Qwen4-35B-A3B")
-    assert target == r"\\GigaNAS\homes\jsouth489\AI Models\01-llms\Qwen4-35B-A3B"
+    assert target == r"\\nas\share\AI Archive\01-llms\Qwen4-35B-A3B"
     with pytest.raises(ValueError):
         join_path(base, "01-llms/../../Windows/System32")
     with pytest.raises(ValueError):
@@ -18,7 +18,7 @@ def test_unc_join_keeps_spaces_and_rejects_traversal(tmp_path):
 
 
 def test_display_commands_quote_the_archive_root():
-    base = r"\\GigaNAS\homes\jsouth489\AI Models"
+    base = r"\\nas\share\AI Archive"
     hf = {
         "method": "hf_snapshot",
         "src": "Qwen/Qwen4-35B-A3B",
@@ -42,7 +42,7 @@ def test_execution_argv_is_a_list_not_a_shell_string():
     spec = DownloadSpec(
         item_id="s01-001",
         method="hf_snapshot",
-        dest=r"\\GigaNAS\homes\jsouth489\AI Models\01-llms\Qwen4-35B-A3B",
+        dest=r"\\nas\share\AI Archive\01-llms\Qwen4-35B-A3B",
         is_file=False,
         label="Qwen",
         repo_id="Qwen/Qwen4-35B-A3B",

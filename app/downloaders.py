@@ -9,13 +9,13 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from app.commands import git_clone_url
-from app.paths import looks_like_file
 from app.throttle import RateLimiter
 from app.util import is_transient_error, redact
 
@@ -37,6 +37,7 @@ class DownloadSpec:
     docker_image: str | None = None
     http_engine: str = "python"
     revision: str | None = None
+    connections: int = 4
 
 
 @dataclass
@@ -71,7 +72,7 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
         item_id=item["id"],
         method=method,
         dest=dest,
-        is_file=method in {"http", "docker"} or looks_like_file(rel) and method == "http",
+        is_file=method in {"http", "docker"},
         label=item.get("name") or item["id"],
         bytes_total=int(item.get("size_bytes_est") or 0),
         repo_id=item.get("src") if method in {"hf_snapshot", "hf_files"} else None,
@@ -83,17 +84,26 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
         docker_image=item.get("docker_image"),
         http_engine=engine,
         revision=(item.get("pinned_revision") or None),
+        connections=int(settings.get("aria2_connections") or 4),
     )
 
 
+def safe_arg(value: str | None, what: str) -> str:
+    """Refuse values that a command-line tool would read as an option."""
+    text = value or ""
+    if not text or text.startswith("-") or any(ch in text for ch in "\r\n\0"):
+        raise ValueError(f"Refusing an unsafe {what}: {text[:60]!r}")
+    return text
+
+
 def hf_argv(spec: DownloadSpec) -> list[str]:
-    argv = ["hf", "download", spec.repo_id or ""]
+    argv = ["hf", "download", safe_arg(spec.repo_id, "repo id")]
     for pattern in spec.include:
         argv.extend(["--include", pattern])
     for pattern in spec.exclude:
         argv.extend(["--exclude", pattern])
     if spec.revision:
-        argv.extend(["--revision", spec.revision])
+        argv.extend(["--revision", safe_arg(spec.revision, "revision")])
     argv.extend(["--local-dir", spec.dest])
     return argv
 
@@ -102,7 +112,7 @@ def git_argv(spec: DownloadSpec) -> list[str]:
     git_dir = Path(spec.dest) / ".git"
     if git_dir.exists():
         return ["git", "-C", spec.dest, "pull", "--ff-only"]
-    return ["git", "clone", spec.git_url or "", spec.dest]
+    return ["git", "clone", "--", safe_arg(spec.git_url, "git URL"), spec.dest]
 
 
 def curl_argv(spec: DownloadSpec, limit_bps: float) -> list[str]:
@@ -111,7 +121,39 @@ def curl_argv(spec: DownloadSpec, limit_bps: float) -> list[str]:
     if limit_bps and limit_bps > 0:
         kilobytes = max(1, int(limit_bps / 1024))
         argv.extend(["--limit-rate", f"{kilobytes}K"])
-    argv.append(spec.url or "")
+    argv.extend(["--", safe_arg(spec.url, "download URL")])
+    return argv
+
+
+def aria2_binary() -> str | None:
+    return shutil.which("aria2c") or shutil.which("aria2c.exe")
+
+
+def aria2_argv(spec: DownloadSpec, limit_bps: float, connections: int = 4, binary: str = "aria2c") -> list[str]:
+    """aria2c with resume, a few connections per file and no renamed copies."""
+    dest = Path(spec.dest)
+    count = max(1, min(16, int(connections or 1)))
+    argv = [
+        binary,
+        "--continue=true",
+        f"--max-connection-per-server={count}",
+        f"--split={count}",
+        "--min-split-size=20M",
+        "--file-allocation=none",
+        "--auto-file-renaming=false",
+        "--allow-overwrite=false",
+        "--max-tries=5",
+        "--retry-wait=5",
+        "--summary-interval=0",
+        "--console-log-level=warn",
+        "--download-result=hide",
+        f"--dir={dest.parent}",
+        f"--out={dest.name}",
+    ]
+    if limit_bps and limit_bps > 0:
+        argv.append(f"--max-overall-download-limit={max(1, int(limit_bps / 1024))}K")
+    # safe_arg refuses a URL that aria2c would read as an option.
+    argv.append(safe_arg(spec.url, "download URL"))
     return argv
 
 
@@ -122,7 +164,7 @@ def pip_argv(spec: DownloadSpec) -> list[str]:
 
 
 class SubprocessRunner:
-    def start(self, argv: list[str], env: dict, cwd: str | None = None) -> "ProcHandle":
+    def start(self, argv: list[str], env: dict, cwd: str | None = None) -> ProcHandle:
         process = subprocess.Popen(
             argv,
             cwd=cwd,
@@ -193,7 +235,11 @@ class RealDownloader:
     def __init__(self, runner=None):
         self.runner = runner or SubprocessRunner()
 
-    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> "Handle":
+    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> Handle:
+        if spec.method == "http" and spec.http_engine == "aria2" and not aria2_binary():
+            handle = PythonHttpHandle(spec, limiter, token)
+            handle.progress.logs.append("aria2c is not installed, so this download uses the built-in Python engine.")
+            return handle
         if spec.method == "http" and spec.http_engine == "python":
             return PythonHttpHandle(spec, limiter, token)
         if spec.method == "docker":
@@ -227,6 +273,8 @@ class RealDownloader:
             return git_argv(spec)
         if spec.method == "http":
             share = limiter.bytes_per_sec if limiter.enabled else 0
+            if spec.http_engine == "aria2":
+                return aria2_argv(spec, share, spec.connections, aria2_binary() or "aria2c")
             return curl_argv(spec, share)
         if spec.method == "pip":
             Path(spec.dest).mkdir(parents=True, exist_ok=True)
@@ -252,6 +300,18 @@ class ProcDownloadHandle(Handle):
         self.token = token
         self.control = Control()
         self._saw_stop = False
+        self._measured_at = 0.0
+        self._measured = 0
+
+    MEASURE_SECONDS = 2.0
+
+    def _bytes(self, fresh: bool = False) -> int:
+        """Folder sizes on a NAS are slow to add up, so measure at most every two seconds."""
+        now = time.monotonic()
+        if fresh or not self._measured_at or now - self._measured_at >= self.MEASURE_SECONDS:
+            self._measured = _measure_bytes(self.spec.dest)
+            self._measured_at = now
+        return self._measured
 
     def pause(self) -> None:
         self.control.pause.set()
@@ -263,7 +323,8 @@ class ProcDownloadHandle(Handle):
 
     def poll(self) -> Progress:
         logs = [redact(line, self.token) for line in list(getattr(self.proc, "logs", []))]
-        done = _measure_bytes(self.spec.dest)
+        running = self.proc.running() and not self.control.cancel.is_set() and not self.control.pause.is_set()
+        done = self._bytes(fresh=not running)
         if self.control.cancel.is_set():
             return Progress(bytes_done=done, bytes_total=self.spec.bytes_total or None, cancelled=True, logs=logs)
         if self.control.pause.is_set():
@@ -329,7 +390,7 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
     headers = {"User-Agent": "offline-ai-archive/1.0"}
     if done:
         headers["Range"] = f"bytes={done}-"
-    request = Request(spec.url or "", headers=headers)
+    request = Request(spec.url or "", headers=headers)  # noqa: S310 - http(s) only, checked when the item is saved
     try:
         response = urlopen(request, timeout=60)  # noqa: S310 - user supplied http(s) only
     except HTTPError as exc:
@@ -427,7 +488,7 @@ class FakeDownloader:
         self.scripts = {key: list(value) for key, value in (scripts or {}).items()}
         self.polls = polls
 
-    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> "FakeHandle":
+    def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> FakeHandle:
         script = self.scripts.get(spec.item_id, ["ok"])
         return FakeHandle(spec, script, self.polls, limiter, token)
 
@@ -530,16 +591,18 @@ class GitCheckoutHandle(Handle):
         self.logs: list[str] = []
         git_dir = Path(spec.dest) / ".git"
         if git_dir.exists():
-            self.phase = "checkout"
-            self._start_checkout()
+            # An older clone may not have the pinned commit yet, so fetch before checking out.
+            self.phase = "fetch"
+            self.logs.append("git fetch --tags origin")
+            self.proc = runner.start(["git", "-C", spec.dest, "fetch", "--tags", "origin"], env)
         else:
             self.phase = "clone"
             self.logs.append(f"git clone {spec.git_url}")
-            self.proc = runner.start(["git", "clone", spec.git_url or "", spec.dest], env)
+            self.proc = runner.start(["git", "clone", "--", safe_arg(spec.git_url, "git URL"), spec.dest], env)
 
     def _start_checkout(self) -> None:
         self.logs.append(f"git checkout {self.spec.revision}")
-        self.proc = self.runner.start(["git", "-C", self.spec.dest, "checkout", self.spec.revision or ""], self.env)
+        self.proc = self.runner.start(["git", "-C", self.spec.dest, "checkout", "--detach", safe_arg(self.spec.revision, "revision")], self.env)
 
     def pause(self) -> None:
         self.control.pause.set()
@@ -560,7 +623,7 @@ class GitCheckoutHandle(Handle):
         if self.proc.returncode() != 0:
             error = "\n".join(logs[-8:]) or "git failed"
             return Progress(failed=True, transient=is_transient_error(error), error=error, logs=logs)
-        if self.phase == "clone":
+        if self.phase in {"clone", "fetch"}:
             self.phase = "checkout"
             self._start_checkout()
             return Progress(bytes_total=self.spec.bytes_total or None, logs=self.logs)
@@ -578,7 +641,7 @@ class DockerHandle(Handle):
         self.phase = "pull"
         self.ref = docker_pull_ref(spec)
         self.logs = [f"docker pull {self.ref}"]
-        self.proc = runner.start(["docker", "pull", self.ref], env)
+        self.proc = runner.start(["docker", "pull", safe_arg(self.ref, "image reference")], env)
 
     def pause(self) -> None:
         self.control.pause.set()

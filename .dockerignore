@@ -1,0 +1,7 @@
+.git
+.venv
+__pycache__
+tests
+data/custom_items.json
+data/user_config.json
+data/checksum_cache.json

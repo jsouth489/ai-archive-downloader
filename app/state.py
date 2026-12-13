@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import threading
+import time
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.config import DEFAULT_SETTINGS
 from app.paths import join_path
@@ -12,12 +13,15 @@ from app.util import atomic_write_json, read_json
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 class StateStore:
-    def __init__(self, base_dir: str, started_ids: list[str] | None = None):
+    def __init__(self, base_dir: str, started_ids: list[str] | None = None, chosen: bool = True):
         self._lock = threading.RLock()
+        # False until the user picks a folder: state then lives in memory only.
+        self.chosen = chosen
+        self._last_save = 0.0
         self.base_dir = base_dir
         self.started_ids = list(started_ids or [])
         self.warning: str | None = None
@@ -60,11 +64,30 @@ class StateStore:
 
     def set_base(self, base_dir: str) -> None:
         with self._lock:
+            pending = self.data if not self.chosen else None
             self.base_dir = base_dir
+            self.chosen = True
             self.load()
+            if pending is not None:
+                self._carry_over(pending)
+
+    def _carry_over(self, pending: dict) -> None:
+        """Keep what was queued or set before the first folder was chosen."""
+        for item_id, record in pending.get("items", {}).items():
+            current = self.data["items"].get(item_id) or {}
+            if record.get("status") not in {"not_started", "started"} and current.get("status", "not_started") in {"not_started", "started"}:
+                self.data["items"][item_id] = record
+        for item_id in pending.get("queue", []):
+            if item_id not in self.data["queue"]:
+                self.data["queue"].append(item_id)
+        self.save()
 
     def load(self) -> None:
         with self._lock:
+            if not self.chosen:
+                self.data = self._empty()
+                self.warning = None
+                return
             try:
                 loaded = read_json_from_str_path(self._path())
             except OSError as exc:
@@ -84,7 +107,7 @@ class StateStore:
             settings.update(loaded.get("settings") or {})
             loaded["settings"] = settings
             for record in loaded["items"].values():
-                if record.get("status") == "downloading":
+                if record.get("status") in {"downloading", "verifying"}:
                     record["status"] = "queued"
                     record["error"] = record.get("error") or "Interrupted. It will resume."
             for item_id in self.started_ids:
@@ -92,9 +115,22 @@ class StateStore:
             self.data = loaded
             self.warning = None
 
+    SAVE_INTERVAL = 2.0
+
+    def save_if_due(self, interval: float | None = None) -> bool:
+        """Write the state file at most every few seconds. Progress ticks use this."""
+        wait = self.SAVE_INTERVAL if interval is None else interval
+        if time.monotonic() - self._last_save < wait:
+            return False
+        self.save()
+        return True
+
     def save(self) -> None:
         with self._lock:
+            self._last_save = time.monotonic()
             self.data["updated_at"] = _now()
+            if not self.chosen:
+                return
             try:
                 path = self._path()
                 from pathlib import Path
