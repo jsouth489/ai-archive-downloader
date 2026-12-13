@@ -20,9 +20,11 @@ def _now() -> str:
 
 
 class CustomStore:
-    def __init__(self, local_path: Path, base_dir: str):
+    def __init__(self, local_path: Path, base_dir: str, mirror: bool = True):
         self.local_path = Path(local_path)
         self.base_dir = base_dir
+        # The archive copy is only read and written once the user has chosen a folder.
+        self.mirror = mirror
         self.warning: str | None = None
         self._lock = threading.RLock()
         self.data = {"version": 1, "updated_at": _now(), "items": [], "packs": []}
@@ -34,12 +36,13 @@ class CustomStore:
     def set_base(self, base_dir: str) -> None:
         with self._lock:
             self.base_dir = base_dir
+            self.mirror = True
             self.load()
 
     def load(self) -> None:
         with self._lock:
             local = _safe_read(self.local_path)
-            remote = _safe_read(self.remote_path())
+            remote = _safe_read(self.remote_path()) if self.mirror else None
             chosen = _newer(local, remote)
             if chosen is None:
                 self.data = {"version": 1, "updated_at": _now(), "items": [], "packs": []}
@@ -57,6 +60,8 @@ class CustomStore:
                 atomic_write_json(self.local_path, self.data)
             except OSError as exc:
                 self.warning = f"Could not write {self.local_path.name}: {exc}"
+            if not self.mirror:
+                return
             try:
                 atomic_write_json(self.remote_path(), self.data)
             except OSError as exc:
@@ -252,7 +257,10 @@ def inspect_batch_lines(text: str, inspect, existing: list[dict]) -> list[dict]:
             rows.append({"line": index, "raw": line, "status": "invalid", "message": exc.message, "preview": None})
             continue
         seen.add(key)
-        rows.append({"line": index, "raw": line, "status": "valid", "message": "Ready to save.", "preview": preview})
+        message = "Ready to save."
+        if str((preview or {}).get("download_url") or "").startswith("http://"):
+            message = "Ready to save. Plain http:// link: not protected in transit, and it may have no checksum."
+        rows.append({"line": index, "raw": line, "status": "valid", "message": message, "preview": preview})
     return rows
 
 

@@ -9,9 +9,9 @@
 <body>
   <header class="top">
     <div>
-      <p class="eyebrow">Joe South</p>
+      <p class="eyebrow">Open source</p>
       <h1>Offline AI Archive</h1>
-      <p class="sub" id="base-line">Local download manager for the NAS archive.</p>
+      <p class="sub" id="base-line">Local download manager for an offline AI archive.</p>
       <div class="folder-chip">
         <span id="header-folder" data-testid="header-folder">Archive folder</span>
         <button type="button" id="header-choose-folder" data-testid="choose-folder">Choose Folder</button>
@@ -22,6 +22,15 @@
       <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open">Add Repo / Model</button>
     </div>
   </header>
+
+  <div id="folder-banner" class="banner" data-testid="folder-banner" hidden>
+    <strong>Choose where downloads go.</strong>
+    Pick a local folder or a NAS share. Nothing downloads, and nothing is written to disk, until you do.
+    <div class="row">
+      <button class="primary" type="button" id="folder-banner-choose" data-testid="folder-banner-choose">Choose Folder</button>
+      <button type="button" id="folder-banner-default" data-testid="folder-banner-default">Use <span id="folder-banner-path"></span></button>
+    </div>
+  </div>
 
   <section id="add-repo-panel" class="panel add-panel" data-testid="add-repo-panel" hidden>
     <div class="panel-head">

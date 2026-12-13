@@ -339,18 +339,28 @@ def parse_dirs(text: str) -> list[str]:
     return Parser(m.group(1)).parse_value()
 
 
+# The source page names one person's NAS. The catalog stores a placeholder, and the
+# app fills in the folder the user chose when it serves the text.
+ARCHIVE_PLACEHOLDER = "{archive}"
+_SOURCE_ROOT = re.compile(r"\\\\[^\\\s\"]+\\[^\"\n]*?AI Models")
+
+
+def _neutral_root(value: str) -> str:
+    return _SOURCE_ROOT.sub(lambda _m: ARCHIVE_PLACEHOLDER, value)
+
+
 def parse_setup(text: str) -> str:
     m = re.search(r"const SETUP = String\.raw`([\s\S]*?)`;", text)
     if not m:
         raise ParseError("SETUP missing")
-    return m.group(1)
+    return _neutral_root(m.group(1))
 
 
 def parse_tree(text: str) -> str:
     m = re.search(r"const TREE = String\.raw`([\s\S]*?)`;", text)
     if not m:
         raise ParseError("TREE missing")
-    return m.group(1)
+    return _neutral_root(m.group(1))
 
 
 def _bytes_est(gb: float) -> int:
@@ -677,8 +687,6 @@ def extract(text: str) -> dict:
         "version": "2026-12-12",
         "verified_on": "2026-12-12",
         "title": "Offline AI Capability Archive",
-        "default_base_dir": "\\\\GigaNAS\\homes\\jsouth489\\AI Models",
-        "owner": "Joe South",
         "dirs": dirs,
         "suites": suites,
         "warnings": SUITE_WARNINGS,

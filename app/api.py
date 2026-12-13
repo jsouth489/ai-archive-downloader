@@ -129,6 +129,9 @@ class BatchTextIn(BaseModel):
     confirm_space: bool = False
 
 
+PLAIN_HTTP_WARNING = "This is a plain http:// link, so the file is not protected in transit and may have no checksum to check it against."
+
+
 class CustomIn(BaseModel):
     name: str
     suite: int
@@ -150,6 +153,7 @@ class CustomIn(BaseModel):
     kind: str | None = None
     category: str = "custom"
     confirm_duplicate: bool = False
+    confirm_plain_http: bool = False
     queue: bool = False
     confirm_space: bool = False
 
@@ -235,6 +239,14 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
         raise HTTPException(400, problem)
     if body.method == "http" and not (body.download_url or src).startswith(("http://", "https://")):
         raise HTTPException(400, "A direct http(s) file URL is required.")
+    if body.method == "http" and (body.download_url or src).startswith("http://") and not body.confirm_plain_http:
+        raise HTTPException(
+            409,
+            {
+                "plain_http": True,
+                "message": PLAIN_HTTP_WARNING + " Save again to keep it anyway.",
+            },
+        )
     from app.categories import CATEGORY_IDS
 
     if body.category not in CATEGORY_IDS:

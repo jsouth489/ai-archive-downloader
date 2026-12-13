@@ -371,6 +371,7 @@ class QueueManager:
                 )
             return {
                 "base_dir": self.state.base_dir,
+                "base_dir_chosen": self.state.chosen,
                 "settings": settings,
                 "totals": {
                     "catalog_items": len(items),
@@ -584,6 +585,8 @@ class QueueManager:
                     self.state.update_record(item_id, status="queued", auto_retry=False)
 
     def _fill(self) -> None:
+        if not self.state.chosen:
+            return  # Nothing downloads until the user picks where it goes.
         settings = self.state.settings()
         limit = max(1, int(settings.get("max_concurrent") or 1))
         running = 0

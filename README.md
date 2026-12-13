@@ -1,19 +1,20 @@
 # Offline AI Archive
 
-Local download manager for Joe South. It queues the 172-item offline AI archive onto `\\GigaNAS\homes\jsouth489\AI Models`, in numbered packs, with resume, speed caps, and hash checks.
+A local download manager for an offline AI archive. It queues a 172-item catalog of open-weight models, runtimes, tools and knowledge bases into a folder you choose, on this computer or on a NAS, in numbered packs, with resume, speed caps, and hash checks.
 
 The catalog in `data/catalog.json` is extracted from the verified master list. Repo ids, release asset URLs, and Kiwix URLs are copied, not rewritten.
 
 ## Windows quickstart
 
 1. Install Python 3.11 or newer from [python.org](https://www.python.org/downloads/) and confirm `python --version` works in PowerShell.
-2. Double-click `start.bat`. The app opens at http://127.0.0.1:8765 and downloads into `\\GigaNAS\homes\jsouth489\AI Models`.
+2. Double-click `start.bat`. The app opens at http://127.0.0.1:8765.
+3. Click **Choose Folder** and pick where downloads go: a local drive such as `D:\AI Archive`, or a NAS share such as `\\nas\share\AI Archive`. Nothing downloads, and nothing is written to disk, until you pick one. You can also set `AI_ARCHIVE_BASE` before starting.
 
 If PowerShell blocks `start.ps1`, run `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
 
 On macOS or Linux, run `./start.sh`. It makes a `.venv` folder and installs the pinned packages from `requirements.lock`. To run it in Docker, see the comments at the top of `Dockerfile`, and publish the port on 127.0.0.1 only.
 
-Before a gated download such as LTX-2.5, accept the license on Hugging Face, then either run `hf auth login` or paste a token in Settings. The token stays in memory only. It is not written to the NAS state file, `custom_items.json`, or git.
+Before a gated download such as LTX-2.5, accept the license on Hugging Face, then either run `hf auth login` or paste a token in Settings. The token stays in memory only. It is not written to the archive state file, `custom_items.json`, or git.
 
 ## What you can do
 
@@ -23,7 +24,7 @@ Before a gated download such as LTX-2.5, accept the license on Hugging Face, the
 - Set how many downloads run at once, and a global MB/s cap.
 - Limit pulls to a clock window (for example 22:00 to 07:00) or override it.
 - Check free space before a pack starts. The queue pauses when free space drops under the threshold you set.
-- Add a Hugging Face repo, GitHub repo, or direct file URL. Inspect fetches the name, license, gated flag, size, and file list so you can grab a full snapshot or one GGUF. Custom repos are stored in `data/custom_items.json` and mirrored to `custom_items.json` on the NAS, so they survive an app update.
+- Add a Hugging Face repo, GitHub repo, or direct file URL. Inspect fetches the name, license, gated flag, size, and file list so you can grab a full snapshot or one GGUF. Custom repos are stored in `data/custom_items.json` and mirrored to `custom_items.json` in the archive folder, so they survive an app update.
 - Check off manual installers (LM Studio, CUDA, drivers, Python, Git, CMake, 7-Zip, Visual Studio Build Tools).
 - Generate and verify `SHA256SUMS` per folder.
 
@@ -81,6 +82,10 @@ The app has no login, so it only answers its own page:
 - Imported backups go through the same checks as items you add by hand, and anything unsafe is skipped and listed in the import result.
 - "Open folder" shows a file in Explorer or Finder. It never runs a file.
 
+## License
+
+MIT. See `LICENSE`. Each model, dataset and tool in the catalog keeps its own license, shown on its row, and some are gated or non-commercial.
+
 ## Tests
 
 ```powershell
@@ -93,10 +98,10 @@ ruff check .
 
 GitHub Actions runs the same lint and tests on Windows and Ubuntu with Python 3.11 and 3.13, runs the browser tests, and checks the pinned packages with `pip-audit`. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`.
 
-## Layout on the NAS
+## Layout of the archive folder
 
 ```
-\\GigaNAS\homes\jsouth489\AI Models\
+<your archive folder>\
   01-llms\
   02-coding-security\
   03-decision-jev\

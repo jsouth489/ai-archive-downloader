@@ -2,9 +2,7 @@
   "version": "2026-12-12",
   "verified_on": "2026-12-12",
   "title": "Offline AI Capability Archive",
-  "default_base_dir": "\\\\GigaNAS\\homes\\jsouth489\\AI Models",
-  "owner": "Joe South",
-  "dirs": [
+    "dirs": [
     "",
     "01-llms",
     "02-coding-security",
@@ -7471,7 +7469,7 @@
     }
   ],
   "unverified": [],
-  "setup_powershell": "$AI = \"\\\\GigaNAS\\homes\\jsouth489\\AI Models\"\npython -m pip install -U \"huggingface_hub[cli]\" hf_xet\nhf auth login   # only for gated repos such as LTX-2.5; accept the terms on its Hugging Face page first",
-  "folder_tree": "\\\\GigaNAS\\homes\\jsouth489\\AI Models\\\n  01-llms\\               Suite 1 weights and GGUFs\n  02-coding-security\\    models, opencode\\, vsix\\\n  03-decision-jev\\       decider weights, AnyJev, CLM, jevos\n  04-ocr-vision\\\n  05-rag-embeddings\\\n  06-speech-music\\\n  07-image\\              comfyui\\, models, custom node clones\n  08-video\\\n  09-runtimes\\           llama.cpp\\, ollama\\, vllm\\, sglang\\, whisper.cpp\\, open-webui\\\n  10-glue\\\n    wheels\\  wheels-apps\\  kiwix\\  vs-buildtools-layout\\  installers\\\n  SHA256SUMS-INDEX.txt   hash of every per-folder SHA256SUMS file",
+  "setup_powershell": "$AI = \"{archive}\"\npython -m pip install -U \"huggingface_hub[cli]\" hf_xet\nhf auth login   # only for gated repos such as LTX-2.5; accept the terms on its Hugging Face page first",
+  "folder_tree": "{archive}\\\n  01-llms\\               Suite 1 weights and GGUFs\n  02-coding-security\\    models, opencode\\, vsix\\\n  03-decision-jev\\       decider weights, AnyJev, CLM, jevos\n  04-ocr-vision\\\n  05-rag-embeddings\\\n  06-speech-music\\\n  07-image\\              comfyui\\, models, custom node clones\n  08-video\\\n  09-runtimes\\           llama.cpp\\, ollama\\, vllm\\, sglang\\, whisper.cpp\\, open-webui\\\n  10-glue\\\n    wheels\\  wheels-apps\\  kiwix\\  vs-buildtools-layout\\  installers\\\n  SHA256SUMS-INDEX.txt   hash of every per-folder SHA256SUMS file",
   "item_count": 172
 }

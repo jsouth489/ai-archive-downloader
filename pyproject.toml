@@ -1,7 +1,8 @@
 [project]
 name = "offline-ai-archive"
 version = "1.0.0"
-description = "Local Windows download manager for Joe South's offline AI archive."
+description = "Local download manager for an offline AI model and tool archive."
+license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115.6",

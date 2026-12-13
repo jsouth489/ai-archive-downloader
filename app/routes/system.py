@@ -57,7 +57,12 @@ def register(app: FastAPI) -> None:
                 category=proposal.get("category") or "open_weight_model",
                 gb=proposal.get("gb"),
             )
-            item = _save_custom(app, body, existing=None)
+            try:
+                item = _save_custom(app, body, existing=None)
+            except HTTPException as exc:
+                if isinstance(exc.detail, dict) and exc.detail.get("plain_http"):
+                    continue  # A feed never adds an unprotected http download on its own.
+                raise
             item["maker"] = proposal.get("maker") or item.get("maker")
             item["section"] = proposal.get("section") or item.get("section")
             item["model_family"] = proposal.get("model_family") or proposal.get("name")

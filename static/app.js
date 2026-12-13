@@ -148,8 +148,15 @@ function renderStats() {
   ];
   bits.forEach((text) => node.append(el("span", { class: "chip", text })));
   document.getElementById("base-line").textContent = "Archive folder: " + snap.base_dir;
+  const chosen = snap.base_dir_chosen !== false;
+  if (!chosen) document.getElementById("base-line").textContent = "No archive folder chosen yet.";
   const headerFolder = document.getElementById("header-folder");
-  if (headerFolder) headerFolder.textContent = snap.base_dir;
+  if (headerFolder) headerFolder.textContent = chosen ? snap.base_dir : "No folder chosen";
+  const banner = document.getElementById("folder-banner");
+  if (banner) {
+    banner.hidden = chosen;
+    document.getElementById("folder-banner-path").textContent = snap.base_dir;
+  }
   const schedule = document.getElementById("schedule-line");
   if (schedule) schedule.textContent = (snap.schedule && snap.schedule.message) || "";
   if (snap.disk && snap.disk.hold) flash(snap.disk.message);
@@ -832,6 +839,7 @@ async function inspectQuery() {
   try {
     const result = await api("/api/custom/inspect", jsonOptions({ query: document.getElementById("add-repo-query").value }));
     state.inspect = result;
+    state.confirmPlainHttp = false;
     state.editingId = null;
     state.confirmDuplicate = false;
     document.getElementById("add-repo-title").textContent = "Add Repo / Model";
@@ -881,6 +889,7 @@ function customBody(queue) {
     gb: Number(document.getElementById("add-repo-size").value || 0),
     kind: info.kind || null,
     confirm_duplicate: state.confirmDuplicate,
+    confirm_plain_http: !!state.confirmPlainHttp,
     queue,
     confirm_space: false,
   };
@@ -897,12 +906,18 @@ async function saveCustom(queue) {
   try {
     await api(path, options);
     state.confirmDuplicate = false;
+    state.confirmPlainHttp = false;
     document.getElementById("add-repo-anyway").hidden = true;
     flash(state.editingId ? "Custom repo updated." : "Custom repo saved.");
     await refreshItems();
     renderCustomList();
   } catch (err) {
     const detail = err.payload && err.payload.detail;
+    if (err.status === 409 && detail && detail.plain_http) {
+      state.confirmPlainHttp = true;
+      flash(detail.message);
+      return;
+    }
     if (err.status === 409 && detail && detail.duplicate_of) {
       document.getElementById("add-repo-anyway").hidden = false;
       flash(detail.message + " Use Save anyway to keep a second copy.");
@@ -1385,6 +1400,15 @@ document.getElementById("verify-token").addEventListener("click", async () => {
 document.querySelector('[data-tab="settings"]').addEventListener("click", () => loadGated().catch(() => {}));
 
 document.getElementById("header-choose-folder").addEventListener("click", () => openFolderBrowser(""));
+document.getElementById("folder-banner-choose").addEventListener("click", () => openFolderBrowser(""));
+document.getElementById("folder-banner-default").addEventListener("click", async () => {
+  const path = state.snapshot && state.snapshot.base_dir;
+  if (!path) return;
+  await api("/api/base-dir", jsonOptions({ path }));
+  document.getElementById("base-dir").value = path;
+  flash("Archive folder saved.");
+  await refreshSoon();
+});
 document.getElementById("browse-folder").addEventListener("click", () => openFolderBrowser(document.getElementById("base-dir").value));
 document.getElementById("folder-close").addEventListener("click", () => { document.getElementById("folder-modal").hidden = true; });
 document.getElementById("folder-search").addEventListener("input", () => loadFolder(state.folderPath));

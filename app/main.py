@@ -33,14 +33,14 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     catalog = Catalog.load(config.catalog_path)
     tokens = TokenStore()
     started = [item["id"] for item in catalog.items.values() if item.get("started")]
-    state = StateStore(config.base_dir, started)
+    state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen)
     if config.settings:
         state.update_settings(config.settings)
     stored = read_json(config.user_config_path) or {}
     if state.settings().get("post_queue_command_enabled") and stored.get("allow_post_queue_command") is not True:
         # The custom command only runs when this computer's own config allows it.
         state.update_settings({"post_queue_command_enabled": False})
-    custom = CustomStore(config.custom_path, config.base_dir)
+    custom = CustomStore(config.custom_path, config.base_dir, mirror=config.base_dir_chosen)
     clock = config.clock or SystemClock()
     disk = config.disk or SystemDisk()
     if config.downloader is not None:

@@ -8,9 +8,15 @@ from fastapi.responses import HTMLResponse, Response
 from app.api import STATIC, _command_allowed
 from app.catalog import filter_items, item_status
 from app.categories import CATEGORIES, SECTIONS
+from app.config import DEFAULT_BASE_DIR
 from app.queue_manager import QueueError
 from app.security import inject_token
 from app.util import license_group
+
+
+def _with_archive(text: str | None, base_dir: str) -> str | None:
+    """Catalog text says {archive} where the user's chosen folder goes."""
+    return text.replace("{archive}", base_dir) if text else text
 
 
 def register(app: FastAPI) -> None:
@@ -36,12 +42,12 @@ def register(app: FastAPI) -> None:
             "warnings": catalog.data["warnings"],
             "unverified": catalog.data["unverified"],
             "dirs": catalog.data["dirs"],
-            "folder_tree": catalog.data["folder_tree"],
-            "default_base_dir": catalog.data["default_base_dir"],
+            "folder_tree": _with_archive(catalog.data["folder_tree"], app.state.state.base_dir),
+            "default_base_dir": DEFAULT_BASE_DIR,
             "license_groups": groups,
             "categories": [{"id": key, "label": label, "pill": pill} for key, label, pill in CATEGORIES],
             "sections": [{"id": key, "label": label} for key, label in SECTIONS],
-            "setup": catalog.data.get("setup_powershell"),
+            "setup": _with_archive(catalog.data.get("setup_powershell"), app.state.state.base_dir),
             "post_queue_command_allowed": _command_allowed(app),
         }
 
