@@ -782,6 +782,11 @@ function renderCustomList() {
   });
 }
 
+function tokenStatusText(snapshot) {
+  if (!snapshot.token_set) return "No token in memory.";
+  return snapshot.token_remembered ? "A token is set and saved on this computer." : "A token is set in memory.";
+}
+
 function fillSettingsOnce() {
   if (state.settingsReady || !state.snapshot) return;
   const settings = state.snapshot.settings;
@@ -836,7 +841,7 @@ function fillSettingsOnce() {
   document.getElementById("wheel-python").value = settings.wheel_python || "3.12";
   document.getElementById("wheel-platform").value = settings.wheel_platform || "win_amd64";
   const token = document.getElementById("token-status");
-  token.textContent = state.snapshot.token_set ? "A token is set in memory." : "No token in memory.";
+  token.textContent = tokenStatusText(state.snapshot);
   state.settingsReady = true;
 }
 
@@ -1136,7 +1141,7 @@ async function refreshSoon() {
   if (typeof renderHome === "function") renderHome();
   const token = document.getElementById("token-status");
   if (document.activeElement !== document.getElementById("hf-token")) {
-    token.textContent = state.snapshot.token_set ? "A token is set in memory." : "No token in memory.";
+    token.textContent = tokenStatusText(state.snapshot);
   }
 }
 
@@ -1296,14 +1301,16 @@ document.getElementById("save-base").addEventListener("click", async () => {
   }
 });
 document.getElementById("save-token").addEventListener("click", async () => {
-  const result = await api("/api/auth/token", jsonOptions({ token: document.getElementById("hf-token").value }));
+  const remember = document.getElementById("remember-token").checked;
+  const result = await api("/api/auth/token", jsonOptions({ token: document.getElementById("hf-token").value, remember }));
   document.getElementById("hf-token").value = "";
-  document.getElementById("token-status").textContent = result.token_set ? "A token is set in memory." : "No token in memory.";
+  document.getElementById("token-status").textContent = !result.token_set ? "No token in memory." : (result.remembered ? "A token is set and saved on this computer." : "A token is set in memory.");
   await refreshSoon();
 });
 document.getElementById("clear-token").addEventListener("click", async () => {
   await api("/api/auth/token", { method: "DELETE" });
-  document.getElementById("token-status").textContent = "No token in memory.";
+  document.getElementById("token-status").textContent = "No token in memory, and none saved on this computer.";
+  document.getElementById("remember-token").checked = false;
   await refreshSoon();
 });
 document.getElementById("preset-save").addEventListener("click", async () => {

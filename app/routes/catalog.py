@@ -71,6 +71,7 @@ def register(app: FastAPI) -> None:
             payload["settings"] = settings
         payload["prereqs"] = app.state.prereqs.check()
         payload["token_set"] = app.state.tokens.is_set()
+        payload["token_remembered"] = app.state.tokens.remembered()
         return payload
 
     @app.get("/api/items")

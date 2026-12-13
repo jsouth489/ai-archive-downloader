@@ -101,6 +101,7 @@ class BaseDirIn(BaseModel):
 
 class TokenIn(BaseModel):
     token: str = ""
+    remember: bool = False
 
 
 class ManualIn(BaseModel):

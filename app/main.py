@@ -32,6 +32,7 @@ from app.runtimes import Runtimes
 from app.scrub import Scrubber
 from app.search_index import SearchIndex
 from app.second_opinion import run_second_opinion
+from app.secretbox import TokenVault
 from app.security import LocalGuard, build_allowed_hosts, new_api_token
 from app.state import StateStore
 from app.team import TeamService
@@ -42,7 +43,7 @@ from app.util import read_json
 def create_app(config: AppConfig | None = None) -> FastAPI:
     config = config or AppConfig.from_env()
     catalog = Catalog.load(effective_catalog_path(config.catalog_path, config.data_dir))
-    tokens = TokenStore()
+    tokens = TokenStore(TokenVault(config.data_dir))
     started = [item["id"] for item in catalog.items.values() if item.get("started")]
     state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen)
     if config.settings:

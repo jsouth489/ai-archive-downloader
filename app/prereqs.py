@@ -9,16 +9,25 @@ import time
 
 
 class TokenStore:
-    """Process memory only. Never written to disk."""
+    """Process memory, plus an optional saved copy on this computer (never on the archive)."""
 
-    def __init__(self) -> None:
+    def __init__(self, vault=None) -> None:
         self._token: str | None = None
         self._lock = threading.Lock()
+        self.vault = vault
+        if vault is not None:
+            self._token = vault.load()
 
-    def set(self, token: str | None) -> None:
+    def set(self, token: str | None, remember: bool = False) -> None:
         with self._lock:
             cleaned = (token or "").strip()
             self._token = cleaned or None
+            if self.vault is None:
+                return
+            if remember and self._token:
+                self.vault.save(self._token)
+            else:
+                self.vault.forget()
 
     def get(self) -> str | None:
         with self._lock:
@@ -29,6 +38,9 @@ class TokenStore:
 
     def is_set(self) -> bool:
         return self.get() is not None
+
+    def remembered(self) -> bool:
+        return bool(self.vault is not None and self.vault.exists())
 
 
 # Known-good ranges. Raise them after testing a new release, so a broken upstream release cannot break installs.

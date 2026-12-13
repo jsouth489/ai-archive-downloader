@@ -719,10 +719,11 @@
           </div>
           <div class="card">
             <h3>Access tokens and gated repos</h3>
-            <p class="help">Used for gated repos such as LTX-2.5. The token stays in memory only. It is not written to the NAS state file or to git.</p>
+            <p class="help">Used for gated repos such as LTX-2.5. By default the token stays in memory only. Tick Remember to keep it on this computer for the next start. The archive folder and the NAS never receive it. On Windows only the same Windows user can read it back, so a scheduled task must run as that user.</p>
             <p><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="hf-token-link">Get a token on Hugging Face</a></p>
             <div class="row">
               <input id="hf-token" data-testid="hf-token" type="password" autocomplete="off" placeholder="hf_..." aria-label="Hugging Face token">
+              <label class="check"><input id="remember-token" data-testid="remember-token" type="checkbox"> Remember token on this computer</label>
               <button type="button" class="primary" id="save-token" data-testid="save-token">Use token</button>
               <button type="button" id="clear-token" data-testid="clear-token">Forget token</button>
             </div>

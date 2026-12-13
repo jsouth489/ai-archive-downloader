@@ -81,15 +81,20 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/auth/token")
     def set_token(body: TokenIn):
-        app.state.tokens.set(body.token)
+        try:
+            app.state.tokens.set(body.token, remember=body.remember)
+        except OSError as exc:
+            app.state.tokens.set(body.token)
+            app.state.prereqs.invalidate()
+            raise HTTPException(500, f"The token is set for this session but could not be saved: {exc}") from exc
         app.state.prereqs.invalidate()
-        return {"token_set": app.state.tokens.is_set()}
+        return {"token_set": app.state.tokens.is_set(), "remembered": app.state.tokens.remembered()}
 
     @app.delete("/api/auth/token")
     def clear_token():
         app.state.tokens.clear()
         app.state.prereqs.invalidate()
-        return {"token_set": False}
+        return {"token_set": False, "remembered": False}
 
     @app.get("/api/prereqs")
     def prereqs():
