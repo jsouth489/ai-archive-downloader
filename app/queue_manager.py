@@ -969,7 +969,6 @@ class QueueManager:
                     speed_bps=0,
                 )
                 self._append_logs(item_id, [detail])
-                self._drop_from_queue(item_id)
                 self._notify_failed(item_id, detail, "checksum_error")
                 self._after_terminal()
                 self.state.save()
@@ -1025,7 +1024,6 @@ class QueueManager:
             detail = "The pickle scan found code that runs on load, and the policy blocks dangerous pickle files, so this download was not marked complete."
             self.state.update_record(item_id, status="failed", error=detail, policy_blocked="pickle", auto_retry=False, speed_bps=0)
             self._append_logs(item_id, [detail])
-            self._drop_from_queue(item_id)
             self._notify_failed(item_id, detail, "policy_pickle")
             self._after_terminal()
             return
@@ -1199,7 +1197,6 @@ class QueueManager:
             **extra,
         )
         self._append_logs(item_id, ["Completion was blocked because the files did not pass the check."])
-        self._drop_from_queue(item_id)
         self._notify_failed(item_id, detail, "checksum_" + kind)
         return "failed"
 

@@ -12,7 +12,7 @@ from app.main import ROOT, create_app
 from app.manifest import export_manifest, verify_manifest
 from app.notifications import desktop_argv, shutdown_argv
 from app.revisions import resolve_local_revision
-from tests.conftest import AUTH, make_config
+from tests.conftest import AUTH, git_args, make_config
 from tests.hub import Hub
 
 STUB = b"offline-ai-archive\n"
@@ -201,7 +201,7 @@ def test_git_checkout_and_docker_digest_stay_single_process(tmp_path):
     assert handle.poll().finished is False
     assert handle.poll().finished is True
     assert runner.calls[0]["argv"][:2] == ["git", "clone"]
-    assert runner.calls[1]["argv"][:3] == ["git", "-C", spec.dest]
+    assert git_args(runner.calls[1]["argv"])[:3] == ["git", "-C", spec.dest]
     assert runner.calls[1]["argv"][-1] == PIN
     image = DownloadSpec(item_id="d", method="docker", dest="/tmp/img.tar", is_file=True, label="img", docker_image="org/name:latest", revision="sha256:" + BAD)
     assert docker_pull_ref(image) == "org/name@sha256:" + BAD

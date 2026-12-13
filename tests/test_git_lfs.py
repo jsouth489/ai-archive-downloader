@@ -13,6 +13,7 @@ from app.downloaders import (
 )
 from app.installers import install_plan
 from app.throttle import RateLimiter
+from tests.conftest import git_args
 
 POINTER = LFS_POINTER_PREFIX + b"\noid sha256:" + b"a" * 64 + b"\nsize 1234\n"
 
@@ -57,7 +58,7 @@ def test_clone_then_lfs_pull_then_finished(tmp_path):
     handle = GitCheckoutHandle(_spec(dest), runner, {"GIT_LFS_SKIP_SMUDGE": "1"}, lfs_finder=lambda: "/usr/bin/git-lfs")
     progress = _run(handle)
     assert progress.finished and progress.record == {"lfs_status": "ok"}
-    argvs = [call["argv"] for call in runner.calls]
+    argvs = [git_args(call["argv"]) for call in runner.calls]
     assert argvs[0][:2] == ["git", "clone"]
     assert argvs[1][-2:] == ["lfs", "pull"] and argvs[1][:3] == ["git", "-C", str(dest)]
     assert all(call["env"].get("GIT_LFS_SKIP_SMUDGE") == "1" for call in runner.calls)
@@ -68,7 +69,8 @@ def test_pinned_clone_checks_out_before_the_lfs_pull(tmp_path):
     runner = TreeRunner(dest, {".gitattributes": b"*.bin filter=lfs\n", "model.bin": POINTER}, {"model.bin": b"real"})
     handle = GitCheckoutHandle(_spec(dest, "d" * 40), runner, {}, lfs_finder=lambda: "git-lfs")
     assert _run(handle).finished
-    steps = [call["argv"][3] if call["argv"][1] == "-C" else call["argv"][1] for call in runner.calls]
+    argvs = [git_args(call["argv"]) for call in runner.calls]
+    steps = [argv[3] if argv[1] == "-C" else argv[1] for argv in argvs]
     assert steps == ["clone", "checkout", "lfs"]
 
 
@@ -107,7 +109,7 @@ def test_an_existing_clone_pulls_fast_forward(tmp_path):
     runner = RecordingRunner()
     handle = GitCheckoutHandle(_spec(dest), runner, {}, lfs_finder=lambda: None)
     assert _run(handle).finished
-    assert runner.calls[0]["argv"][3:] == ["pull", "--ff-only"]
+    assert git_args(runner.calls[0]["argv"])[3:] == ["pull", "--ff-only"]
 
 
 def test_real_downloader_routes_every_git_item_through_the_lfs_aware_handle(tmp_path):

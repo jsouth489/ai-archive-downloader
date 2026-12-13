@@ -10,7 +10,7 @@ from app.disk import SystemDisk
 from app.downloaders import DownloadSpec, GitCheckoutHandle, RecordingRunner
 from app.main import create_app
 from app.state import StateStore
-from tests.conftest import make_config
+from tests.conftest import git_args, make_config
 from tests.test_v4 import BAD, STUB_SHA, _http_item, _release_fetch
 
 
@@ -211,7 +211,7 @@ def test_existing_clone_fetches_before_checkout(tmp_path):
     runner = RecordingRunner()
     spec = DownloadSpec(item_id="g", method="git", dest=str(dest), is_file=False, label="g", git_url="https://github.com/a/b.git", revision="d" * 40)
     handle = GitCheckoutHandle(spec, runner, {})
-    assert runner.calls[0]["argv"][3:5] == ["fetch", "--tags"]
+    assert git_args(runner.calls[0]["argv"])[3:5] == ["fetch", "--tags"]
     handle.poll()
     handle.poll()
     assert runner.calls[1]["argv"][3:5] == ["checkout", "--detach"]
