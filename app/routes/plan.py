@@ -18,6 +18,7 @@ class PlannerIn(BaseModel):
     tiers: list[str] = Field(default_factory=list, max_length=3)
     include_ids: list[str] = Field(default_factory=list, max_length=500)
     exclude_ids: list[str] = Field(default_factory=list, max_length=500)
+    exclude_tags: list[str] = Field(default_factory=list, max_length=20)
     free_gb: float | None = Field(default=None, ge=0, le=1_000_000)
     use_free_space: bool = False
     reserve_pct: float = Field(default=5, ge=0, le=50)
@@ -54,6 +55,7 @@ def _plan(app: FastAPI, body: PlannerIn) -> dict:
         goals=body.goals,
         include_ids=body.include_ids,
         exclude_ids=body.exclude_ids,
+        exclude_tags=body.exclude_tags,
         free_gb=free_gb,
         reserve_pct=body.reserve_pct,
         one_variant=body.one_variant,

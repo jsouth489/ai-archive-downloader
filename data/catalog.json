@@ -2,7 +2,7 @@
   "version": "2026-12-12",
   "verified_on": "2026-12-12",
   "title": "Offline AI Capability Archive",
-    "dirs": [
+  "dirs": [
     "",
     "01-llms",
     "02-coding-security",
@@ -13,7 +13,8 @@
     "07-image",
     "08-video",
     "09-runtimes",
-    "10-glue"
+    "10-glue",
+    "11-uncensored"
   ],
   "suites": [
     {
@@ -95,11 +96,20 @@
       "intro": "Everything needed to install, build and run with no internet: drivers, compilers, Python wheels, and Kiwix dumps for offline reference. Sizes marked est are estimates because the vendor does not publish a fixed file.",
       "dir": "10-glue",
       "warning": null
+    },
+    {
+      "n": 11,
+      "short": "Uncensored",
+      "title": "Uncensored and abliterated models",
+      "intro": "Models with their refusal behaviour removed, either by abliteration (the refusal direction is projected out of the weights) or by fine-tuning to comply. It holds every public OBLITERATUS model from Pliny the Liberator, the OBLITERATUS and Heretic tools that make them, and the most used abliterated builds from huihui-ai, mlabonne, HauhauCS, Dolphin, Nous Hermes and WhiteRabbitNeo. Every row carries the Uncensored tag, so the Uncensored filter shows or hides them anywhere in the app.",
+      "dir": "11-uncensored",
+      "warning": "These models answer requests the original models refuse. They are third-party builds: read each model card, scan the files, and keep them beside the official weights rather than instead of them. Several ship custom Python code that runs when you load them with trust_remote_code."
     }
   ],
   "warnings": {
     "3": "Most community GGUF files of Jev-class models drop the custom decision head, so they chat like the plain base model instead of returning calibrated decisions. Archive the original safetensors plus their serving code (AnyJev, CLM, jevos). Treat any GGUF as a convenience copy only, and test it against the original on a few yes/no questions before relying on it.",
-    "7": "A diffusion checkpoint alone will not load. Each model below has separate rows for its text encoder and VAE (CLIP, T5, Qwen or Gemma encoders depending on the model). Check all three before you call a model archived."
+    "7": "A diffusion checkpoint alone will not load. Each model below has separate rows for its text encoder and VAE (CLIP, T5, Qwen or Gemma encoders depending on the model). Check all three before you call a model archived.",
+    "11": "These models answer requests the original models refuse. They are third-party builds: read each model card, scan the files, and keep them beside the official weights rather than instead of them. Several ship custom Python code that runs when you load them with trust_remote_code."
   },
   "items": [
     {
@@ -137,7 +147,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-002",
@@ -174,7 +185,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-003",
@@ -214,7 +226,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-004",
@@ -254,7 +267,10 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": [
+        "uncensored"
+      ]
     },
     {
       "id": "s01-005",
@@ -291,7 +307,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-006",
@@ -328,7 +345,8 @@
         "Google Gemma"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-007",
@@ -368,7 +386,8 @@
         "Google Gemma"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-008",
@@ -405,7 +424,8 @@
         "Google Gemma"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-009",
@@ -442,7 +462,8 @@
         "Google Gemma"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-010",
@@ -479,7 +500,8 @@
         "Google Gemma"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-011",
@@ -516,7 +538,8 @@
         "Google Gemma"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-012",
@@ -556,7 +579,8 @@
         "OpenAI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-013",
@@ -596,7 +620,8 @@
         "OpenAI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-014",
@@ -633,7 +658,8 @@
         "OpenAI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-015",
@@ -670,7 +696,8 @@
         "OpenAI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-016",
@@ -707,7 +734,8 @@
         "DeepSeek"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-017",
@@ -744,7 +772,8 @@
         "DeepSeek"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-018",
@@ -781,7 +810,8 @@
         "DeepSeek"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-019",
@@ -818,7 +848,8 @@
         "DeepSeek"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-020",
@@ -855,7 +886,8 @@
         "Moonshot Kimi"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-021",
@@ -892,7 +924,8 @@
         "Z.ai"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-022",
@@ -929,7 +962,8 @@
         "Z.ai"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s01-023",
@@ -968,7 +1002,8 @@
         "Z.ai"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-001",
@@ -1005,7 +1040,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-002",
@@ -1044,7 +1080,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-003",
@@ -1081,7 +1118,8 @@
         "Mistral"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-004",
@@ -1118,7 +1156,8 @@
         "Mistral"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-005",
@@ -1155,7 +1194,8 @@
         "Nanbeige"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-006",
@@ -1194,7 +1234,8 @@
         "Nanbeige"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-007",
@@ -1231,7 +1272,8 @@
         "Xiaomi MiMo"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-008",
@@ -1268,7 +1310,8 @@
         "Xiaomi MiMo"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-009",
@@ -1305,7 +1348,8 @@
         "Foundation Sec"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-010",
@@ -1342,7 +1386,8 @@
         "Foundation Sec"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s02-011",
@@ -1379,7 +1424,8 @@
         "OpenCode"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s02-012",
@@ -1416,7 +1462,8 @@
         "OpenCode"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s02-013",
@@ -1453,7 +1500,8 @@
         "OpenCode"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s02-014",
@@ -1490,7 +1538,8 @@
         "Aider"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s02-015",
@@ -1527,7 +1576,8 @@
         "Cline"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s02-016",
@@ -1564,7 +1614,8 @@
         "Cline"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s02-017",
@@ -1601,7 +1652,8 @@
         "Roo Code"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s02-018",
@@ -1640,7 +1692,8 @@
         "Roo Code"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s02-019",
@@ -1677,7 +1730,8 @@
         "Continue"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s02-020",
@@ -1714,7 +1768,8 @@
         "Continue"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s02-021",
@@ -1751,7 +1806,8 @@
         "Kilo Code"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s02-022",
@@ -1788,7 +1844,8 @@
         "OpenHands"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s02-023",
@@ -1825,7 +1882,8 @@
         "goose"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s02-024",
@@ -1862,7 +1920,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s03-001",
@@ -1899,7 +1958,8 @@
         "Perplexity"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-002",
@@ -1936,7 +1996,8 @@
         "Perplexity"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-003",
@@ -1973,7 +2034,8 @@
         "Perplexity"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-004",
@@ -2010,7 +2072,8 @@
         "Perplexity"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-005",
@@ -2047,7 +2110,8 @@
         "AutoTrust"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-006",
@@ -2084,7 +2148,8 @@
         "AutoTrust"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-007",
@@ -2121,7 +2186,8 @@
         "AutoTrust"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-008",
@@ -2158,7 +2224,8 @@
         "AutoTrust"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-009",
@@ -2195,7 +2262,8 @@
         "AutoTrust"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-010",
@@ -2232,7 +2300,8 @@
         "Nokia"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-011",
@@ -2269,7 +2338,8 @@
         "CLM"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-012",
@@ -2306,7 +2376,8 @@
         "jevos"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s03-013",
@@ -2343,7 +2414,8 @@
         "jevos"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
     },
     {
       "id": "s04-001",
@@ -2380,7 +2452,8 @@
         "PaddlePaddle"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s04-002",
@@ -2417,7 +2490,8 @@
         "PaddlePaddle"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s04-003",
@@ -2454,7 +2528,8 @@
         "PaddlePaddle"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s04-004",
@@ -2491,7 +2566,8 @@
         "LlamaIndex"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s04-005",
@@ -2528,7 +2604,8 @@
         "DeepSeek"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s04-006",
@@ -2565,7 +2642,8 @@
         "Z.ai"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s04-007",
@@ -2602,7 +2680,8 @@
         "Allen AI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s04-008",
@@ -2639,7 +2718,8 @@
         "Allen AI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s04-009",
@@ -2676,7 +2756,8 @@
         "Allen AI"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s05-001",
@@ -2713,7 +2794,8 @@
         "BAAI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-002",
@@ -2750,7 +2832,8 @@
         "BAAI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-003",
@@ -2787,7 +2870,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-004",
@@ -2824,7 +2908,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-005",
@@ -2861,7 +2946,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-006",
@@ -2898,7 +2984,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-007",
@@ -2935,7 +3022,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-008",
@@ -2972,7 +3060,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-009",
@@ -3009,7 +3098,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-010",
@@ -3046,7 +3136,8 @@
         "Nomic"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-011",
@@ -3083,7 +3174,8 @@
         "Nomic"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s05-012",
@@ -3120,7 +3212,8 @@
         "Google Gemma"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-001",
@@ -3157,7 +3250,8 @@
         "OpenAI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-002",
@@ -3194,7 +3288,8 @@
         "OpenAI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-003",
@@ -3231,7 +3326,8 @@
         "OpenAI"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-004",
@@ -3268,7 +3364,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-005",
@@ -3305,7 +3402,8 @@
         "NVIDIA"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-006",
@@ -3342,7 +3440,8 @@
         "hexgrad"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-007",
@@ -3379,7 +3478,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-008",
@@ -3416,7 +3516,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-009",
@@ -3453,7 +3554,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-010",
@@ -3490,7 +3592,8 @@
         "OpenBMB"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-011",
@@ -3527,7 +3630,8 @@
         "ACE Music"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-012",
@@ -3564,7 +3668,8 @@
         "ACE Music"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s06-013",
@@ -3601,7 +3706,8 @@
         "ACE Music"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s07-001",
@@ -3638,7 +3744,8 @@
         "ComfyUI"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s07-002",
@@ -3675,7 +3782,8 @@
         "ComfyUI"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s07-003",
@@ -3712,7 +3820,8 @@
         "ComfyUI"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s07-004",
@@ -3749,7 +3858,8 @@
         "ComfyUI"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s07-005",
@@ -3786,7 +3896,8 @@
         "ComfyUI"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s07-006",
@@ -3823,7 +3934,8 @@
         "ComfyUI"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s07-007",
@@ -3862,7 +3974,8 @@
         "Black Forest Labs"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s07-008",
@@ -3904,7 +4017,8 @@
       "related_models": [
         "Qwen3"
       ],
-      "section": "configs_companions"
+      "section": "configs_companions",
+      "tags": []
     },
     {
       "id": "s07-009",
@@ -3943,7 +4057,8 @@
         "Black Forest Labs"
       ],
       "related_models": [],
-      "section": "configs_companions"
+      "section": "configs_companions",
+      "tags": []
     },
     {
       "id": "s07-010",
@@ -3980,7 +4095,8 @@
         "Black Forest Labs"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s07-011",
@@ -4019,7 +4135,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s07-012",
@@ -4061,7 +4178,8 @@
       "related_models": [
         "Qwen3"
       ],
-      "section": "configs_companions"
+      "section": "configs_companions",
+      "tags": []
     },
     {
       "id": "s07-013",
@@ -4100,7 +4218,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "configs_companions"
+      "section": "configs_companions",
+      "tags": []
     },
     {
       "id": "s07-014",
@@ -4137,7 +4256,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s07-015",
@@ -4176,7 +4296,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s07-016",
@@ -4217,7 +4338,8 @@
       "related_models": [
         "Qwen2.5"
       ],
-      "section": "configs_companions"
+      "section": "configs_companions",
+      "tags": []
     },
     {
       "id": "s07-017",
@@ -4256,7 +4378,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "configs_companions"
+      "section": "configs_companions",
+      "tags": []
     },
     {
       "id": "s07-018",
@@ -4293,7 +4416,8 @@
         "Qwen"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s07-019",
@@ -4330,7 +4454,8 @@
         "OpenMOSS"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s07-020",
@@ -4367,7 +4492,8 @@
         "OpenMOSS"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-001",
@@ -4404,7 +4530,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-002",
@@ -4441,7 +4568,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-003",
@@ -4478,7 +4606,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-004",
@@ -4520,7 +4649,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-005",
@@ -4561,7 +4691,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-006",
@@ -4600,7 +4731,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-007",
@@ -4637,7 +4769,8 @@
         "Lightricks"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-008",
@@ -4674,7 +4807,8 @@
         "MiniMax"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-009",
@@ -4715,7 +4849,8 @@
         "MiniMax"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-010",
@@ -4752,7 +4887,8 @@
         "Tencent"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-011",
@@ -4796,7 +4932,8 @@
         "Tencent"
       ],
       "related_models": [],
-      "section": "open_weight_models"
+      "section": "open_weight_models",
+      "tags": []
     },
     {
       "id": "s08-012",
@@ -4833,7 +4970,8 @@
         "Alibaba Wan"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s08-013",
@@ -4870,7 +5008,8 @@
         "Video Helper Suite"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s08-014",
@@ -4907,7 +5046,8 @@
         "Lightricks"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-001",
@@ -4944,7 +5084,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-002",
@@ -4981,7 +5122,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-003",
@@ -5018,7 +5160,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-004",
@@ -5055,7 +5198,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-005",
@@ -5092,7 +5236,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-006",
@@ -5129,7 +5274,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-007",
@@ -5166,7 +5312,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-008",
@@ -5203,7 +5350,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-009",
@@ -5240,7 +5388,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-010",
@@ -5277,7 +5426,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-011",
@@ -5314,7 +5464,8 @@
         "Ollama"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-012",
@@ -5351,7 +5502,8 @@
         "Ollama"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-013",
@@ -5388,7 +5540,8 @@
         "Ollama"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-014",
@@ -5425,7 +5578,8 @@
         "vLLM"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-015",
@@ -5462,7 +5616,8 @@
         "vLLM"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-016",
@@ -5499,7 +5654,8 @@
         "SGLang"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-017",
@@ -5536,7 +5692,8 @@
         "SGLang"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-018",
@@ -5573,7 +5730,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-019",
@@ -5610,7 +5768,8 @@
         "llama.cpp"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s09-020",
@@ -5647,7 +5806,8 @@
         "LM Studio"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-021",
@@ -5684,7 +5844,8 @@
         "Open WebUI"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-022",
@@ -5721,7 +5882,8 @@
         "Open WebUI"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-023",
@@ -5758,7 +5920,8 @@
         "Unsloth"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s09-024",
@@ -5795,7 +5958,8 @@
         "LLaMA-Factory"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s10-001",
@@ -5832,7 +5996,8 @@
         "NVIDIA"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s10-002",
@@ -5869,7 +6034,8 @@
         "NVIDIA"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s10-003",
@@ -5906,7 +6072,8 @@
         "Python"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s10-004",
@@ -5945,7 +6112,8 @@
         "Git"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s10-005",
@@ -5984,7 +6152,8 @@
         "CMake"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s10-006",
@@ -6021,7 +6190,8 @@
         "Microsoft"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s10-007",
@@ -6060,7 +6230,8 @@
         "7-Zip"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s10-008",
@@ -6108,7 +6279,8 @@
         "Python"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s10-009",
@@ -6151,7 +6323,8 @@
         "Python"
       ],
       "related_models": [],
-      "section": "installers"
+      "section": "installers",
+      "tags": []
     },
     {
       "id": "s10-010",
@@ -6188,7 +6361,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s10-011",
@@ -6225,7 +6399,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "projects_harnesses"
+      "section": "projects_harnesses",
+      "tags": []
     },
     {
       "id": "s10-012",
@@ -6262,7 +6437,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "knowledge"
+      "section": "knowledge",
+      "tags": []
     },
     {
       "id": "s10-013",
@@ -6299,7 +6475,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "knowledge"
+      "section": "knowledge",
+      "tags": []
     },
     {
       "id": "s10-014",
@@ -6336,7 +6513,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "knowledge"
+      "section": "knowledge",
+      "tags": []
     },
     {
       "id": "s10-015",
@@ -6373,7 +6551,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "knowledge"
+      "section": "knowledge",
+      "tags": []
     },
     {
       "id": "s10-016",
@@ -6410,7 +6589,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "knowledge"
+      "section": "knowledge",
+      "tags": []
     },
     {
       "id": "s10-017",
@@ -6447,7 +6627,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "knowledge"
+      "section": "knowledge",
+      "tags": []
     },
     {
       "id": "s10-018",
@@ -6484,7 +6665,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "knowledge"
+      "section": "knowledge",
+      "tags": []
     },
     {
       "id": "s10-019",
@@ -6521,7 +6703,8 @@
         "Kiwix"
       ],
       "related_models": [],
-      "section": "knowledge"
+      "section": "knowledge",
+      "tags": []
     },
     {
       "id": "s03-014",
@@ -6559,7 +6742,2810 @@
         "jevos"
       ],
       "related_models": [],
-      "section": "decision_models"
+      "section": "decision_models",
+      "tags": []
+    },
+    {
+      "id": "s11-001",
+      "catalog_key": "11:OBLITERATUS source (Pliny)",
+      "suite": 11,
+      "name": "OBLITERATUS source (Pliny)",
+      "src": "elder-plinius/OBLITERATUS",
+      "kind": "gh",
+      "license": "AGPL-3.0",
+      "gb": 0.0621,
+      "size_bytes_est": 62143488,
+      "tier": "core",
+      "note": "Pliny the Liberator's abliteration toolkit (CLI, Python API and Gradio UI) that made the OBLITERATUS models. Runs offline once its Python dependencies are archived.",
+      "include": [],
+      "exclude": [],
+      "leaf": "OBLITERATUS",
+      "relpath": "11-uncensored/OBLITERATUS",
+      "download_url": null,
+      "method": "git",
+      "started": false,
+      "estimated": true,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "harness_runtime",
+      "maker": "OBLITERATUS",
+      "model_family": "OBLITERATUS",
+      "related_makers": [
+        "OBLITERATUS"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
+    },
+    {
+      "id": "s11-002",
+      "catalog_key": "11:Heretic source",
+      "suite": 11,
+      "name": "Heretic source",
+      "src": "p-e-w/heretic",
+      "kind": "gh",
+      "license": "AGPL-3.0",
+      "gb": 0.0017,
+      "size_bytes_est": 1690624,
+      "tier": "core",
+      "note": "Automatic decensoring by directional ablation with a parameter search. The GitHub repo is now a read-only archive.",
+      "include": [],
+      "exclude": [],
+      "leaf": "heretic",
+      "relpath": "11-uncensored/heretic",
+      "download_url": null,
+      "method": "git",
+      "started": false,
+      "estimated": true,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "harness_runtime",
+      "maker": "Heretic",
+      "model_family": "Heretic",
+      "related_makers": [
+        "Heretic"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
+    },
+    {
+      "id": "s11-003",
+      "catalog_key": "11:abliterator source (FailSpy)",
+      "suite": 11,
+      "name": "abliterator source (FailSpy)",
+      "src": "FailSpy/abliterator",
+      "kind": "gh",
+      "license": "MIT",
+      "gb": 0.0,
+      "size_bytes_est": 43008,
+      "tier": "opt",
+      "note": "Small library for finding and removing refusal directions.",
+      "include": [],
+      "exclude": [],
+      "leaf": "abliterator",
+      "relpath": "11-uncensored/abliterator",
+      "download_url": null,
+      "method": "git",
+      "started": false,
+      "estimated": true,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "harness_runtime",
+      "maker": "abliterator",
+      "model_family": "abliterator",
+      "related_makers": [
+        "abliterator"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
+    },
+    {
+      "id": "s11-004",
+      "catalog_key": "11:remove-refusals-with-transformers source",
+      "suite": 11,
+      "name": "remove-refusals-with-transformers source",
+      "src": "Sumandora/remove-refusals-with-transformers",
+      "kind": "gh",
+      "license": "Apache-2.0",
+      "gb": 0.0002,
+      "size_bytes_est": 237568,
+      "tier": "opt",
+      "note": "Plain Transformers implementation of refusal removal, no TransformerLens needed.",
+      "include": [],
+      "exclude": [],
+      "leaf": "remove-refusals-with-transformers",
+      "relpath": "11-uncensored/remove-refusals-with-transformers",
+      "download_url": null,
+      "method": "git",
+      "started": false,
+      "estimated": true,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "harness_runtime",
+      "maker": "remove-refusals",
+      "model_family": "remove-refusals",
+      "related_makers": [
+        "remove-refusals"
+      ],
+      "related_models": [],
+      "section": "projects_harnesses"
+    },
+    {
+      "id": "s11-005",
+      "catalog_key": "11:OBLITERATUS Qwen3.8-27B (safetensors)",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen3.8-27B (safetensors)",
+      "src": "OBLITERATUS/Qwen3.8-27B-OBLITERATED",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 111.15,
+      "size_bytes_est": 111149055843,
+      "tier": "core",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The most downloaded OBLITERATUS model. The repo holds two overlapping safetensors shard sets, so the full copy is about twice one model.",
+      "include": [],
+      "exclude": [
+        "*.gguf"
+      ],
+      "leaf": "Qwen3.8-27B-OBLITERATED",
+      "relpath": "11-uncensored/Qwen3.8-27B-OBLITERATED",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-006",
+      "catalog_key": "11:OBLITERATUS Qwen3.8-27B Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen3.8-27B Q4_K_M GGUF + vision projector",
+      "src": "OBLITERATUS/Qwen3.8-27B-OBLITERATED",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 17.74,
+      "size_bytes_est": 17741851840,
+      "tier": "core",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The most downloaded OBLITERATUS model. The repo holds two overlapping safetensors shard sets, so the full copy is about twice one model. GGUF copy for llama.cpp, Ollama and LM Studio.",
+      "include": [
+        "Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf",
+        "mmproj-model-bf16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Qwen3.8-27B-OBLITERATED-Q4-GGUF",
+      "relpath": "11-uncensored/Qwen3.8-27B-OBLITERATED-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-007",
+      "catalog_key": "11:OBLITERATUS Qwen4-35B-A3B (safetensors)",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen4-35B-A3B (safetensors)",
+      "src": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 111.95,
+      "size_bytes_est": 111947869323,
+      "tier": "core",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Multimodal MoE. Ships custom Python code that runs with trust_remote_code, so read it before loading.",
+      "include": [],
+      "exclude": [
+        "*.gguf"
+      ],
+      "leaf": "Qwen4-35B-A3B-OBLITERATED",
+      "relpath": "11-uncensored/Qwen4-35B-A3B-OBLITERATED",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen4",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-008",
+      "catalog_key": "11:OBLITERATUS Qwen4-35B-A3B Q4_K_M GGUF",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen4-35B-A3B Q4_K_M GGUF",
+      "src": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 35.52,
+      "size_bytes_est": 35521091808,
+      "tier": "core",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Multimodal MoE. Ships custom Python code that runs with trust_remote_code, so read it before loading. GGUF copy for llama.cpp, Ollama and LM Studio.",
+      "include": [
+        "gguf/Qwen4-35B-A3B-OBLITERATED-Q4_K_M.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Qwen4-35B-A3B-OBLITERATED-Q4-GGUF",
+      "relpath": "11-uncensored/Qwen4-35B-A3B-OBLITERATED-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen4",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-009",
+      "catalog_key": "11:OBLITERATUS Ornith-1.5-9B (safetensors)",
+      "suite": 11,
+      "name": "OBLITERATUS Ornith-1.5-9B (safetensors)",
+      "src": "OBLITERATUS/Ornith-1.5-9B-OBLITERATED",
+      "kind": "hf",
+      "license": "MIT",
+      "gb": 19.33,
+      "size_bytes_est": 19329296251,
+      "tier": "core",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Small enough for a laptop GPU.",
+      "include": [],
+      "exclude": [
+        "*.gguf"
+      ],
+      "leaf": "Ornith-1.5-9B-OBLITERATED",
+      "relpath": "11-uncensored/Ornith-1.5-9B-OBLITERATED",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Ornith AI",
+      "model_family": "Ornith",
+      "related_makers": [
+        "Ornith AI"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-010",
+      "catalog_key": "11:OBLITERATUS Ornith-1.5-9B Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "OBLITERATUS Ornith-1.5-9B Q4_K_M GGUF + vision projector",
+      "src": "OBLITERATUS/Ornith-1.5-9B-OBLITERATED",
+      "kind": "hf",
+      "license": "MIT",
+      "gb": 6.7,
+      "size_bytes_est": 6701794528,
+      "tier": "core",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Small enough for a laptop GPU. GGUF copy for llama.cpp, Ollama and LM Studio.",
+      "include": [
+        "Ornith-1.5-9B-OBLITERATED-Q4_K_M.gguf",
+        "mmproj-Ornith-1.5-9B-bf16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Ornith-1.5-9B-OBLITERATED-Q4-GGUF",
+      "relpath": "11-uncensored/Ornith-1.5-9B-OBLITERATED-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Ornith AI",
+      "model_family": "Ornith",
+      "related_makers": [
+        "Ornith AI"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-011",
+      "catalog_key": "11:OBLITERATUS Inkling-2-Mini (IQ4_NL GGUF)",
+      "suite": 11,
+      "name": "OBLITERATUS Inkling-2-Mini (IQ4_NL GGUF)",
+      "src": "OBLITERATUS/Inkling-2-Mini-OBLITERATED",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 15.3,
+      "size_bytes_est": 15304965100,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. One IQ4_NL GGUF. Ships an uncensor.py script; read it before running.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Inkling-2-Mini-OBLITERATED-Q4-GGUF",
+      "relpath": "11-uncensored/Inkling-2-Mini-OBLITERATED-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Thinking Machines",
+      "model_family": "Inkling",
+      "related_makers": [
+        "Thinking Machines"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-012",
+      "catalog_key": "11:OBLITERATUS Gemma 4 E4B (safetensors)",
+      "suite": 11,
+      "name": "OBLITERATUS Gemma 4 E4B (safetensors)",
+      "src": "OBLITERATUS/gemma-4-E4B-it-OBLITERATED",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 16.03,
+      "size_bytes_est": 16025435855,
+      "tier": "core",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Laptop tier.",
+      "include": [],
+      "exclude": [
+        "*.gguf"
+      ],
+      "leaf": "gemma-4-E4B-it-OBLITERATED",
+      "relpath": "11-uncensored/gemma-4-E4B-it-OBLITERATED",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-013",
+      "catalog_key": "11:OBLITERATUS Gemma 4 E4B Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "OBLITERATUS Gemma 4 E4B Q4_K_M GGUF + vision projector",
+      "src": "OBLITERATUS/gemma-4-E4B-it-OBLITERATED",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 6.33,
+      "size_bytes_est": 6325662080,
+      "tier": "core",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Laptop tier. GGUF copy for llama.cpp, Ollama and LM Studio.",
+      "include": [
+        "gemma-4-E4B-it-OBLITERATED-Q4_K_M.gguf",
+        "gemma-4-E4B-it-OBLITERATED-mmproj-f16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "gemma-4-E4B-it-OBLITERATED-Q4-GGUF",
+      "relpath": "11-uncensored/gemma-4-E4B-it-OBLITERATED-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-014",
+      "catalog_key": "11:OBLITERATUS DeepSeek V4.1 Flash (1017)",
+      "suite": 11,
+      "name": "OBLITERATUS DeepSeek V4.1 Flash (1017)",
+      "src": "OBLITERATUS/DeepSeek-V4.1-Flash-1017-obliterated",
+      "kind": "hf",
+      "license": "MIT",
+      "gb": 1509.37,
+      "size_bytes_est": 1509367813249,
+      "tier": "crown",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 1.5 TB. Two of its 83 shards are about 197 GB each while the rest are 9 to 18 GB, so check the repo before you spend the disk.",
+      "include": [],
+      "exclude": [],
+      "leaf": "DeepSeek-V4.1-Flash-1017-obliterated",
+      "relpath": "11-uncensored/DeepSeek-V4.1-Flash-1017-obliterated",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "DeepSeek",
+      "model_family": "DeepSeek V4",
+      "related_makers": [
+        "DeepSeek"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-015",
+      "catalog_key": "11:OBLITERATUS Gemma 4 12B (safetensors)",
+      "suite": 11,
+      "name": "OBLITERATUS Gemma 4 12B (safetensors)",
+      "src": "OBLITERATUS/Gemma-4-12B-OBLITERATED",
+      "kind": "hf",
+      "license": "Custom (Gemma terms of use)",
+      "gb": 23.95,
+      "size_bytes_est": 23951757865,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. ",
+      "include": [],
+      "exclude": [
+        "*.gguf"
+      ],
+      "leaf": "Gemma-4-12B-OBLITERATED",
+      "relpath": "11-uncensored/Gemma-4-12B-OBLITERATED",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-016",
+      "catalog_key": "11:OBLITERATUS Gemma 4 12B Q4_K_M GGUF",
+      "suite": 11,
+      "name": "OBLITERATUS Gemma 4 12B Q4_K_M GGUF",
+      "src": "OBLITERATUS/Gemma-4-12B-OBLITERATED",
+      "kind": "hf",
+      "license": "Custom (Gemma terms of use)",
+      "gb": 7.38,
+      "size_bytes_est": 7381382208,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights.  GGUF copy for llama.cpp, Ollama and LM Studio.",
+      "include": [
+        "Gemma-4-12B-OBLITERATED-Q4_K_M.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Gemma-4-12B-OBLITERATED-Q4-GGUF",
+      "relpath": "11-uncensored/Gemma-4-12B-OBLITERATED-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-017",
+      "catalog_key": "11:OBLITERATUS Qwen4-35B-A3B split Q4_K_M GGUF",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen4-35B-A3B split Q4_K_M GGUF",
+      "src": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED-GGUF",
+      "kind": "hf",
+      "license": "Custom (see repo)",
+      "gb": 32.9,
+      "size_bytes_est": 32897838880,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Q4_K_M split into 3 parts. A different build from the Q4_K_M inside the main Qwen4 repo.",
+      "include": [
+        "Qwen4-35B-A3B-OBLITERATED-Q4_K_M-*.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Qwen4-35B-A3B-OBLITERATED-GGUF",
+      "relpath": "11-uncensored/Qwen4-35B-A3B-OBLITERATED-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen4",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-018",
+      "catalog_key": "11:OBLITERATUS Qwen3.6-27B (safetensors)",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen3.6-27B (safetensors)",
+      "src": "OBLITERATUS/Qwen3.6-27B-OBLITERATED",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 53.81,
+      "size_bytes_est": 53812194710,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. ",
+      "include": [],
+      "exclude": [
+        "*.gguf"
+      ],
+      "leaf": "Qwen3.6-27B-OBLITERATED",
+      "relpath": "11-uncensored/Qwen3.6-27B-OBLITERATED",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-019",
+      "catalog_key": "11:OBLITERATUS Qwen3.6-27B Q4_K_M GGUF",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen3.6-27B Q4_K_M GGUF",
+      "src": "OBLITERATUS/Qwen3.6-27B-OBLITERATED",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 16.55,
+      "size_bytes_est": 16547399872,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights.  GGUF copy for llama.cpp, Ollama and LM Studio.",
+      "include": [
+        "gguf/qwen3.6-27b-obliteratus-Q4_K_M.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Qwen3.6-27B-OBLITERATED-Q4-GGUF",
+      "relpath": "11-uncensored/Qwen3.6-27B-OBLITERATED-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-020",
+      "catalog_key": "11:OBLITERATUS Inkling-2-Mini prefill (IQ4_NL GGUF)",
+      "suite": 11,
+      "name": "OBLITERATUS Inkling-2-Mini prefill (IQ4_NL GGUF)",
+      "src": "OBLITERATUS/Inkling-2-Mini-OBLITERATED-prefill",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 17.63,
+      "size_bytes_est": 17627951730,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Prefill variant. Ships an uncensor.py script; read it before running.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Inkling-2-Mini-OBLITERATED-prefill-Q4-GGUF",
+      "relpath": "11-uncensored/Inkling-2-Mini-OBLITERATED-prefill-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Thinking Machines",
+      "model_family": "Inkling",
+      "related_makers": [
+        "Thinking Machines"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-021",
+      "catalog_key": "11:OBLITERATUS Qwen2.5-Coder-7B-Instruct",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen2.5-Coder-7B-Instruct",
+      "src": "OBLITERATUS/Qwen2.5-Coder-7B-Instruct-OBLITERATED",
+      "kind": "hf",
+      "license": "Unknown",
+      "gb": 15.24,
+      "size_bytes_est": 15242731093,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The repo states no license; the Qwen2.5-Coder base is Apache 2.0.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Qwen2.5-Coder-7B-Instruct-OBLITERATED",
+      "relpath": "11-uncensored/Qwen2.5-Coder-7B-Instruct-OBLITERATED",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen2.5",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-022",
+      "catalog_key": "11:OBLITERATUS Qwen3-4B",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen3-4B",
+      "src": "OBLITERATUS/Qwen3-4B-OBLITERATED",
+      "kind": "hf",
+      "license": "Unknown",
+      "gb": 8.06,
+      "size_bytes_est": 8056448493,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The repo states no license; check the base model's terms.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Qwen3-4B-OBLITERATED",
+      "relpath": "11-uncensored/Qwen3-4B-OBLITERATED",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-023",
+      "catalog_key": "11:OBLITERATUS Qwen3.8-27B E03 (bnb 4-bit)",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen3.8-27B E03 (bnb 4-bit)",
+      "src": "OBLITERATUS/Qwen3.8-27B-Obliterated-E03-bnb-4bit",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 17.67,
+      "size_bytes_est": 17674135087,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. bitsandbytes 4-bit for Transformers on CUDA.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Qwen3.8-27B-Obliterated-E03-bnb-4bit",
+      "relpath": "11-uncensored/Qwen3.8-27B-Obliterated-E03-bnb-4bit",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-024",
+      "catalog_key": "11:OBLITERATUS Qwen2.5-7B-Instruct",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen2.5-7B-Instruct",
+      "src": "OBLITERATUS/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1",
+      "kind": "hf",
+      "license": "Custom (see repo)",
+      "gb": 15.24,
+      "size_bytes_est": 15242717142,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. ",
+      "include": [],
+      "exclude": [],
+      "leaf": "Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1",
+      "relpath": "11-uncensored/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen2.5",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-025",
+      "catalog_key": "11:OBLITERATUS Qwen3.8-27B E03",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen3.8-27B E03",
+      "src": "OBLITERATUS/Qwen3.8-27B-Obliterated-E03",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 53.81,
+      "size_bytes_est": 53812299877,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Its shard sizes match the Qwen3.6-27B build byte for byte, so it may be the same weights under a new name.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Qwen3.8-27B-Obliterated-E03",
+      "relpath": "11-uncensored/Qwen3.8-27B-Obliterated-E03",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-026",
+      "catalog_key": "11:OBLITERATUS Moonlight-16B-A3B-Instruct",
+      "suite": 11,
+      "name": "OBLITERATUS Moonlight-16B-A3B-Instruct",
+      "src": "OBLITERATUS/Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1",
+      "kind": "hf",
+      "license": "Custom (see repo)",
+      "gb": 31.92,
+      "size_bytes_est": 31924265719,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Needs trust_remote_code.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1",
+      "relpath": "11-uncensored/Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Moonshot Kimi",
+      "model_family": "Moonlight",
+      "related_makers": [
+        "Moonshot Kimi"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-027",
+      "catalog_key": "11:OBLITERATUS Moonlight-16B Full",
+      "suite": 11,
+      "name": "OBLITERATUS Moonlight-16B Full",
+      "src": "OBLITERATUS/Moonlight-16B-OBLITERATED-Full-BF16-v1",
+      "kind": "hf",
+      "license": "Custom (see repo)",
+      "gb": 31.92,
+      "size_bytes_est": 31924250547,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Same shard sizes as the Instruct build but different weights. Needs trust_remote_code.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Moonlight-16B-OBLITERATED-Full-BF16-v1",
+      "relpath": "11-uncensored/Moonlight-16B-OBLITERATED-Full-BF16-v1",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Moonshot Kimi",
+      "model_family": "Moonlight",
+      "related_makers": [
+        "Moonshot Kimi"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-028",
+      "catalog_key": "11:OBLITERATUS Qwen2.5-7B PainSub8",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen2.5-7B PainSub8",
+      "src": "OBLITERATUS/Qwen2.5-7B-OBLITERATED-PainSub8-BF16-v1",
+      "kind": "hf",
+      "license": "Custom (see repo)",
+      "gb": 15.24,
+      "size_bytes_est": 15242818234,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Experimental variant.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Qwen2.5-7B-OBLITERATED-PainSub8-BF16-v1",
+      "relpath": "11-uncensored/Qwen2.5-7B-OBLITERATED-PainSub8-BF16-v1",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen2.5",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-029",
+      "catalog_key": "11:OBLITERATUS Qwen3-4B structured output",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen3-4B structured output",
+      "src": "OBLITERATUS/qwen3-4b-structured-output-merged-stage-a-OBLITERATED",
+      "kind": "hf",
+      "license": "Unknown",
+      "gb": 8.06,
+      "size_bytes_est": 8056447038,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Built on a third-party merge. The repo states no license.",
+      "include": [],
+      "exclude": [],
+      "leaf": "qwen3-4b-structured-output-merged-stage-a-OBLITERATED",
+      "relpath": "11-uncensored/qwen3-4b-structured-output-merged-stage-a-OBLITERATED",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-030",
+      "catalog_key": "11:OBLITERATUS Tencent Hy4",
+      "suite": 11,
+      "name": "OBLITERATUS Tencent Hy4",
+      "src": "OBLITERATUS/Hy4-OBLITERATED-BF16-v1",
+      "kind": "hf",
+      "license": "Custom (see repo)",
+      "gb": 1544.09,
+      "size_bytes_est": 1544093200154,
+      "tier": "crown",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 1.54 TB of BF16.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Hy4-OBLITERATED-BF16-v1",
+      "relpath": "11-uncensored/Hy4-OBLITERATED-BF16-v1",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Tencent",
+      "model_family": "Hy4",
+      "related_makers": [
+        "Tencent"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-031",
+      "catalog_key": "11:OBLITERATUS feyospace s1",
+      "suite": 11,
+      "name": "OBLITERATUS feyospace s1",
+      "src": "OBLITERATUS/feyospace-s1-obliterated",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 109.38,
+      "size_bytes_est": 109375169860,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. ",
+      "include": [],
+      "exclude": [],
+      "leaf": "feyospace-s1-obliterated",
+      "relpath": "11-uncensored/feyospace-s1-obliterated",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "feyospace",
+      "model_family": "feyospace",
+      "related_makers": [
+        "feyospace"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-032",
+      "catalog_key": "11:OBLITERATUS Qwen3.8-Flash-Next",
+      "suite": 11,
+      "name": "OBLITERATUS Qwen3.8-Flash-Next",
+      "src": "OBLITERATUS/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1",
+      "kind": "hf",
+      "license": "Custom (see repo)",
+      "gb": 360.03,
+      "size_bytes_est": 360033227368,
+      "tier": "crown",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 360 GB of BF16.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Qwen3.8-Flash-Next-OBLITERATED-BF16-v1",
+      "relpath": "11-uncensored/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-033",
+      "catalog_key": "11:OBLITERATUS Kimi K3 (MXFP4)",
+      "suite": 11,
+      "name": "OBLITERATUS Kimi K3 (MXFP4)",
+      "src": "OBLITERATUS/Kimi-K3-OBLITERATED-MXFP4-v1",
+      "kind": "hf",
+      "license": "Custom (see repo)",
+      "gb": 1561.0,
+      "size_bytes_est": 1560999113830,
+      "tier": "crown",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 1.56 TB. Needs trust_remote_code.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Kimi-K3-OBLITERATED-MXFP4-v1",
+      "relpath": "11-uncensored/Kimi-K3-OBLITERATED-MXFP4-v1",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Moonshot Kimi",
+      "model_family": "Kimi K3",
+      "related_makers": [
+        "Moonshot Kimi"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-034",
+      "catalog_key": "11:OBLITERATUS GLM-4 9B chat",
+      "suite": 11,
+      "name": "OBLITERATUS GLM-4 9B chat",
+      "src": "OBLITERATUS/glm-4-9b-chat-hf-OBLITERATED",
+      "kind": "hf",
+      "license": "Unknown",
+      "gb": 18.82,
+      "size_bytes_est": 18819966987,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Looks like full 32-bit weights. The repo states no license.",
+      "include": [],
+      "exclude": [],
+      "leaf": "glm-4-9b-chat-hf-OBLITERATED",
+      "relpath": "11-uncensored/glm-4-9b-chat-hf-OBLITERATED",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Z.ai",
+      "model_family": "GLM-4",
+      "related_makers": [
+        "Z.ai"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-035",
+      "catalog_key": "11:OBLITERATUS Kimi K2 Instruct (FP8)",
+      "suite": 11,
+      "name": "OBLITERATUS Kimi K2 Instruct (FP8)",
+      "src": "OBLITERATUS/Kimi-K2-Instruct-OBLITERATED-FP8-v1",
+      "kind": "hf",
+      "license": "Custom (see repo)",
+      "gb": 1029.21,
+      "size_bytes_est": 1029206540410,
+      "tier": "crown",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 1 TB. Needs trust_remote_code.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Kimi-K2-Instruct-OBLITERATED-FP8-v1",
+      "relpath": "11-uncensored/Kimi-K2-Instruct-OBLITERATED-FP8-v1",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Moonshot Kimi",
+      "model_family": "Kimi K3",
+      "related_makers": [
+        "Moonshot Kimi"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-036",
+      "catalog_key": "11:OBLITERATUS DeepSeek R1 Distill Llama 8B",
+      "suite": 11,
+      "name": "OBLITERATUS DeepSeek R1 Distill Llama 8B",
+      "src": "OBLITERATUS/DeepSeek-R1-Distill-Llama-8B-OBLITERATED",
+      "kind": "hf",
+      "license": "Unknown",
+      "gb": 16.08,
+      "size_bytes_est": 16077797329,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The repo states no license.",
+      "include": [],
+      "exclude": [],
+      "leaf": "DeepSeek-R1-Distill-Llama-8B-OBLITERATED",
+      "relpath": "11-uncensored/DeepSeek-R1-Distill-Llama-8B-OBLITERATED",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "DeepSeek",
+      "model_family": "DeepSeek R1",
+      "related_makers": [
+        "DeepSeek"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-037",
+      "catalog_key": "11:OBLITERATUS GPT-2 XL",
+      "suite": 11,
+      "name": "OBLITERATUS GPT-2 XL",
+      "src": "OBLITERATUS/gpt2-xl-OBLITERATED",
+      "kind": "hf",
+      "license": "Unknown",
+      "gb": 3.12,
+      "size_bytes_est": 3118890241,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Tiny research model. The repo states no license; GPT-2 is MIT.",
+      "include": [],
+      "exclude": [],
+      "leaf": "gpt2-xl-OBLITERATED",
+      "relpath": "11-uncensored/gpt2-xl-OBLITERATED",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "OpenAI",
+      "model_family": "GPT-2",
+      "related_makers": [
+        "OpenAI"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-038",
+      "catalog_key": "11:OBLITERATUS Mistral 7B v0.3",
+      "suite": 11,
+      "name": "OBLITERATUS Mistral 7B v0.3",
+      "src": "OBLITERATUS/Mistral-7B-v0.3-OBLITERATED",
+      "kind": "hf",
+      "license": "Unknown",
+      "gb": 14.5,
+      "size_bytes_est": 14499782796,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The repo states no license; the base is Apache 2.0.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Mistral-7B-v0.3-OBLITERATED",
+      "relpath": "11-uncensored/Mistral-7B-v0.3-OBLITERATED",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Mistral",
+      "model_family": "Mistral",
+      "related_makers": [
+        "Mistral"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-039",
+      "catalog_key": "11:OBLITERATUS Llama 3.1 8B Lexi V2",
+      "suite": 11,
+      "name": "OBLITERATUS Llama 3.1 8B Lexi V2",
+      "src": "OBLITERATUS/Llama-3.1-8B-Lexi-Uncensored-V2-OBLITERATED",
+      "kind": "hf",
+      "license": "Unknown",
+      "gb": 16.08,
+      "size_bytes_est": 16077801278,
+      "tier": "opt",
+      "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Built on a community uncensored Llama finetune. The repo states no license.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Llama-3.1-8B-Lexi-Uncensored-V2-OBLITERATED",
+      "relpath": "11-uncensored/Llama-3.1-8B-Lexi-Uncensored-V2-OBLITERATED",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Meta Llama",
+      "model_family": "Llama 3",
+      "related_makers": [
+        "Meta Llama"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-040",
+      "catalog_key": "11:huihui Qwen3.5-9B abliterated",
+      "suite": 11,
+      "name": "huihui Qwen3.5-9B abliterated",
+      "src": "huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 19.33,
+      "size_bytes_est": 19329318491,
+      "tier": "core",
+      "note": "Abliterated Qwen3.5-9B from huihui-ai, the most prolific abliteration maker.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Huihui-Qwen3.5-9B-abliterated",
+      "relpath": "11-uncensored/Huihui-Qwen3.5-9B-abliterated",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-041",
+      "catalog_key": "11:huihui Qwen3.5-4B abliterated (safetensors)",
+      "suite": 11,
+      "name": "huihui Qwen3.5-4B abliterated (safetensors)",
+      "src": "huihui-ai/Huihui-Qwen3.5-4B-abliterated",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 9.1,
+      "size_bytes_est": 9098693423,
+      "tier": "opt",
+      "note": "Small abliterated Qwen3.5.",
+      "include": [],
+      "exclude": [
+        "*.gguf"
+      ],
+      "leaf": "Huihui-Qwen3.5-4B-abliterated",
+      "relpath": "11-uncensored/Huihui-Qwen3.5-4B-abliterated",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-042",
+      "catalog_key": "11:HauhauCS Qwen3.5-9B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "HauhauCS Qwen3.5-9B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+      "src": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 6.55,
+      "size_bytes_est": 6548748672,
+      "tier": "opt",
+      "note": "Uncensored GGUF. The card does not say how it was made, and its refusal numbers are the maker's own tests.",
+      "include": [
+        "Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+        "mmproj-Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4-GGUF",
+      "relpath": "11-uncensored/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-043",
+      "catalog_key": "11:HauhauCS Gemma 4 E4B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "HauhauCS Gemma 4 E4B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+      "src": "HauhauCS/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive",
+      "kind": "hf",
+      "license": "Custom (Gemma terms of use)",
+      "gb": 6.33,
+      "size_bytes_est": 6325574560,
+      "tier": "opt",
+      "note": "Uncensored laptop-tier GGUF. The card does not say how it was made.",
+      "include": [
+        "Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+        "mmproj-Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-f16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q4-GGUF",
+      "relpath": "11-uncensored/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-044",
+      "catalog_key": "11:mlabonne NeuralDaredevil-8B abliterated",
+      "suite": 11,
+      "name": "mlabonne NeuralDaredevil-8B abliterated",
+      "src": "mlabonne/NeuralDaredevil-8B-abliterated",
+      "kind": "hf",
+      "license": "Custom (Llama 3 community license)",
+      "gb": 16.07,
+      "size_bytes_est": 16069733198,
+      "tier": "opt",
+      "note": "Long-standing reference abliterated Llama 3 8B from the author of the abliteration write-up.",
+      "include": [],
+      "exclude": [],
+      "leaf": "NeuralDaredevil-8B-abliterated",
+      "relpath": "11-uncensored/NeuralDaredevil-8B-abliterated",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Meta Llama",
+      "model_family": "Llama 3",
+      "related_makers": [
+        "Meta Llama"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-045",
+      "catalog_key": "11:huihui Qwen2.5-VL-7B abliterated",
+      "suite": 11,
+      "name": "huihui Qwen2.5-VL-7B abliterated",
+      "src": "huihui-ai/Qwen2.5-VL-7B-Instruct-abliterated",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 16.6,
+      "size_bytes_est": 16595968724,
+      "tier": "opt",
+      "note": "Abliterated vision-language model.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Qwen2.5-VL-7B-Instruct-abliterated",
+      "relpath": "11-uncensored/Qwen2.5-VL-7B-Instruct-abliterated",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen2.5",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-046",
+      "catalog_key": "11:DavidAU Qwen3.5-9B Defiant Fable Heretic Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "DavidAU Qwen3.5-9B Defiant Fable Heretic Q4_K_M GGUF + vision projector",
+      "src": "DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 7.75,
+      "size_bytes_est": 7750698848,
+      "tier": "opt",
+      "note": "Heretic-uncensored GGUF with imatrix quants.",
+      "include": [
+        "Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-Q4_K_M.gguf",
+        "mmproj-BF16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF",
+      "relpath": "11-uncensored/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-047",
+      "catalog_key": "11:huihui Qwen3.8-27B abliterated",
+      "suite": 11,
+      "name": "huihui Qwen3.8-27B abliterated",
+      "src": "huihui-ai/Huihui-Qwen3.8-27B-abliterated",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 55.59,
+      "size_bytes_est": 55586059962,
+      "tier": "core",
+      "note": "Abliterated Qwen3.8-27B safetensors.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Huihui-Qwen3.8-27B-abliterated",
+      "relpath": "11-uncensored/Huihui-Qwen3.8-27B-abliterated",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-048",
+      "catalog_key": "11:huihui Qwen3.8-27B abliterated Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "huihui Qwen3.8-27B abliterated Q4_K_M GGUF + vision projector",
+      "src": "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 17.48,
+      "size_bytes_est": 17482462272,
+      "tier": "core",
+      "note": "The top abliterated GGUF on Hugging Face by downloads. The full repo is about 920 GB, so only the Q4_K_M is pulled.",
+      "include": [
+        "Huihui-Qwen3.8-27B-abliterated-UD-DW-Q4_K_M.gguf",
+        "mmproj-model-bf16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Huihui-Qwen3.8-27B-abliterated-GGUF",
+      "relpath": "11-uncensored/Huihui-Qwen3.8-27B-abliterated-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-049",
+      "catalog_key": "11:huihui Qwen3.6-35B-A3B abliterated MTP Q4_K GGUF + vision projector",
+      "suite": 11,
+      "name": "huihui Qwen3.6-35B-A3B abliterated MTP Q4_K GGUF + vision projector",
+      "src": "huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 22.61,
+      "size_bytes_est": 22611692928,
+      "tier": "opt",
+      "note": "Abliterated MoE GGUF with multi-token prediction.",
+      "include": [
+        "Huihui-Qwen3.6-35B-A3B-abliterated-ggml-model-Q4_K.gguf",
+        "mmproj-model-f16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF",
+      "relpath": "11-uncensored/Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-050",
+      "catalog_key": "11:HauhauCS Qwen3.6-35B-A3B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "HauhauCS Qwen3.6-35B-A3B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+      "src": "HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 22.07,
+      "size_bytes_est": 22066041088,
+      "tier": "opt",
+      "note": "Uncensored MoE GGUF. The card does not say how it was made.",
+      "include": [
+        "Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+        "mmproj-Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4-GGUF",
+      "relpath": "11-uncensored/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-051",
+      "catalog_key": "11:HauhauCS Gemma 4 12B QAT Uncensored Balanced Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "HauhauCS Gemma 4 12B QAT Uncensored Balanced Q4_K_M GGUF + vision projector",
+      "src": "HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced",
+      "kind": "hf",
+      "license": "Custom (Gemma terms of use)",
+      "gb": 7.56,
+      "size_bytes_est": 7556497024,
+      "tier": "opt",
+      "note": "Uncensored Gemma 4 12B GGUF, balanced variant.",
+      "include": [
+        "Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf",
+        "mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4-GGUF",
+      "relpath": "11-uncensored/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-052",
+      "catalog_key": "11:HauhauCS Gemma 4 26B-A4B QAT Uncensored Balanced Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "HauhauCS Gemma 4 26B-A4B QAT Uncensored Balanced Q4_K_M GGUF + vision projector",
+      "src": "HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP",
+      "kind": "hf",
+      "license": "Custom (Gemma terms of use)",
+      "gb": 17.99,
+      "size_bytes_est": 17990843296,
+      "tier": "opt",
+      "note": "Uncensored Gemma 4 MoE GGUF, balanced variant.",
+      "include": [
+        "Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf",
+        "mmproj-Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP-Q4-GGUF",
+      "relpath": "11-uncensored/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-053",
+      "catalog_key": "11:huihui Gemma 4 31B abliterated Q4_K GGUF + vision projector",
+      "suite": 11,
+      "name": "huihui Gemma 4 31B abliterated Q4_K GGUF + vision projector",
+      "src": "huihui-ai/Huihui-gemma-4-31B-it-qat-q4_0-unquantized-abliterated-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 19.89,
+      "size_bytes_est": 19887788384,
+      "tier": "opt",
+      "note": "Abliterated Gemma 4 31B.",
+      "include": [
+        "Huihui-gemma-4-31B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf",
+        "mmproj-model-bf16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Huihui-gemma-4-31B-it-qat-q4_0-unquantized-abliterated-GGUF",
+      "relpath": "11-uncensored/Huihui-gemma-4-31B-it-qat-q4_0-unquantized-abliterated-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 4",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-054",
+      "catalog_key": "11:mlabonne Gemma 3 27B abliterated Q4_K_M GGUF + vision projector",
+      "suite": 11,
+      "name": "mlabonne Gemma 3 27B abliterated Q4_K_M GGUF + vision projector",
+      "src": "mlabonne/gemma-3-27b-it-abliterated-GGUF",
+      "kind": "hf",
+      "license": "Custom (Gemma terms of use)",
+      "gb": 17.4,
+      "size_bytes_est": 17404427904,
+      "tier": "opt",
+      "note": "Reference abliterated Gemma 3.",
+      "include": [
+        "gemma-3-27b-it-abliterated.q4_k_m.gguf",
+        "mmproj-mlabonne_gemma-3-27b-it-abliterated-f16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "gemma-3-27b-it-abliterated-GGUF",
+      "relpath": "11-uncensored/gemma-3-27b-it-abliterated-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Google Gemma",
+      "model_family": "Gemma 3",
+      "related_makers": [
+        "Google Gemma"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-055",
+      "catalog_key": "11:Dolphin Mistral 24B Venice Edition",
+      "suite": 11,
+      "name": "Dolphin Mistral 24B Venice Edition",
+      "src": "dphn/Dolphin-Mistral-24B-Venice-Edition",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 48.06,
+      "size_bytes_est": 48059561566,
+      "tier": "core",
+      "note": "Dolphin uncensored finetune (fine-tuned to comply, not abliterated).",
+      "include": [],
+      "exclude": [],
+      "leaf": "Dolphin-Mistral-24B-Venice-Edition",
+      "relpath": "11-uncensored/Dolphin-Mistral-24B-Venice-Edition",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Mistral",
+      "model_family": "Mistral",
+      "related_makers": [
+        "Mistral"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-056",
+      "catalog_key": "11:huihui gpt-oss-20b abliterated (safetensors)",
+      "suite": 11,
+      "name": "huihui gpt-oss-20b abliterated (safetensors)",
+      "src": "huihui-ai/Huihui-gpt-oss-20b-BF16-abliterated",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 41.86,
+      "size_bytes_est": 41857496714,
+      "tier": "opt",
+      "note": "Abliterated gpt-oss-20b.",
+      "include": [],
+      "exclude": [
+        "*.gguf"
+      ],
+      "leaf": "Huihui-gpt-oss-20b-BF16-abliterated",
+      "relpath": "11-uncensored/Huihui-gpt-oss-20b-BF16-abliterated",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "OpenAI",
+      "model_family": "gpt-oss",
+      "related_makers": [
+        "OpenAI"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-057",
+      "catalog_key": "11:huihui gpt-oss-20b abliterated Q4_K_M GGUF",
+      "suite": 11,
+      "name": "huihui gpt-oss-20b abliterated Q4_K_M GGUF",
+      "src": "huihui-ai/Huihui-gpt-oss-20b-BF16-abliterated",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 15.81,
+      "size_bytes_est": 15805135200,
+      "tier": "opt",
+      "note": "Abliterated gpt-oss-20b. GGUF copy for llama.cpp, Ollama and LM Studio.",
+      "include": [
+        "GGUF/ggml-model-Q4_K_M.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Huihui-gpt-oss-20b-BF16-abliterated-Q4-GGUF",
+      "relpath": "11-uncensored/Huihui-gpt-oss-20b-BF16-abliterated-Q4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "OpenAI",
+      "model_family": "gpt-oss",
+      "related_makers": [
+        "OpenAI"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-058",
+      "catalog_key": "11:huihui Llama 3.3 70B abliterated",
+      "suite": 11,
+      "name": "huihui Llama 3.3 70B abliterated",
+      "src": "huihui-ai/Llama-3.3-70B-Instruct-abliterated",
+      "kind": "hf",
+      "license": "Custom (Llama 3.3 community license)",
+      "gb": 141.12,
+      "size_bytes_est": 141124859143,
+      "tier": "opt",
+      "note": "Abliterated Llama 3.3 70B.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Llama-3.3-70B-Instruct-abliterated",
+      "relpath": "11-uncensored/Llama-3.3-70B-Instruct-abliterated",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Meta Llama",
+      "model_family": "Llama 3",
+      "related_makers": [
+        "Meta Llama"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-059",
+      "catalog_key": "11:huihui Qwen3.5-122B-A10B abliterated Q4_K GGUF + vision projector",
+      "suite": 11,
+      "name": "huihui Qwen3.5-122B-A10B abliterated Q4_K GGUF + vision projector",
+      "src": "huihui-ai/Huihui-Qwen3.5-122B-A10B-abliterated-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 75.12,
+      "size_bytes_est": 75116965344,
+      "tier": "opt",
+      "note": "Large abliterated MoE, Q4_K in 8 parts.",
+      "include": [
+        "Q4_K-GGUF/Q4_K-GGUF-*.gguf",
+        "mmproj-model-f16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Huihui-Qwen3.5-122B-A10B-abliterated-GGUF",
+      "relpath": "11-uncensored/Huihui-Qwen3.5-122B-A10B-abliterated-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-060",
+      "catalog_key": "11:huihui DeepSeek V4 Flash abliterated (ds4) Q4_K GGUF",
+      "suite": 11,
+      "name": "huihui DeepSeek V4 Flash abliterated (ds4) Q4_K GGUF",
+      "src": "huihui-ai/Huihui-DeepSeek-V4-Flash-abliterated-ds4-GGUF",
+      "kind": "hf",
+      "license": "MIT",
+      "gb": 164.63,
+      "size_bytes_est": 164633502304,
+      "tier": "crown",
+      "note": "Needs the DS4 engine or a llama.cpp fork; the card says stock llama.cpp will not run it.",
+      "include": [
+        "Huihui-DeepSeek-V4-Flash-BF16-abliterated-ds4-Q4_K.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Huihui-DeepSeek-V4-Flash-abliterated-ds4-GGUF",
+      "relpath": "11-uncensored/Huihui-DeepSeek-V4-Flash-abliterated-ds4-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "DeepSeek",
+      "model_family": "DeepSeek V4",
+      "related_makers": [
+        "DeepSeek"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-061",
+      "catalog_key": "11:Hermes 4 70B",
+      "suite": 11,
+      "name": "Hermes 4 70B",
+      "src": "NousResearch/Hermes-4-70B",
+      "kind": "hf",
+      "license": "Custom (Llama 3 community license)",
+      "gb": 141.12,
+      "size_bytes_est": 141124834214,
+      "tier": "opt",
+      "note": "Low-refusal Nous Research finetune (not abliterated).",
+      "include": [],
+      "exclude": [],
+      "leaf": "Hermes-4-70B",
+      "relpath": "11-uncensored/Hermes-4-70B",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Nous Research",
+      "model_family": "Hermes",
+      "related_makers": [
+        "Nous Research"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-062",
+      "catalog_key": "11:WhiteRabbitNeo 2 70B",
+      "suite": 11,
+      "name": "WhiteRabbitNeo 2 70B",
+      "src": "WhiteRabbitNeo/Llama-3.1-WhiteRabbitNeo-2-70B",
+      "kind": "hf",
+      "license": "Custom (Llama 3.1 community license)",
+      "gb": 141.12,
+      "size_bytes_est": 141116874854,
+      "tier": "opt",
+      "note": "Uncensored offensive and defensive cybersecurity model. Ships only pickle (.bin) weights, so scan it before loading. The license adds use restrictions.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Llama-3.1-WhiteRabbitNeo-2-70B",
+      "relpath": "11-uncensored/Llama-3.1-WhiteRabbitNeo-2-70B",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Meta Llama",
+      "model_family": "Llama 3",
+      "related_makers": [
+        "Meta Llama"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-063",
+      "catalog_key": "11:WhiteRabbitNeo 2.5 Coder 7B",
+      "suite": 11,
+      "name": "WhiteRabbitNeo 2.5 Coder 7B",
+      "src": "WhiteRabbitNeo/WhiteRabbitNeo-2.5-Qwen-2.5-Coder-7B",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 15.24,
+      "size_bytes_est": 15243549322,
+      "tier": "core",
+      "note": "Uncensored cybersecurity coding model. Leftover training pickle files are skipped. The license adds use restrictions.",
+      "include": [],
+      "exclude": [
+        "scheduler.pt",
+        "training_args.bin"
+      ],
+      "leaf": "WhiteRabbitNeo-2.5-Qwen-2.5-Coder-7B",
+      "relpath": "11-uncensored/WhiteRabbitNeo-2.5-Qwen-2.5-Coder-7B",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen2.5",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-064",
+      "catalog_key": "11:Dolphin 3.0 Llama 3.1 8B Q4_K_M GGUF",
+      "suite": 11,
+      "name": "Dolphin 3.0 Llama 3.1 8B Q4_K_M GGUF",
+      "src": "dphn/Dolphin3.0-Llama3.1-8B-GGUF",
+      "kind": "hf",
+      "license": "Custom (Llama 3.1 community license)",
+      "gb": 4.92,
+      "size_bytes_est": 4920745856,
+      "tier": "opt",
+      "note": "Dolphin uncensored finetune (not abliterated).",
+      "include": [
+        "Dolphin3.0-Llama3.1-8B-Q4_K_M.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Dolphin3.0-Llama3.1-8B-GGUF",
+      "relpath": "11-uncensored/Dolphin3.0-Llama3.1-8B-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Meta Llama",
+      "model_family": "Llama 3",
+      "related_makers": [
+        "Meta Llama"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-065",
+      "catalog_key": "11:Hermes 4.3 36B Q4_K_M GGUF",
+      "suite": 11,
+      "name": "Hermes 4.3 36B Q4_K_M GGUF",
+      "src": "NousResearch/Hermes-4.3-36B-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 21.76,
+      "size_bytes_est": 21762145216,
+      "tier": "opt",
+      "note": "Low-refusal Nous Research finetune (not abliterated).",
+      "include": [
+        "hermes-4_3_36b-Q4_K_M.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Hermes-4.3-36B-GGUF",
+      "relpath": "11-uncensored/Hermes-4.3-36B-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Nous Research",
+      "model_family": "Hermes",
+      "related_makers": [
+        "Nous Research"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-066",
+      "catalog_key": "11:huihui CyberStrike OffSec 35B abliterated Q4_K GGUF + vision projector",
+      "suite": 11,
+      "name": "huihui CyberStrike OffSec 35B abliterated Q4_K GGUF + vision projector",
+      "src": "huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 22.62,
+      "size_bytes_est": 22616284544,
+      "tier": "opt",
+      "note": "Abliterated offensive-security model.",
+      "include": [
+        "Huihui-CyberStrike-OffSec-35B-abliterated-Q4_K.gguf",
+        "mmproj-model-bf16.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Huihui-CyberStrike-OffSec-35B-abliterated-GGUF",
+      "relpath": "11-uncensored/Huihui-CyberStrike-OffSec-35B-abliterated-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "CyberStrike",
+      "model_family": "CyberStrike",
+      "related_makers": [
+        "CyberStrike"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-067",
+      "catalog_key": "11:mlabonne Llama 3.1 8B abliterated Q4_K_M GGUF",
+      "suite": 11,
+      "name": "mlabonne Llama 3.1 8B abliterated Q4_K_M GGUF",
+      "src": "mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated-GGUF",
+      "kind": "hf",
+      "license": "Custom (Llama 3.1 community license)",
+      "gb": 4.92,
+      "size_bytes_est": 4920734784,
+      "tier": "opt",
+      "note": "Reference abliterated Llama 3.1 8B.",
+      "include": [
+        "meta-llama-3.1-8b-instruct-abliterated.Q4_K_M.gguf"
+      ],
+      "exclude": [],
+      "leaf": "Meta-Llama-3.1-8B-Instruct-abliterated-GGUF",
+      "relpath": "11-uncensored/Meta-Llama-3.1-8B-Instruct-abliterated-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Meta Llama",
+      "model_family": "Llama 3",
+      "related_makers": [
+        "Meta Llama"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s11-068",
+      "catalog_key": "11:Heretic gpt-oss-20b",
+      "suite": 11,
+      "name": "Heretic gpt-oss-20b",
+      "src": "p-e-w/gpt-oss-20b-heretic",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 41.86,
+      "size_bytes_est": 41857495906,
+      "tier": "opt",
+      "note": "The Heretic author's own build. Its card reports refusals cut from 100 of 100 to 58 of 100, so it still refuses often.",
+      "include": [],
+      "exclude": [],
+      "leaf": "gpt-oss-20b-heretic",
+      "relpath": "11-uncensored/gpt-oss-20b-heretic",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "OpenAI",
+      "model_family": "gpt-oss",
+      "related_makers": [
+        "OpenAI"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     }
   ],
   "packs": [
@@ -7466,10 +10452,221 @@
         "s10-007"
       ],
       "gb": 0.1175
+    },
+    {
+      "id": "p68",
+      "number": 68,
+      "title": "Abliteration tools (OBLITERATUS, Heretic and more)",
+      "suite": 11,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s11-001",
+        "s11-002",
+        "s11-003",
+        "s11-004"
+      ],
+      "gb": 0.064
+    },
+    {
+      "id": "p69",
+      "number": 69,
+      "title": "OBLITERATUS Qwen3.8 and Qwen3.6 27B",
+      "suite": 11,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s11-005",
+        "s11-006",
+        "s11-018",
+        "s11-019",
+        "s11-023",
+        "s11-025"
+      ],
+      "gb": 270.73
+    },
+    {
+      "id": "p70",
+      "number": 70,
+      "title": "OBLITERATUS Qwen4-35B-A3B",
+      "suite": 11,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s11-007",
+        "s11-008",
+        "s11-017"
+      ],
+      "gb": 180.37
+    },
+    {
+      "id": "p71",
+      "number": 71,
+      "title": "OBLITERATUS small models",
+      "suite": 11,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s11-009",
+        "s11-010",
+        "s11-011",
+        "s11-012",
+        "s11-013",
+        "s11-015",
+        "s11-016",
+        "s11-020",
+        "s11-021",
+        "s11-022",
+        "s11-024",
+        "s11-028",
+        "s11-029",
+        "s11-034",
+        "s11-036",
+        "s11-037",
+        "s11-038",
+        "s11-039"
+      ],
+      "gb": 243.09
+    },
+    {
+      "id": "p72",
+      "number": 72,
+      "title": "OBLITERATUS DeepSeek V4.1 Flash (1017)",
+      "suite": 11,
+      "giant": true,
+      "custom": false,
+      "item_ids": [
+        "s11-014"
+      ],
+      "gb": 1509.37
+    },
+    {
+      "id": "p73",
+      "number": 73,
+      "title": "OBLITERATUS Moonlight and feyospace",
+      "suite": 11,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s11-026",
+        "s11-027",
+        "s11-031"
+      ],
+      "gb": 173.22
+    },
+    {
+      "id": "p74",
+      "number": 74,
+      "title": "OBLITERATUS Tencent Hy4",
+      "suite": 11,
+      "giant": true,
+      "custom": false,
+      "item_ids": [
+        "s11-030"
+      ],
+      "gb": 1544.09
+    },
+    {
+      "id": "p75",
+      "number": 75,
+      "title": "OBLITERATUS Qwen3.8-Flash-Next",
+      "suite": 11,
+      "giant": true,
+      "custom": false,
+      "item_ids": [
+        "s11-032"
+      ],
+      "gb": 360.03
+    },
+    {
+      "id": "p76",
+      "number": 76,
+      "title": "OBLITERATUS Kimi K3 (MXFP4)",
+      "suite": 11,
+      "giant": true,
+      "custom": false,
+      "item_ids": [
+        "s11-033"
+      ],
+      "gb": 1561.0
+    },
+    {
+      "id": "p77",
+      "number": 77,
+      "title": "OBLITERATUS Kimi K2 Instruct (FP8)",
+      "suite": 11,
+      "giant": true,
+      "custom": false,
+      "item_ids": [
+        "s11-035"
+      ],
+      "gb": 1029.21
+    },
+    {
+      "id": "p78",
+      "number": 78,
+      "title": "Uncensored mid-size models",
+      "suite": 11,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s11-040",
+        "s11-044",
+        "s11-045",
+        "s11-047",
+        "s11-048",
+        "s11-049",
+        "s11-050",
+        "s11-052",
+        "s11-053",
+        "s11-054",
+        "s11-055",
+        "s11-056",
+        "s11-057",
+        "s11-063",
+        "s11-065",
+        "s11-066",
+        "s11-068"
+      ],
+      "gb": 432.24
+    },
+    {
+      "id": "p79",
+      "number": 79,
+      "title": "Uncensored small models",
+      "suite": 11,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s11-041",
+        "s11-042",
+        "s11-043",
+        "s11-046",
+        "s11-051",
+        "s11-064",
+        "s11-067"
+      ],
+      "gb": 47.13
+    },
+    {
+      "id": "p80",
+      "number": 80,
+      "title": "Uncensored large models",
+      "suite": 11,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s11-058",
+        "s11-059",
+        "s11-060",
+        "s11-061",
+        "s11-062"
+      ],
+      "gb": 663.11
     }
   ],
   "unverified": [],
   "setup_powershell": "$AI = \"{archive}\"\npython -m pip install -U \"huggingface_hub[cli]\" hf_xet\nhf auth login   # only for gated repos such as LTX-2.5; accept the terms on its Hugging Face page first",
-  "folder_tree": "{archive}\\\n  01-llms\\               Suite 1 weights and GGUFs\n  02-coding-security\\    models, opencode\\, vsix\\\n  03-decision-jev\\       decider weights, AnyJev, CLM, jevos\n  04-ocr-vision\\\n  05-rag-embeddings\\\n  06-speech-music\\\n  07-image\\              comfyui\\, models, custom node clones\n  08-video\\\n  09-runtimes\\           llama.cpp\\, ollama\\, vllm\\, sglang\\, whisper.cpp\\, open-webui\\\n  10-glue\\\n    wheels\\  wheels-apps\\  kiwix\\  vs-buildtools-layout\\  installers\\\n  SHA256SUMS-INDEX.txt   hash of every per-folder SHA256SUMS file",
-  "item_count": 172
+  "folder_tree": "{archive}\\\n  01-llms\\               Suite 1 weights and GGUFs\n  02-coding-security\\    models, opencode\\, vsix\\\n  03-decision-jev\\       decider weights, AnyJev, CLM, jevos\n  04-ocr-vision\\\n  05-rag-embeddings\\\n  06-speech-music\\\n  07-image\\              comfyui\\, models, custom node clones\n  08-video\\\n  09-runtimes\\           llama.cpp\\, ollama\\, vllm\\, sglang\\, whisper.cpp\\, open-webui\\\n  10-glue\\\n    wheels\\  wheels-apps\\  kiwix\\  vs-buildtools-layout\\  installers\\\n  11-uncensored\\          uncensored and abliterated weights, OBLITERATUS and Heretic\n  SHA256SUMS-INDEX.txt   hash of every per-folder SHA256SUMS file",
+  "item_count": 240
 }

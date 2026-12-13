@@ -1,7 +1,8 @@
 """Goal-based starter packs for a first launch.
 
 Each pack is a rule (goals, a drive size and the hardware it assumes) that runs the
-fit-to-drive planner on the current catalog. Nothing is a fixed list of item ids, so the
+fit-to-drive planner on the current catalog. Only the full archive takes uncensored rows;
+the other packs leave them out unless you add them yourself. Nothing is a fixed list of item ids, so the
 packs keep working when the catalog changes.
 """
 
@@ -59,12 +60,13 @@ STARTER_PACKS = (
     {
         "id": "full-archive",
         "title": "Full archive",
-        "blurb": "Every catalog item and every variant, including frontier weights that need server-class memory. Plan on 12 TB or more.",
-        "drive_gb": 12000,
+        "blurb": "Every catalog item and every variant, including frontier weights that need server-class memory. Plan on 20 TB or more.",
+        "drive_gb": 20000,
         "vram_gb": None,
         "ram_gb": None,
         "goals": [],
         "one_variant": False,
+        "exclude_tags": [],
     },
 )
 
@@ -87,6 +89,7 @@ def plan_starter_pack(pack: dict, items: list[dict], records: dict | None, suite
         one_variant=pack.get("one_variant", True),
         suites=suites,
         tiers=pack.get("tiers"),
+        exclude_tags=pack.get("exclude_tags", ["uncensored"]),
     )
 
 
@@ -104,6 +107,7 @@ def list_starter_packs(items: list[dict], records: dict | None, suites: list[dic
             "goals": list(pack.get("goals") or []),
             "tiers": list(pack.get("tiers") or []),
             "one_variant": pack.get("one_variant", True),
+            "exclude_tags": list(pack.get("exclude_tags", ["uncensored"])),
             "total_gb": result["total_gb"],
             "download_gb": result["download_gb"],
             "item_count": len(result["items"]),

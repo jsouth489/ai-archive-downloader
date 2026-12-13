@@ -138,11 +138,16 @@ ORG_MAKER = {
     "Kitware": "CMake",
     "git-for-windows": "Git",
     "SC117": "SC117",
+    "elder-plinius": "OBLITERATUS",
+    "p-e-w": "Heretic",
+    "FailSpy": "abliterator",
+    "Sumandora": "remove-refusals",
 }
 
 # Republishers and plugin authors. Their own tools stay attributed to the project.
 # Open weights they host belong to the model maker, not the quantizer.
 QUANTIZER_ORGS = {
+    "p-e-w",
     "unsloth",
     "unslothai",
     "bartowski",
@@ -226,6 +231,17 @@ MODEL_SIGNATURES = [
     (re.compile(r"parakeet", re.I), "NVIDIA", "Parakeet"),
     (re.compile(r"voxcpm", re.I), "OpenBMB", "VoxCPM"),
     (re.compile(r"nomic", re.I), "Nomic", "nomic-embed"),
+    # Bases of the suite 11 uncensored builds. Kept last so they never outrank the rows above.
+    (re.compile(r"ornith", re.I), "Ornith AI", "Ornith"),
+    (re.compile(r"inkling", re.I), "Thinking Machines", "Inkling"),
+    (re.compile(r"moonlight", re.I), "Moonshot Kimi", "Moonlight"),
+    (re.compile(r"\bhy4\b", re.I), "Tencent", "Hy4"),
+    (re.compile(r"feyospace", re.I), "feyospace", "feyospace"),
+    (re.compile(r"glm[\s._-]*4(?![\d.])", re.I), "Z.ai", "GLM-4"),
+    (re.compile(r"\bgpt[\s._-]*2\b", re.I), "OpenAI", "GPT-2"),
+    (re.compile(r"daredevil", re.I), "Meta Llama", "Llama 3"),
+    (re.compile(r"hermes", re.I), "Nous Research", "Hermes"),
+    (re.compile(r"cyberstrike", re.I), "CyberStrike", "CyberStrike"),
 ]
 
 PROJECT_FAMILIES = [
@@ -273,6 +289,10 @@ PROJECT_FAMILIES = [
     ("jevos", "jevos"),
     ("jev", "jevos"),
     ("clm", "CLM"),
+    ("obliteratus", "OBLITERATUS"),
+    ("heretic", "Heretic"),
+    ("abliterator", "abliterator"),
+    ("remove-refusals", "remove-refusals"),
 ]
 
 
@@ -466,7 +486,27 @@ def search_blob(item: dict) -> str:
     ]
     parts.extend(item.get("related_makers") or [])
     parts.extend(item.get("related_models") or [])
+    parts.extend(item.get("tags") or [])
     return " ".join(str(part or "") for part in parts).lower()
+
+
+UNCENSORED = "uncensored"
+
+
+def is_uncensored(item: dict) -> bool:
+    """True for rows tagged uncensored (abliterated or fine-tuned to stop refusing)."""
+    return UNCENSORED in (item.get("tags") or [])
+
+
+def matches_uncensored(item: dict, wanted: str) -> bool:
+    """wanted is all (or empty), only, or hide."""
+    if wanted in {"", "all", None}:
+        return True
+    if wanted == "only":
+        return is_uncensored(item)
+    if wanted == "hide":
+        return not is_uncensored(item)
+    return True
 
 
 def suggest_category(info: dict) -> str:

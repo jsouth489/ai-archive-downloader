@@ -173,12 +173,17 @@ def plan(
     one_variant: bool = True,
     suites: list[dict] | None = None,
     tiers: list[str] | None = None,
+    exclude_tags: list[str] | None = None,
 ) -> dict:
     records = records or {}
     tier_filter = {str(t) for t in tiers or [] if str(t) in TIER_RANK}
     goals = [str(goal) for goal in goals or [] if str(goal).strip()]
     include = [str(i) for i in include_ids or []]
     exclude = {str(i) for i in exclude_ids or []}
+    # A tag such as "uncensored" leaves its rows out unless an id asks for one by name.
+    skip_tags = {str(tag) for tag in exclude_tags or [] if str(tag).strip()}
+    if skip_tags:
+        exclude |= {item["id"] for item in items if skip_tags & set(item.get("tags") or []) and item["id"] not in include}
     suite_names = _suite_names(suites)
     by_id = {item["id"]: item for item in items}
     order = {item["id"]: index for index, item in enumerate(items)}

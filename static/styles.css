@@ -241,6 +241,7 @@ main section { margin-bottom: var(--s5); }
 .badge.giant, .badge.gated, .badge.moved { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
 .badge.started, .badge.ok { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
 .badge.bad { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
+.badge.uncensored { color: var(--bad); border-color: var(--bad); background: transparent; font-weight: 600; }
 .status-counts { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s2) 0; }
 .prereqs, .stats { display: flex; gap: var(--s2); flex-wrap: wrap; padding: var(--s1) 0 var(--s2); }
 .prereq-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

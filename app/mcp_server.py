@@ -266,6 +266,7 @@ class ArchiveReader:
             "license": item.get("license") or "",
             "size_gb": item.get("gb"),
             "safety": item_risk(item, record)["labels"],
+            "tags": list(item.get("tags") or []),
         }
 
     def search_ready(self) -> bool:
@@ -311,7 +312,7 @@ class ArchiveReader:
             if category and row["category"] != category:
                 continue
             if words:
-                hay = " ".join(str(row[key]) for key in ("name", "source", "maker", "license", "category")).lower()
+                hay = " ".join(str(row[key]) for key in ("name", "source", "maker", "license", "category", "tags")).lower()
                 if not all(word in hay for word in words):
                     continue
             total += 1

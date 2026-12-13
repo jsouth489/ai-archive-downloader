@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app.categories import matches_maker, matches_model, matches_section, search_blob
+from app.categories import matches_maker, matches_model, matches_section, matches_uncensored, search_blob
 from app.risk import item_risk, pickle_warning
 from app.util import license_group
 
@@ -75,6 +75,7 @@ def filter_items(
     model: str | None = None,
     section: str | None = None,
     q: str | None = None,
+    uncensored: str | None = None,
 ) -> list[dict]:
     query = (q or "").strip().lower()
     selected = []
@@ -90,6 +91,8 @@ def filter_items(
         if not matches_model(item, model or ""):
             continue
         if not matches_section(item, section or ""):
+            continue
+        if not matches_uncensored(item, uncensored or ""):
             continue
         if suite and suite not in {"all", ""} and str(item["suite"]) != str(suite):
             continue
