@@ -94,6 +94,7 @@ class QueueManager:
         self.clock = clock
         self.disk = disk
         self.token_getter = token_getter
+        self.civitai_token_getter = None  # set by create_app; only Civitai items get this token
         self.checksum_fetch = checksum_fetch
         self.notifications = notifications or NotificationCenter()
         # Optional callable(item, base_dir, token) that runs hf cache verify as an independent check.
@@ -782,8 +783,7 @@ class QueueManager:
             spec = build_spec(item, self.state.base_dir, settings)
             # A new transfer has not finished yet, so an old marker must not say it has.
             clear_complete_marker(spec)
-            token = self.token_getter() if self.token_getter else None
-            handle = self.downloader.start(spec, self.limiter, token)
+            handle = self.downloader.start(spec, self.limiter, self._download_token(item))
         except Exception as exc:  # noqa: BLE001
             record = self.state.snapshot()["items"].get(item_id) or {}
             self.state.update_record(
@@ -857,19 +857,28 @@ class QueueManager:
         remaining = max(0, int(total) - int(done))
         return speed, remaining / speed if remaining else 0
 
+    def _download_token(self, item: dict) -> str | None:
+        """Each source gets only its own token: Civitai's for Civitai files, Hugging Face's otherwise."""
+        if item.get("source") == "civitai":
+            return self.civitai_token_getter() if self.civitai_token_getter else None
+        if item.get("method") in {"modelscope", "ollama"}:
+            return None
+        return self.token_getter() if self.token_getter else None
+
     def _append_logs(self, item_id: str, lines: list[str]) -> None:
         if not lines:
             return
         bucket = self._logs.setdefault(item_id, [])
         try:
             secret = self.token_getter() if self.token_getter else None
+            other = self.civitai_token_getter() if self.civitai_token_getter else None
         except Exception:  # noqa: BLE001 - a token lookup never blocks a log line
-            secret = None
+            secret, other = None, None
         fresh = []
         for line in lines:
             if not line:
                 continue
-            line = redact(line, secret)
+            line = redact(redact(line, secret), other)
             if bucket and bucket[-1] == line:
                 continue
             bucket.append(line)

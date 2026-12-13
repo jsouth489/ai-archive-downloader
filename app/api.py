@@ -111,6 +111,7 @@ class BaseDirIn(BaseModel):
 class TokenIn(BaseModel):
     token: str = ""
     remember: bool = False
+    provider: str = "hf"
 
 
 class ManualIn(BaseModel):
@@ -204,6 +205,9 @@ class CustomIn(BaseModel):
     confirm_space: bool = False
     repo_type: str = "model"
     hardware: dict | None = None
+    source: str | None = None
+    sha256: str | None = None
+    file_name: str | None = None
 
 
 def register_routes(app: FastAPI) -> None:
@@ -339,7 +343,7 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
     src = body.src.strip()
     if body.method in {"hf_snapshot", "hf_files", "git", "modelscope", "ollama"} and not src:
         raise HTTPException(400, "A repo id is required.")
-    source_problem = _source_src_problem(body.method, src)
+    source_problem = _source_src_problem(body.method, src) or _civitai_problem(body.model_dump())
     if source_problem:
         raise HTTPException(400, source_problem)
     if body.repo_type not in REPO_TYPES:
@@ -459,6 +463,29 @@ def _source_src_problem(method: str, src: str) -> str | None:
     return None
 
 
+def _civitai_problem(item: dict) -> str | None:
+    """A Civitai item is an https download from civitai.com with a hex sha256, or nothing."""
+    import re
+
+    source = item.get("source")
+    if source in (None, ""):
+        return None
+    if source != "civitai":
+        return "Unknown download source."
+    from app.sources.civitai import DOWNLOAD
+
+    url = str(item.get("download_url") or item.get("src") or "")
+    if item.get("method") != "http" or not DOWNLOAD.fullmatch(url):
+        return "A Civitai file must use a civitai.com download link."
+    sha = item.get("sha256")
+    if sha not in (None, "") and not re.fullmatch(r"[A-Fa-f0-9]{64}", str(sha)):
+        return "The SHA256 must be 64 hex characters."
+    name = item.get("file_name")
+    if name not in (None, "") and (len(str(name)) > 200 or any(ch in str(name) for ch in "/\\")):
+        return "The file name cannot contain a folder."
+    return None
+
+
 def _argument_problem(src: str, download_url: str | None, include: list[str]) -> str | None:
     """Catch values that a command-line tool would read as an option."""
     if src.startswith("-") or any(ch.isspace() for ch in src):
@@ -486,7 +513,7 @@ def _imported_item_problem(item: dict) -> str | None:
     url = item.get("download_url")
     if method in {"hf_snapshot", "hf_files", "git", "modelscope", "ollama"} and not src:
         return "A repo id is required."
-    source_problem = _source_src_problem(str(method), src)
+    source_problem = _source_src_problem(str(method), src) or _civitai_problem(item)
     if source_problem:
         return source_problem
     if method == "http" and not str(url or src).startswith(("http://", "https://")):

@@ -57,12 +57,17 @@ def parse_repo_input(raw: str) -> ParsedInput:
 
 
 def _parse_other_source(text: str) -> ParsedInput | None:
-    """ModelScope and Ollama: modelscope:org/name, ollama:name:tag, library/name:tag, or their URLs."""
-    from app.sources import modelscope, ollama
+    """Civitai, ModelScope and Ollama: civitai:123, modelscope:org/name, ollama:name:tag, library/name:tag, or their URLs."""
+    from app.sources import civitai, modelscope, ollama
     from app.sources.multifile import SourceError
 
     lowered = text.lower()
     try:
+        found = civitai.parse(text)
+        if found:
+            model, version = found
+            download = f"https://civitai.com/api/download/models/{version}" if version and not model else None
+            return ParsedInput(kind="civitai", src=f"{model}@{version}", page_url=civitai.page_url(model, version), download_url=download)
         if lowered.startswith("library/") and ":" in text and "://" not in text:
             text = "ollama:" + text
         repo = modelscope.parse(text)
@@ -120,7 +125,8 @@ def _parse_github_url(url: str, path: str) -> ParsedInput:
 
 
 class MetadataService:
-    def __init__(self, hf_base: str, github_base: str, token_getter, client: httpx.Client | None = None):
+    def __init__(self, hf_base: str, github_base: str, token_getter, client: httpx.Client | None = None, civitai_token_getter=None):
+        self.civitai_token_getter = civitai_token_getter
         self.hf_base = hf_base.rstrip("/")
         self.github_base = github_base.rstrip("/")
         self.token_getter = token_getter
@@ -134,7 +140,7 @@ class MetadataService:
             result = self._inspect_hf(parsed)
         elif parsed.kind == "git":
             result = self._inspect_github(parsed)
-        elif parsed.kind in {"modelscope", "ollama"}:
+        elif parsed.kind in {"modelscope", "ollama", "civitai"}:
             result = self._inspect_source(parsed)
         else:
             result = self._inspect_http(parsed)
@@ -153,7 +159,7 @@ class MetadataService:
                 client.close()
 
     def _source_json(self, url: str, headers: dict | None = None):
-        """GET JSON from ModelScope or the Ollama registry. The Hugging Face token is never sent there."""
+        """GET JSON from Civitai, ModelScope or the Ollama registry. The Hugging Face token is never sent there."""
         response = self._request("GET", url, {"User-Agent": _USER_AGENT, "Accept": "application/json", **(headers or {})})
         if response.status_code == 404:
             raise MetadataError("The source says that model was not found.")
@@ -165,10 +171,15 @@ class MetadataService:
             raise MetadataError("The source returned a response that was not JSON.") from exc
 
     def _inspect_source(self, parsed: ParsedInput) -> dict:
-        from app.sources import modelscope, ollama
+        from app.sources import civitai, modelscope, ollama
         from app.sources.multifile import SourceError
 
         try:
+            if parsed.kind == "civitai":
+                model, _, version = parsed.src.partition("@")
+                token = self.civitai_token_getter() if self.civitai_token_getter else None
+                auth = {"Authorization": f"Bearer {token}"} if token else {}
+                return civitai.inspect(model, version, lambda url: self._source_json(url, auth))
             if parsed.kind == "modelscope":
                 return modelscope.inspect(parsed.src, self._source_json)
             return ollama.inspect(parsed.src, self._source_json)

@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 
 TOKEN_FILE = "hf_token.bin"  # noqa: S105 - a file name, not a secret
+CIVITAI_TOKEN_FILE = "civitai_token.bin"  # noqa: S105 - a file name, not a secret
 
 
 class PlainProtector:
@@ -57,8 +58,8 @@ def default_protector():
 
 
 class TokenVault:
-    def __init__(self, data_dir: Path | str, protector=None):
-        self.path = Path(data_dir) / TOKEN_FILE
+    def __init__(self, data_dir: Path | str, protector=None, filename: str = TOKEN_FILE):
+        self.path = Path(data_dir) / filename
         self.protector = protector or default_protector()
 
     def save(self, token: str) -> None:

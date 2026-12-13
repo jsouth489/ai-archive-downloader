@@ -757,6 +757,15 @@
             </div>
             <p id="verify-status" data-testid="verify-status" role="status"></p>
             <div id="gated-list" data-testid="gated-list"></div>
+            <h4>Civitai token</h4>
+            <p class="help">Optional. Some Civitai files need an account token. It has its own slot, is sent only to civitai.com, and never goes to Hugging Face, the archive folder or the NAS.</p>
+            <div class="row">
+              <input id="civitai-token" data-testid="civitai-token" type="password" autocomplete="off" placeholder="Civitai API key" aria-label="Civitai token">
+              <label class="check"><input id="remember-civitai-token" data-testid="remember-civitai-token" type="checkbox"> Remember on this computer</label>
+              <button type="button" id="save-civitai-token" data-testid="save-civitai-token">Use token</button>
+              <button type="button" id="clear-civitai-token" data-testid="clear-civitai-token">Forget token</button>
+            </div>
+            <p id="civitai-token-status" data-testid="civitai-token-status" role="status"></p>
           </div>
           <div class="card">
             <h3>AI agents</h3>

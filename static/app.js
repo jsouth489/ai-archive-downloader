@@ -32,10 +32,10 @@ const LABELS = {
 };
 
 const REPO_KIND_LABEL = { dataset: "Dataset", space: "Space" };
-const SOURCE_LABEL = { modelscope: "ModelScope", ollama: "Ollama" };
+const SOURCE_LABEL = { modelscope: "ModelScope", ollama: "Ollama", civitai: "Civitai" };
 
 function kindText(info) {
-  return SOURCE_LABEL[info.method] || SOURCE_LABEL[info.kind] || REPO_KIND_LABEL[info.repo_type] || "";
+  return SOURCE_LABEL[info.method] || SOURCE_LABEL[info.source] || SOURCE_LABEL[info.kind] || REPO_KIND_LABEL[info.repo_type] || "";
 }
 
 function el(tag, attrs, children) {
@@ -949,6 +949,7 @@ function fillSettingsOnce() {
   document.getElementById("wheel-platform").value = settings.wheel_platform || "win_amd64";
   const token = document.getElementById("token-status");
   token.textContent = tokenStatusText(state.snapshot);
+  document.getElementById("civitai-token-status").textContent = civitaiTokenText(state.snapshot.civitai_token_set, state.snapshot.civitai_token_remembered);
   state.settingsReady = true;
 }
 
@@ -1048,6 +1049,11 @@ function fillPackSelect() {
   if (current) select.value = current;
 }
 
+function civitaiTokenText(set, remembered) {
+  if (!set) return "No Civitai token in memory.";
+  return remembered ? "A Civitai token is set and saved on this computer." : "A Civitai token is set in memory.";
+}
+
 function selectedFile() {
   const picked = document.querySelector("input[name=filepick]:checked");
   if (!picked || !picked.value) return "";
@@ -1060,7 +1066,7 @@ function renderFiles(files, preferred, kind) {
   const full = el("label", { class: "file" });
   const fullInput = el("input", { type: "radio", name: "filepick", value: "", "data-testid": "file-full" });
   full.append(fullInput);
-  full.append(el("span", { text: kind === "git" ? "Clone the repository" : (kind === "ollama" ? "The whole model (every blob and manifest.json)" : "Full snapshot") }));
+  full.append(el("span", { text: kind === "git" ? "Clone the repository" : (kind === "ollama" ? "The whole model (every blob and manifest.json)" : (kind === "civitai" ? "The primary file" : "Full snapshot")) }));
   box.append(full);
   const sorted = (files || []).slice().sort((a, b) => Number(b.gguf) - Number(a.gguf) || String(a.path).localeCompare(String(b.path)));
   sorted.slice(0, 300).forEach((file) => {
@@ -1137,6 +1143,23 @@ function customBody(queue) {
   let method = info.method || "hf_snapshot";
   if (file && method !== "modelscope") method = "hf_files";
   if (!file && String(method) === "hf_files") method = "hf_snapshot";
+  if (info.kind === "civitai") {
+    // One Civitai file is a hashed http download from civitai.com.
+    const pick = (info.files || []).find((row) => row.path === (selectedFile() || info.preferred_file)) || (info.files || [])[0] || {};
+    return Object.assign(customBodyFields(queue, info, pack), {
+      method: "http",
+      src: pick.url,
+      download_url: pick.url,
+      include: [],
+      files: info.files || [],
+      snapshot_bytes: pick.size || 0,
+      kind: "civitai",
+      repo_type: "model",
+      source: "civitai",
+      sha256: pick.sha256 || null,
+      file_name: pick.path || null,
+    });
+  }
   const assetName = info.kind === "git" ? selectedFile() : "";
   const asset = assetName ? (info.files || []).find((row) => row.path === assetName && row.asset) : null;
   if (asset) {
@@ -1466,6 +1489,17 @@ document.getElementById("clear-token").addEventListener("click", async () => {
   document.getElementById("token-status").textContent = "No token in memory, and none saved on this computer.";
   document.getElementById("remember-token").checked = false;
   await refreshSoon();
+});
+document.getElementById("save-civitai-token").addEventListener("click", async () => {
+  const remember = document.getElementById("remember-civitai-token").checked;
+  const result = await api("/api/auth/token", jsonOptions({ token: document.getElementById("civitai-token").value, remember, provider: "civitai" }));
+  document.getElementById("civitai-token").value = "";
+  document.getElementById("civitai-token-status").textContent = civitaiTokenText(result.token_set, result.remembered);
+});
+document.getElementById("clear-civitai-token").addEventListener("click", async () => {
+  await api("/api/auth/token?provider=civitai", { method: "DELETE" });
+  document.getElementById("civitai-token-status").textContent = civitaiTokenText(false, false);
+  document.getElementById("remember-civitai-token").checked = false;
 });
 document.getElementById("preset-save").addEventListener("click", async () => {
   const ids = (state.snapshot && state.snapshot.queue || []).map((row) => row.id);

@@ -82,7 +82,7 @@ def test_api_remember_keeps_it_off_the_archive_and_out_of_export(tmp_path, clock
     config = make_config(tmp_path, clock=clock, disk=disk)
     with TestClient(create_app(config), headers=AUTH) as client:
         reply = client.post("/api/auth/token", json={"token": SECRET, "remember": True}).json()
-        assert reply == {"token_set": True, "remembered": True}
+        assert reply == {"provider": "hf", "token_set": True, "remembered": True}
         assert client.get("/api/snapshot").json()["token_remembered"] is True
         assert SECRET not in client.get("/api/export").text
         manifest = client.post("/api/manifest/export")
@@ -92,13 +92,13 @@ def test_api_remember_keeps_it_off_the_archive_and_out_of_export(tmp_path, clock
 
     with TestClient(create_app(make_config(tmp_path, clock=clock, disk=disk)), headers=AUTH) as client:
         assert client.get("/api/snapshot").json()["token_set"] is True
-        assert client.delete("/api/auth/token").json() == {"token_set": False, "remembered": False}
+        assert client.delete("/api/auth/token").json() == {"provider": "hf", "token_set": False, "remembered": False}
     assert not (config.data_dir / TOKEN_FILE).exists()
 
 
 def test_api_without_remember_does_not_survive_restart(tmp_path, clock, disk):
     with TestClient(create_app(make_config(tmp_path, clock=clock, disk=disk)), headers=AUTH) as client:
         reply = client.post("/api/auth/token", json={"token": SECRET}).json()
-        assert reply == {"token_set": True, "remembered": False}
+        assert reply == {"provider": "hf", "token_set": True, "remembered": False}
     with TestClient(create_app(make_config(tmp_path, clock=clock, disk=disk)), headers=AUTH) as client:
         assert client.get("/api/snapshot").json()["token_set"] is False

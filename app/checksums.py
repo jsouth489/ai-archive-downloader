@@ -105,6 +105,10 @@ def upstream_files(item: dict, fetch, token: str | None = None) -> list[dict]:
     method = item.get("method") or ""
     if method.startswith("hf") and "/" in (item.get("src") or "") and not str(item.get("src")).startswith("http"):
         return _hf_files(item, fetch, token)
+    if item.get("source") == "civitai":
+        from app.sources import civitai
+
+        return civitai.upstream_files(item)
     if method in {"modelscope", "ollama"}:
         from app.sources import modelscope, ollama
 

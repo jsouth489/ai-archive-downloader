@@ -41,6 +41,7 @@ class DownloadSpec:
     wheel_python: str = "3.12"
     wheel_platform: str = "win_amd64"
     repo_type: str = "model"
+    source: str = ""
 
 
 @dataclass
@@ -93,6 +94,7 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
         wheel_python=str(settings.get("wheel_python") or "3.12"),
         wheel_platform=str(settings.get("wheel_platform") or "win_amd64"),
         repo_type=repo_type_of(item),
+        source=str(item.get("source") or ""),
     )
 
 
@@ -298,6 +300,9 @@ class RealDownloader:
         return limiter.bytes_per_sec / (len(self._capped) + 1)
 
     def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> Handle:
+        if spec.method == "http" and spec.source == "civitai" and token:
+            # A token on a curl or aria2 command line would show in the process list.
+            return PythonHttpHandle(spec, limiter, token, auth=token)
         if spec.method == "http" and spec.http_engine == "aria2" and not aria2_binary():
             handle = PythonHttpHandle(spec, limiter, token)
             handle.progress.logs.append("aria2c is not installed, so this download uses the built-in Python engine.")
@@ -439,7 +444,8 @@ class ProcDownloadHandle(Handle):
 
 
 class PythonHttpHandle(Handle):
-    def __init__(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None):
+    def __init__(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None, auth: str | None = None):
+        self.auth = auth
         self.spec = spec
         self.limiter = limiter
         self.token = token
@@ -461,7 +467,7 @@ class PythonHttpHandle(Handle):
 
     def _run(self) -> None:
         try:
-            download_http(self.spec, self.limiter, self.control, self.progress)
+            download_http(self.spec, self.limiter, self.control, self.progress, auth=self.auth)
         except Exception as exc:  # noqa: BLE001 - surface any socket error to the queue
             if self.control.cancel.is_set():
                 self.progress.cancelled = True
@@ -496,7 +502,7 @@ def retry_after_seconds(value) -> float:
     return max(0.0, min(3600.0, seconds))
 
 
-def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, progress: Progress) -> None:
+def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, progress: Progress, auth: str | None = None) -> None:
     from app.paths import long_path
 
     dest = Path(long_path(spec.dest))
@@ -507,6 +513,9 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
     if done:
         headers["Range"] = f"bytes={done}-"
     request = Request(spec.url or "", headers=headers)  # noqa: S310 - http(s) only, checked when the item is saved
+    if auth and (spec.url or "").startswith("https://civitai.com/"):
+        # Unredirected: urllib does not copy it to the CDN host that Civitai redirects to.
+        request.add_unredirected_header("Authorization", f"Bearer {auth}")
     try:
         response = urlopen(request, timeout=60)  # noqa: S310 - user supplied http(s) only
     except HTTPError as exc:

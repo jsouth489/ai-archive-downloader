@@ -158,7 +158,8 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
         leaf_source = f"{leaf_source}-{Path(include[0]).stem}"
     leaf = sanitize_segment(str(leaf_source), "custom-model")
     if method == "http":
-        filename = sanitize_segment(Path(str(payload.get("download_url") or src)).name or "download.bin", "download.bin")
+        named = payload.get("file_name") or Path(str(payload.get("download_url") or src).split("?")[0]).name
+        filename = sanitize_segment(str(named) or "download.bin", "download.bin")
         relpath = f"{suite_dir}/custom/{leaf}/{filename}"
     else:
         relpath = f"{suite_dir}/custom/{leaf}"
@@ -198,6 +199,7 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
         "known_files": files[:2000],
         **_repo_type_field(payload, method),
         **_hardware_field(payload),
+        **_source_field(payload, method),
         "created_at": payload.get("created_at") or now,
         "updated_at": now,
     }
@@ -210,6 +212,8 @@ def batch_identity(parsed) -> tuple[str, str, list[str]]:
         method = "hf_files" if include else "hf_snapshot"
         src = {"dataset": f"datasets/{parsed.src}", "space": f"spaces/{parsed.src}"}.get(parsed.repo_type, parsed.src)
         return method, src, include
+    if parsed.kind == "civitai":
+        return "http", parsed.download_url or parsed.src, []
     if parsed.kind in {"git", "modelscope", "ollama"}:
         return parsed.kind, parsed.src, []
     return "http", parsed.download_url or parsed.src, []
@@ -301,6 +305,16 @@ def _hardware_field(payload: dict) -> dict:
         return {}
     kept["source"] = str(raw.get("source") or "inspect")[:24]
     return {"hardware": kept}
+
+
+def _source_field(payload: dict, method: str) -> dict:
+    """A Civitai file keeps its source and the SHA256 Civitai published for it."""
+    import re
+
+    if method != "http" or payload.get("source") != "civitai":
+        return {}
+    sha = str(payload.get("sha256") or "").lower()
+    return {"source": "civitai", **({"sha256": sha} if re.fullmatch(r"[a-f0-9]{64}", sha) else {})}
 
 
 def _repo_type_field(payload: dict, method: str) -> dict:

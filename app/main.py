@@ -32,7 +32,7 @@ from app.runtimes import Runtimes
 from app.scrub import Scrubber
 from app.search_index import SearchIndex
 from app.second_opinion import run_second_opinion
-from app.secretbox import TokenVault
+from app.secretbox import CIVITAI_TOKEN_FILE, TokenVault
 from app.security import LocalGuard, build_allowed_hosts, new_api_token
 from app.state import StateStore
 from app.team import TeamService
@@ -44,6 +44,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     config = config or AppConfig.from_env()
     catalog = Catalog.load(effective_catalog_path(config.catalog_path, config.data_dir))
     tokens = TokenStore(TokenVault(config.data_dir))
+    civitai_tokens = TokenStore(TokenVault(config.data_dir, filename=CIVITAI_TOKEN_FILE))
     started = [item["id"] for item in catalog.items.values() if item.get("started")]
     state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen)
     if config.settings:
@@ -96,7 +97,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         queue.notifications,
         config.data_dir,
     )
-    meta = MetadataService(config.hf_api_base, config.github_api_base, tokens.get, config.metadata_client)
+    queue.civitai_token_getter = civitai_tokens.get
+    meta = MetadataService(config.hf_api_base, config.github_api_base, tokens.get, config.metadata_client, civitai_token_getter=civitai_tokens.get)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -130,6 +132,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.api_token = api_token
     app.state.catalog = catalog
     app.state.tokens = tokens
+    app.state.civitai_tokens = civitai_tokens
     app.state.state = state
     app.state.custom = custom
     app.state.queue = queue
