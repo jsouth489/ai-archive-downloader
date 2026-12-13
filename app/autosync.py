@@ -29,15 +29,28 @@ def _iso(stamp: float | None) -> str | None:
     return datetime.fromtimestamp(stamp, UTC).replace(microsecond=0).isoformat()
 
 
-def export_and_sign(state, items: list[dict], data_dir) -> dict:
-    """Write manifest v5 and sign it. Shared by the button and the queue-drain hook."""
-    from app.manifest import export_manifest
+HASH_CACHE_NAME = "hash_cache.json"
+
+
+def export_and_sign(state, items: list[dict], data_dir, progress=None, cancel=None, full: bool = False) -> dict:
+    """Write manifest v5 and sign it. Shared by the button, the background job and the queue-drain hook.
+
+    Digests of files whose size and modification time are unchanged come from the hash cache
+    in the data folder, unless ``full`` asks to read every file again.
+    """
+    from app.manifest import HashCache, export_manifest
     from app.policy import get_policy, is_active, policy_manifest_entry
     from app.signing import SigningUnavailable, sign_archive
 
     records = state.snapshot()["items"]
     policy = get_policy(state.settings())
-    payload = export_manifest(state.base_dir, items, records, policy_manifest_entry(policy) if is_active(policy) else None)
+    cache = HashCache(None if full else Path(data_dir) / HASH_CACHE_NAME)
+    if full:
+        cache.path = Path(data_dir) / HASH_CACHE_NAME  # read nothing old, but keep the fresh digests
+    payload = export_manifest(
+        state.base_dir, items, records, policy_manifest_entry(policy) if is_active(policy) else None, cache=cache, progress=progress, cancel=cancel
+    )
+    payload["hash_cache"] = {"reused": cache.hits, "read": cache.misses}
     try:
         signing = sign_archive(state.base_dir, data_dir)
     except SigningUnavailable as exc:
@@ -178,3 +191,50 @@ class AutoSync:
                 self.tick()
             except Exception:  # noqa: BLE001
                 logger.exception("mirror schedule failed")
+
+
+class ManifestJob:
+    """Manifest export in the background, so a large archive never ties up a web request."""
+
+    def __init__(self, state, item_lookup, data_dir):
+        from app.dedupe import BackgroundJob
+
+        self.state = state
+        self.item_lookup = item_lookup
+        self.data_dir = Path(data_dir)
+        self.job = BackgroundJob(data_dir)
+        self.job.name = "manifest-export"
+
+    def status(self) -> dict:
+        return self.job.status()
+
+    def cancel(self) -> dict:
+        return self.job.cancel()
+
+    def start(self, full: bool = False, background: bool = True) -> dict:
+        from app.manifest import plan_export
+
+        items = self.item_lookup()
+        planned = plan_export(self.state.base_dir, items, self.state.snapshot()["items"])
+        job = self.job
+
+        def progress(path: str, size: int) -> None:
+            if size:
+                job._bump("files_done")
+                job._bump("bytes_done", size)
+            else:
+                job._set(current=path)
+
+        def work() -> dict:
+            result = export_and_sign(self.state, items, self.data_dir, progress=progress, cancel=job._cancel, full=full)
+            signing = result.get("signing") or {}
+            return {
+                "item_count": result.get("item_count", 0),
+                "file_count": result.get("file_count", 0),
+                "signing": signing,
+                "hash_cache": result.get("hash_cache") or {},
+                "status": "done" if signing.get("status") == "signed" else "done_with_errors",
+                "message": "" if signing.get("status") == "signed" else str(signing.get("message") or "The manifest was written but not signed."),
+            }
+
+        return job._launch({"files_done": 0, "bytes_done": 0, "full": full, **planned}, work, background)

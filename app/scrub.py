@@ -92,7 +92,7 @@ class Scrubber:
             except OSError:
                 continue
             for path in paths:
-                if path.name in SKIP_NAMES or is_os_junk(path.relative_to(root) if root.is_dir() else path.name):
+                if path.name in SKIP_NAMES or is_os_junk(path.relative_to(root) if root.is_dir() else path.name, path):
                     continue
                 rel = path.relative_to(Path(base)).as_posix() if path.is_relative_to(Path(base)) else str(path)
                 rows.setdefault(rel, {"path": rel, "id": item["id"], "sha256": str(baseline.get(rel) or ""), "baseline": True})

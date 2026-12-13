@@ -1929,21 +1929,35 @@ function renderBatchLines(lines) {
   });
 }
 
+function manifestJobText(job) {
+  if (!job || job.status === "idle") return "";
+  const head = { running: "Exporting the manifest", done: "Wrote ARCHIVE-MANIFEST.json", done_with_errors: "Wrote ARCHIVE-MANIFEST.json with a problem", cancelled: "Export stopped", failed: "Export failed" }[job.status] || job.status;
+  const lines = [head + ": " + (job.files_done || 0) + " of " + (job.files_total || 0) + " files, " + formatBytes(job.bytes_done || 0) + " of " + formatBytes(job.bytes_total || 0) + "."];
+  if (job.current && job.status === "running") lines.push("Now: " + job.current);
+  if (job.hash_cache && job.status !== "running") lines.push("Reused " + (job.hash_cache.reused || 0) + " unchanged digests, read " + (job.hash_cache.read || 0) + " files.");
+  if (job.signing) lines.push(job.signing.status === "signed" ? "Signed with key " + job.signing.key_id + "." : "Not signed: " + (job.signing.message || "signing is unavailable."));
+  if (job.message) lines.push(job.message);
+  return lines.join("\n");
+}
+
 async function exportManifest(statusId) {
   const box = document.getElementById(statusId);
   try {
-    const result = await api("/api/manifest/export", { method: "POST" });
-    const { signing, ...manifest } = result;
-    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
+    let job = await api("/api/manifest/export/start", { method: "POST" });
+    while (job.status === "running") {
+      if (box) box.textContent = manifestJobText(job);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      job = await api("/api/manifest/export/status");
+    }
+    if (box) box.textContent = manifestJobText(job);
+    if (job.status !== "done" && job.status !== "done_with_errors") return;
+    const manifest = await api("/api/manifest/file");
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" }));
     link.download = "ARCHIVE-MANIFEST.json";
     link.click();
-    const signed = signing && signing.status === "signed"
-      ? " Signed with key " + signing.key_id + "."
-      : " Not signed: " + ((signing && signing.message) || "signing is unavailable.");
-    const sample = (result.items || []).slice(0, 3).map((row) => (row.name || row.id) + ": " + (row.offline_restore || "")).join("\n");
-    if (box) box.textContent = "Exported " + (result.item_count || 0) + " items to ARCHIVE-MANIFEST.json." + signed + (sample ? "\nOffline restore lines, first few:\n" + sample : "");
+    const sample = (manifest.items || []).slice(0, 3).map((row) => (row.name || row.id) + ": " + (row.offline_restore || "")).join("\n");
+    if (box && sample) box.textContent += "\nOffline restore lines, first few:\n" + sample;
   } catch (err) {
     if (box) box.textContent = err.message;
   }

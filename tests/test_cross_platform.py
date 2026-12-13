@@ -168,8 +168,9 @@ def test_files_the_os_writes_are_left_out_of_checksums(tmp_path):
     model = tmp_path / "01-llms" / "tiny"
     (model / ".Spotlight-V100").mkdir(parents=True)
     (model / "weights.gguf").write_bytes(b"model")
-    for junk in (".DS_Store", "._weights.gguf", "Thumbs.db", "desktop.ini"):
+    for junk in (".DS_Store", "Thumbs.db", "desktop.ini"):
         (model / junk).write_bytes(b"os")
+    (model / "._weights.gguf").write_bytes(b"\x00\x05\x16\x07" + b"\x00" * 40)
     (model / ".Spotlight-V100" / "store.db").write_bytes(b"os")
     assert is_os_junk("a/b/.DS_Store") and is_os_junk("._x.safetensors") and is_os_junk(".Trashes/501/x")
     assert not is_os_junk("a/model.safetensors") and not is_os_junk(".gitattributes")
@@ -178,3 +179,19 @@ def test_files_the_os_writes_are_left_out_of_checksums(tmp_path):
     assert (model / "SHA256SUMS").read_text(encoding="ascii").strip().endswith("  weights.gguf")
     rows = _files_for(tmp_path, "01-llms/tiny")
     assert [row["path"] for row in rows] == ["01-llms/tiny/weights.gguf"]
+
+
+def test_a_real_file_named_dot_underscore_is_still_checked(tmp_path):
+    from app.hashing import generate_sums
+    from app.manifest import _files_for
+    from app.paths import is_os_junk
+
+    model = tmp_path / "01-llms" / "tiny"
+    model.mkdir(parents=True)
+    (model / "weights.gguf").write_bytes(b"model")
+    (model / "._config.json").write_bytes(b'{"real": true}')
+    (model / "._weights.gguf").write_bytes(b"\x00\x05\x16\x07rest")
+    assert not is_os_junk("._config.json", model / "._config.json")
+    assert is_os_junk("._weights.gguf", model / "._weights.gguf")
+    assert generate_sums(model)["count"] == 2
+    assert sorted(row["path"] for row in _files_for(tmp_path, "01-llms/tiny")) == ["01-llms/tiny/._config.json", "01-llms/tiny/weights.gguf"]

@@ -192,6 +192,37 @@ def register(app: FastAPI) -> None:
             raise HTTPException(400, exc.message) from exc
         return {**queued, "diff": result}
 
+    @app.post("/api/manifest/export/start")
+    def manifest_export_start(full: bool = False):
+        from app.dedupe import JobBusy
+
+        try:
+            return app.state.manifest_job.start(full=full)
+        except JobBusy as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(400, f"Could not read the archive folder: {exc}") from exc
+
+    @app.get("/api/manifest/export/status")
+    def manifest_export_status():
+        return app.state.manifest_job.status()
+
+    @app.post("/api/manifest/export/cancel")
+    def manifest_export_cancel():
+        return app.state.manifest_job.cancel()
+
+    @app.get("/api/manifest/file")
+    def manifest_file():
+        from fastapi.responses import FileResponse
+
+        from app.manifest import MANIFEST_NAME
+        from app.paths import join_path
+
+        path = Path(join_path(app.state.state.base_dir, MANIFEST_NAME))
+        if not path.is_file():
+            raise HTTPException(404, "No manifest yet. Export one first.")
+        return FileResponse(path, media_type="application/json", filename=MANIFEST_NAME)
+
     @app.post("/api/manifest/export")
     def manifest_export():
         from app.autosync import export_and_sign
