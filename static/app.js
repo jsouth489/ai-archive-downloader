@@ -529,6 +529,19 @@ function renderCatalog() {
   });
 }
 
+function secondOpinionBadge(row, testPrefix) {
+  const second = row.second_opinion || "";
+  const own = row.checksum_status || "";
+  if (!second) return null;
+  const attrs = { "data-testid": testPrefix + row.id, title: row.second_opinion_detail || "" };
+  if ((own === "verified" && second === "mismatch") || (own === "mismatch" && second === "ok")) {
+    return el("span", { ...attrs, class: "badge bad", text: "Checks disagree" });
+  }
+  if (second === "mismatch") return el("span", { ...attrs, class: "badge bad", text: "hf verify failed" });
+  if (second === "ok") return el("span", { ...attrs, class: "badge ok", text: "hf verify agrees" });
+  return null;
+}
+
 function revisionLabel(row) {
   if (!row) return "";
   if (row.pinned_revision) return "Pinned " + String(row.pinned_revision).slice(0, 12);
@@ -545,6 +558,8 @@ function revisionBlock(item, prefix) {
   else if (item.checksum_status === "verified") block.append(el("span", { class: "badge ok", text: "Checksum verified" }));
   else if (item.checksum_status === "retrying") block.append(el("span", { class: "badge", text: "Checksum retry" }));
   else if (item.checksum_status === "unverified") block.append(el("span", { class: "badge", text: "No upstream checksum" }));
+  const opinion = secondOpinionBadge(item, (prefix || "cat-") + "second-opinion-");
+  if (opinion) block.append(opinion);
   const input = el("input", { type: "text", "data-testid": (prefix || "") + "revision-input-" + item.id, placeholder: "Commit SHA or digest", value: item.pinned_revision || item.resolved_revision || "" });
   block.append(input);
   block.append(el("button", { type: "button", "data-action": "pin-revision", "data-id": item.id, "data-prefix": prefix || "", "data-testid": (prefix || "") + "pin-" + item.id, text: "Pin revision" }));
@@ -580,6 +595,8 @@ function renderQueue() {
     else if (row.checksum_status === "retrying") title.append(el("span", { class: "badge", text: "Checksum retry" }));
     else if (row.checksum_status === "unverified") title.append(el("span", { class: "badge", text: "No upstream checksum" }));
     if (row.drift) title.append(el("span", { class: "badge moved", text: "Upstream moved" }));
+    const opinion = secondOpinionBadge(row, "second-opinion-");
+    if (opinion) title.append(opinion);
     const rev = revisionLabel(row);
     if (rev) title.append(el("div", { class: "meta", text: rev }));
     card.append(title);
@@ -669,6 +686,8 @@ function fillSettingsOnce() {
   if (interval && settings.updates_interval_hours) interval.value = settings.updates_interval_hours;
   const autoVerify = document.getElementById("auto-verify-checksums");
   if (autoVerify) autoVerify.checked = settings.auto_verify_checksums !== false;
+  const secondOpinion = document.getElementById("second-opinion-verify");
+  if (secondOpinion) secondOpinion.checked = settings.second_opinion_verify !== false;
   const checksumRetries = document.getElementById("checksum-max-retries");
   if (checksumRetries && settings.checksum_max_retries != null) checksumRetries.value = settings.checksum_max_retries;
   const desktop = document.getElementById("desktop-notifications");
@@ -1095,6 +1114,7 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     updates_enabled: document.getElementById("updates-enabled").checked,
     updates_interval_hours: Number(document.getElementById("updates-interval").value),
     auto_verify_checksums: document.getElementById("auto-verify-checksums").checked,
+    second_opinion_verify: document.getElementById("second-opinion-verify").checked,
     checksum_max_retries: Number(document.getElementById("checksum-max-retries").value),
     desktop_notifications: document.getElementById("desktop-notifications").checked,
     webhook_url: document.getElementById("webhook-url").value.trim(),

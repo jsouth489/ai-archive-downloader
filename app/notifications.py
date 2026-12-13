@@ -218,6 +218,9 @@ def _copy(event: str, detail: dict) -> tuple[str, str]:
         name = detail.get("name") or detail.get("item_id") or "item"
         error = detail.get("error") or "The download failed."
         return "Offline AI Archive", f"Permanent failure for {name}: {error}"
+    if event == "check_warning":
+        name = detail.get("name") or detail.get("item_id") or "item"
+        return "Offline AI Archive", f"The two checksum checks disagree for {name}. Look at it before you rely on it."
     return "Offline AI Archive", detail.get("message") or event
 
 

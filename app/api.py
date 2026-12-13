@@ -62,6 +62,7 @@ class SettingsIn(BaseModel):
     updates_interval_hours: int | None = None
     auto_verify_checksums: bool | None = None
     checksum_max_retries: int | None = None
+    second_opinion_verify: bool | None = None
     desktop_notifications: bool | None = None
     webhook_url: str | None = None
     post_queue_hook: str | None = None

@@ -103,6 +103,8 @@ def register(app: FastAPI) -> None:
                     "resolved_revision": (record or {}).get("resolved_revision") or "",
                     "upstream_revision": (record or {}).get("upstream_revision") or "",
                     "drift": bool((record or {}).get("drift")),
+                    "second_opinion": (record or {}).get("second_opinion") or "",
+                    "second_opinion_detail": (record or {}).get("second_opinion_detail") or "",
                 }
             )
         return {"items": rows, "count": len(rows)}

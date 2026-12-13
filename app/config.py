@@ -30,6 +30,7 @@ DEFAULT_SETTINGS = {
     "updates_interval_hours": 24,
     "auto_verify_checksums": True,
     "checksum_max_retries": 2,
+    "second_opinion_verify": True,
     "desktop_notifications": True,
     "webhook_url": "",
     "post_queue_hook": "none",
@@ -68,6 +69,7 @@ class AppConfig:
     allowed_hosts: tuple[str, ...] = ()
     api_token: str | None = None
     base_dir_chosen: bool = True
+    second_opinion: object | None = None
 
     @classmethod
     def from_env(cls) -> AppConfig:

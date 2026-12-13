@@ -23,6 +23,7 @@ from app.metadata import MetadataService
 from app.notifications import NotificationCenter
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
+from app.second_opinion import run_second_opinion
 from app.security import LocalGuard, build_allowed_hosts, new_api_token
 from app.state import StateStore
 from app.util import read_json
@@ -50,6 +51,9 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     else:
         downloader = RealDownloader()
     prereqs = PrereqChecker(tokens, config.prereq_runner)
+    second_opinion = config.second_opinion
+    if second_opinion is None and not config.fake_downloads and config.downloader is None:
+        second_opinion = run_second_opinion
     queue = QueueManager(
         catalog,
         state,
@@ -60,6 +64,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         tokens.get,
         checksum_fetch=config.checksum_fetch or checksum_fetch,
         notifications=NotificationCenter(),
+        second_opinion=second_opinion,
     )
     meta = MetadataService(config.hf_api_base, config.github_api_base, tokens.get, config.metadata_client)
 

@@ -43,7 +43,7 @@ class SystemClock:
 
 
 class QueueManager:
-    def __init__(self, catalog, state, custom, downloader, clock, disk, token_getter, checksum_fetch=None, notifications=None):
+    def __init__(self, catalog, state, custom, downloader, clock, disk, token_getter, checksum_fetch=None, notifications=None, second_opinion=None):
         self.catalog = catalog
         self.state = state
         self.custom = custom
@@ -53,6 +53,8 @@ class QueueManager:
         self.token_getter = token_getter
         self.checksum_fetch = checksum_fetch
         self.notifications = notifications or NotificationCenter()
+        # Optional callable(item, base_dir, token) that runs hf cache verify as an independent check.
+        self.second_opinion = second_opinion
         self.limiter = RateLimiter(clock)
         self._lock = threading.RLock()
         self._handles: dict = {}
@@ -332,6 +334,8 @@ class QueueManager:
                     "resolved_revision": record.get("resolved_revision") or "",
                     "upstream_revision": record.get("upstream_revision") or "",
                     "drift": bool(record.get("drift")),
+                    "second_opinion": record.get("second_opinion") or "",
+                    "second_opinion_detail": record.get("second_opinion_detail") or "",
                 }
                 if item.get("method") == "manual":
                     continue
@@ -723,6 +727,7 @@ class QueueManager:
         if verify:
             merged.setdefault("resolved_revision", (self.state.snapshot()["items"].get(item_id) or {}).get("resolved_revision"))
             result = self._check_checksums(merged)
+            self._record_second_opinion(item_id, self._run_second_opinion(merged, result))
             self._apply_verification(item_id, result)
         else:
             self._mark_completed(item_id)
@@ -736,12 +741,14 @@ class QueueManager:
                 if found and found.get("sha"):
                     item = {**item, "resolved_revision": found["sha"]}
                 result = self._check_checksums(item)
+            second = self._run_second_opinion(item, result) if verify else None
             with self._lock:
                 record = self.state.snapshot()["items"].get(item_id) or {}
                 if record.get("status") != "verifying":
                     return  # cancelled or changed while hashing
                 self._record_revision(item_id, found)
                 if verify:
+                    self._record_second_opinion(item_id, second)
                     self._apply_verification(item_id, result)
                 else:
                     self._mark_completed(item_id)
@@ -796,6 +803,33 @@ class QueueManager:
             return {"report": verify_item(item, self.state.base_dir, fetch, token, compute_local=True), "item": item}
         except Exception as exc:  # noqa: BLE001
             return {"error": str(exc), "item": item}
+
+    def _run_second_opinion(self, item: dict, result: dict | None) -> dict | None:
+        """Run hf cache verify after our own check. Skipped when our check already found a bad file."""
+        if self.second_opinion is None or not self.state.settings().get("second_opinion_verify", True):
+            return None
+        if result and result.get("report") is not None and not checksum_outcome(result["report"])["ok"]:
+            return None  # the retry downloads the bad file again, so a second check would only repeat it
+        token = self.token_getter() if self.token_getter else None
+        try:
+            return self.second_opinion(item, self.state.base_dir, token)
+        except Exception as exc:  # noqa: BLE001
+            return {"status": "error", "detail": str(exc)}
+
+    def _record_second_opinion(self, item_id: str, found: dict | None) -> None:
+        if not found:
+            return
+        status = str(found.get("status") or "error")
+        detail = str(found.get("detail") or "")
+        self.state.update_record(item_id, second_opinion=status, second_opinion_detail=detail)
+        if status == "mismatch":
+            self._append_logs(item_id, [f"Second check (hf cache verify) found a problem: {detail}"])
+            item = self._item(item_id)
+            self._notify("check_warning", {"item_id": item_id, "name": (item or {}).get("name") or item_id, "error": detail})
+        elif status == "ok":
+            self._append_logs(item_id, ["Second check (hf cache verify) agrees."])
+        else:
+            self._append_logs(item_id, [f"Second check skipped: {detail}"])
 
     def _verify_download(self, item_id: str, item: dict) -> str:
         """Return ok, retry, or failed. ok means the caller should mark the item completed."""
