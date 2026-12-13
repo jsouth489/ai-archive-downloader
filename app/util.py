@@ -23,6 +23,21 @@ def read_json(path: Path) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+REPO_TYPES = ("model", "dataset", "space")
+_HF_API_ROOT = {"model": "models", "dataset": "datasets", "space": "spaces"}
+
+
+def repo_type_of(item: dict) -> str:
+    """Hugging Face repo type of an item. Absent means model."""
+    value = str(item.get("repo_type") or "model")
+    return value if value in REPO_TYPES else "model"
+
+
+def hf_api_root(item: dict) -> str:
+    """The Hugging Face API path segment for this item: models, datasets or spaces."""
+    return _HF_API_ROOT[repo_type_of(item)]
+
+
 def license_group(lic: str) -> str:
     text = (lic or "").strip()
     lower = text.lower()

@@ -19,6 +19,7 @@ class ParsedInput:
     page_url: str | None = None
     preferred_file: str | None = None
     download_url: str | None = None
+    repo_type: str = "model"
 
 
 class MetadataError(Exception):
@@ -35,6 +36,8 @@ def parse_repo_input(raw: str) -> ParsedInput:
     if lowered.startswith("file:") or lowered.startswith("javascript:") or lowered.startswith("data:"):
         raise MetadataError("Only http and https URLs, or a Hugging Face repo id, are accepted.")
     if "://" not in text:
+        if lowered.startswith(("datasets/", "spaces/")):
+            return _parse_hf_url(text, "/" + text)
         if _HF_ID.fullmatch(text):
             return ParsedInput(kind="hf", src=text, page_url=f"https://huggingface.co/{text}")
         raise MetadataError("That does not look like a repo id. Example: org/new-model")
@@ -52,6 +55,12 @@ def parse_repo_input(raw: str) -> ParsedInput:
 
 def _parse_hf_url(url: str, path: str) -> ParsedInput:
     parts = [part for part in path.split("/") if part]
+    repo_type = "model"
+    if parts and parts[0] == "spaces":
+        raise MetadataError("Hugging Face Spaces are not supported yet. Paste a model or dataset repo.")
+    if parts and parts[0] == "datasets":
+        repo_type = "dataset"
+        parts = parts[1:]
     if len(parts) < 2:
         raise MetadataError("That Hugging Face URL does not include an org and repo.")
     repo = f"{parts[0]}/{parts[1]}"
@@ -63,12 +72,14 @@ def _parse_hf_url(url: str, path: str) -> ParsedInput:
         filename = rest.split("/")[-1] if rest else ""
         if rest and "." in filename:
             preferred = rest
+    prefix = "datasets/" if repo_type == "dataset" else ""
     return ParsedInput(
         kind="hf",
         src=repo,
-        page_url=f"https://huggingface.co/{repo}",
+        page_url=f"https://huggingface.co/{prefix}{repo}",
         preferred_file=preferred,
         download_url=url if preferred and "/resolve/" in path else None,
+        repo_type=repo_type,
     )
 
 
@@ -127,7 +138,8 @@ class MetadataService:
 
     def _inspect_hf(self, parsed: ParsedInput) -> dict:
         headers = self._hf_headers()
-        model_url = f"{self.hf_base}/api/models/{parsed.src}"
+        root = "datasets" if parsed.repo_type == "dataset" else "models"
+        model_url = f"{self.hf_base}/api/{root}/{parsed.src}"
         response = self._request("GET", model_url, headers)
         if response.status_code == 404:
             raise MetadataError(f"Hugging Face repo {parsed.src} was not found.")
@@ -142,7 +154,7 @@ class MetadataService:
             model = {"gated": True, "id": parsed.src}
         else:
             raise MetadataError(f"Hugging Face returned HTTP {response.status_code} for {parsed.src}.")
-        files = self._hf_files(parsed.src, headers, model)
+        files = self._hf_files(parsed.src, headers, model, root)
         card = model.get("cardData") or {}
         license_name = card.get("license") or _license_tag(model.get("tags") or []) or "Unknown"
         gated_value = model.get("gated")
@@ -156,6 +168,7 @@ class MetadataService:
             warnings.append("This repo is gated. Accept the terms on Hugging Face and set a token, or run hf auth login.")
         if response.status_code in {401, 403}:
             warnings.append("The file list could not be read yet. Set a token and inspect again.")
+        default_note = "Hugging Face dataset" if parsed.repo_type == "dataset" else "Hugging Face snapshot"
         return {
             "ok": True,
             "kind": "hf",
@@ -171,12 +184,13 @@ class MetadataService:
             "preferred_file": parsed.preferred_file,
             "page_url": parsed.page_url,
             "download_url": parsed.download_url,
-            "note": (model.get("pipeline_tag") or "Hugging Face snapshot"),
+            "note": (model.get("pipeline_tag") or default_note),
             "warnings": warnings,
+            "repo_type": parsed.repo_type,
         }
 
-    def _hf_files(self, repo: str, headers: dict, model: dict) -> list[dict]:
-        tree_url = f"{self.hf_base}/api/models/{repo}/tree/main?recursive=1"
+    def _hf_files(self, repo: str, headers: dict, model: dict, root: str = "models") -> list[dict]:
+        tree_url = f"{self.hf_base}/api/{root}/{repo}/tree/main?recursive=1"
         try:
             response = self._request("GET", tree_url, headers)
         except MetadataError:
@@ -230,6 +244,13 @@ class MetadataService:
             license_name = "Unknown"
         size_bytes = int(payload.get("size") or 0) * 1024
         description = payload.get("description") or "GitHub source repository."
+        assets, release_tag = self._github_release_assets(parsed.src, headers)
+        warnings = ["GitHub reports git object size, not a release-asset size."]
+        if assets:
+            warnings.append(
+                f"The latest release ({release_tag}) has {len(assets)} file(s). "
+                "Pick one to save it as a direct download, or keep Clone to copy the source."
+            )
         return {
             "ok": True,
             "kind": "git",
@@ -241,13 +262,46 @@ class MetadataService:
             "snapshot_bytes": size_bytes,
             "gb": round(size_bytes / 1_000_000_000, 4) if size_bytes else 0,
             "estimated": True,
-            "files": [],
+            "files": assets,
             "preferred_file": None,
             "page_url": payload.get("html_url") or parsed.page_url,
             "download_url": None,
             "note": f"{description} GitHub's size figure is the git data size, so treat it as an estimate.",
-            "warnings": ["GitHub reports git object size, not a release-asset size."],
+            "warnings": warnings,
+            "repo_type": "model",
+            "release_tag": release_tag,
         }
+
+    def _github_release_assets(self, src: str, headers: dict) -> tuple[list[dict], str | None]:
+        """Files attached to the latest release. A repo with no release returns none."""
+        try:
+            response = self._request("GET", f"{self.github_base}/repos/{src}/releases/latest", headers)
+        except MetadataError:
+            return [], None
+        if response.status_code != 200:
+            return [], None
+        try:
+            payload = response.json()
+        except ValueError:
+            return [], None
+        if not isinstance(payload, dict):
+            return [], None
+        tag = str(payload.get("tag_name") or "") or None
+        prefix = f"https://github.com/{src}/releases/download/"
+        assets = []
+        for entry in payload.get("assets") or []:
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("name") or "")
+            url = str(entry.get("browser_download_url") or "")
+            # Only GitHub's own download links for this repo. Anything else is not saved from here.
+            if not name or not url.startswith(prefix):
+                continue
+            row = _file_row(name, entry.get("size"))
+            row["url"] = url
+            row["asset"] = True
+            assets.append(row)
+        return assets, tag
 
     def _inspect_http(self, parsed: ParsedInput) -> dict:
         url = parsed.download_url or parsed.src

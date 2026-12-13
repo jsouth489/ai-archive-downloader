@@ -947,13 +947,13 @@ function selectedFile() {
   return picked.value;
 }
 
-function renderFiles(files, preferred) {
+function renderFiles(files, preferred, kind) {
   const box = document.getElementById("add-repo-files");
   box.textContent = "";
   const full = el("label", { class: "file" });
   const fullInput = el("input", { type: "radio", name: "filepick", value: "", "data-testid": "file-full" });
   full.append(fullInput);
-  full.append(el("span", { text: "Full snapshot" }));
+  full.append(el("span", { text: kind === "git" ? "Clone the repository" : "Full snapshot" }));
   box.append(full);
   const sorted = (files || []).slice().sort((a, b) => Number(b.gguf) - Number(a.gguf) || String(a.path).localeCompare(String(b.path)));
   sorted.slice(0, 300).forEach((file) => {
@@ -961,7 +961,7 @@ function renderFiles(files, preferred) {
     const input = el("input", { type: "radio", name: "filepick", value: file.path, "data-testid": "file-" + file.path });
     label.append(input);
     const size = file.size ? " (" + formatBytes(file.size) + ")" : "";
-    label.append(el("span", { text: file.path + size + (file.gguf ? " GGUF" : "") }));
+    label.append(el("span", { text: file.path + size + (file.gguf ? " GGUF" : "") + (file.asset ? " (release file)" : "") }));
     box.append(label);
   });
   const match = preferred && box.querySelector('input[value="' + CSS.escape(preferred) + '"]');
@@ -1004,7 +1004,10 @@ async function inspectQuery() {
     document.getElementById("add-repo-gated").checked = !!result.gated;
     document.getElementById("add-repo-warnings").textContent = (result.warnings || []).join(" ");
     if (result.suggested_category) document.getElementById("add-repo-category").value = result.suggested_category;
-    renderFiles(result.files || [], result.preferred_file);
+    renderFiles(result.files || [], result.preferred_file, result.kind);
+    const kindLine = document.getElementById("add-repo-kind");
+    kindLine.hidden = result.repo_type !== "dataset";
+    kindLine.textContent = result.repo_type === "dataset" ? "Dataset" : "";
     document.getElementById("add-repo-anyway").hidden = true;
   } catch (err) {
     error.hidden = false;
@@ -1022,26 +1025,53 @@ function customBody(queue) {
   let method = info.method || "hf_snapshot";
   if (file) method = "hf_files";
   if (!file && String(method) === "hf_files") method = "hf_snapshot";
+  const assetName = info.kind === "git" ? selectedFile() : "";
+  const asset = assetName ? (info.files || []).find((row) => row.path === assetName && row.asset) : null;
+  if (asset) {
+    // One release file is saved as a direct download, not a clone.
+    return Object.assign(customBodyFields(queue, info, pack), {
+      method: "http",
+      src: asset.url,
+      download_url: asset.url,
+      include: [],
+      files: [asset],
+      snapshot_bytes: asset.size || 0,
+      kind: "web",
+      repo_type: "model",
+      name: assetItemName(document.getElementById("add-repo-name").value, asset.path),
+    });
+  }
+  return Object.assign(customBodyFields(queue, info, pack), {
+    method,
+    src: info.src || document.getElementById("add-repo-query").value.trim(),
+    include: file ? [file] : [],
+    download_url: info.download_url || null,
+    files: info.files || [],
+    snapshot_bytes: info.snapshot_bytes || 0,
+    kind: info.kind || null,
+    repo_type: info.repo_type === "dataset" ? "dataset" : "model",
+  });
+}
+
+function assetItemName(name, file) {
+  const base = String(name || "").trim();
+  return base.includes(file) ? base : (base ? base + " " + file : file);
+}
+
+function customBodyFields(queue, info, pack) {
   return {
     name: document.getElementById("add-repo-name").value,
     suite: Number(document.getElementById("add-repo-suite").value || 1),
     tier: document.getElementById("add-repo-tier").value,
     category: document.getElementById("add-repo-category").value || "custom",
-    method,
-    src: info.src || document.getElementById("add-repo-query").value.trim(),
     license: document.getElementById("add-repo-license").value,
     note: info.note || "",
-    include: file ? [file] : [],
-    download_url: info.download_url || null,
     gated: document.getElementById("add-repo-gated").checked,
     estimated: !!info.estimated,
     pack_id: pack && pack !== "__new__" ? pack : null,
     new_pack_title: pack === "__new__" ? document.getElementById("add-repo-new-pack").value : null,
-    files: info.files || [],
-    snapshot_bytes: info.snapshot_bytes || 0,
     page_url: info.page_url || null,
     gb: Number(document.getElementById("add-repo-size").value || 0),
-    kind: info.kind || null,
     confirm_duplicate: state.confirmDuplicate,
     confirm_plain_http: !!state.confirmPlainHttp,
     queue,
@@ -1161,6 +1191,7 @@ function editCustom(id) {
     estimated: item.estimated,
     gb: item.gb,
     preferred_file: (item.include || [])[0] || null,
+    repo_type: item.repo_type || "model",
   };
   openAddPanel();
   document.getElementById("add-repo-title").textContent = "Edit repo";
@@ -1175,7 +1206,10 @@ function editCustom(id) {
   document.getElementById("add-repo-category").value = item.category || "custom";
   fillPackSelect();
   if (item.pack_id) document.getElementById("add-repo-pack").value = item.pack_id;
-  renderFiles(item.known_files || [], (item.include || [])[0]);
+  renderFiles(item.known_files || [], (item.include || [])[0], item.method === "git" ? "git" : "hf");
+  const kindLine = document.getElementById("add-repo-kind");
+  kindLine.hidden = item.repo_type !== "dataset";
+  kindLine.textContent = item.repo_type === "dataset" ? "Dataset" : "";
 }
 
 async function deleteCustom(id) {

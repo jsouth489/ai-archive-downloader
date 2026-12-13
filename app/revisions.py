@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from app.paths import join_path
+from app.util import hf_api_root
 
 _SHA = re.compile(r"^(?:sha256:)?[A-Fa-f0-9]{7,64}$")
 
@@ -66,10 +67,10 @@ def _hf_resolved(item: dict, fetch, token: str | None) -> dict:
     sha = ""
     if fetch is not None and item.get("src"):
         repo = item["src"]
-        info = _call(fetch, f"https://huggingface.co/api/models/{repo}/revision/{ref}", token)
+        info = _call(fetch, f"https://huggingface.co/api/{hf_api_root(item)}/{repo}/revision/{ref}", token)
         sha = _sha_from(info)
         if not sha and ref == "main":
-            info = _call(fetch, f"https://huggingface.co/api/models/{repo}", token)
+            info = _call(fetch, f"https://huggingface.co/api/{hf_api_root(item)}/{repo}", token)
             sha = _sha_from(info)
     if not sha and is_revision(pinned):
         sha = pinned
@@ -80,10 +81,10 @@ def _hf_upstream(item: dict, fetch, token: str | None) -> dict:
     repo = item.get("src") or ""
     if "/" not in repo or repo.startswith("http"):
         return {"sha": "", "source": "huggingface", "error": "No Hugging Face repo id on this item."}
-    info = _call(fetch, f"https://huggingface.co/api/models/{repo}", token)
+    info = _call(fetch, f"https://huggingface.co/api/{hf_api_root(item)}/{repo}", token)
     sha = _sha_from(info)
     if not sha:
-        info = _call(fetch, f"https://huggingface.co/api/models/{repo}/revision/main", token)
+        info = _call(fetch, f"https://huggingface.co/api/{hf_api_root(item)}/{repo}/revision/main", token)
         sha = _sha_from(info)
     if not sha:
         return {"sha": "", "source": "huggingface", "error": "Hugging Face did not return a commit SHA."}

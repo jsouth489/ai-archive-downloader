@@ -11,6 +11,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 from app.paths import join_path
+from app.util import hf_api_root
 
 HF_HOSTS = frozenset({"huggingface.co", "hf.co"})
 MAX_TREE_PAGES = 200
@@ -134,7 +135,7 @@ def _kiwix_file(item: dict, url: str, fetch) -> list[dict]:
 def _hf_files(item: dict, fetch, token: str | None) -> list[dict]:
     repo = item["src"]
     ref = quote(tree_ref(item), safe="")
-    tree = fetch(f"https://huggingface.co/api/models/{repo}/tree/{ref}?recursive=1", token)
+    tree = fetch(f"https://huggingface.co/api/{hf_api_root(item)}/{repo}/tree/{ref}?recursive=1", token)
     if not isinstance(tree, list):
         return []
     patterns = list(item.get("include") or [])

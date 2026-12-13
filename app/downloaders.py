@@ -17,7 +17,7 @@ from urllib.request import Request, urlopen
 
 from app.commands import git_clone_url
 from app.throttle import RateLimiter
-from app.util import is_transient_error, redact
+from app.util import is_transient_error, redact, repo_type_of
 
 
 @dataclass
@@ -40,6 +40,7 @@ class DownloadSpec:
     connections: int = 4
     wheel_python: str = "3.12"
     wheel_platform: str = "win_amd64"
+    repo_type: str = "model"
 
 
 @dataclass
@@ -91,6 +92,7 @@ def build_spec(item: dict, base_dir: str, settings: dict) -> DownloadSpec:
         connections=int(settings.get("aria2_connections") or 4),
         wheel_python=str(settings.get("wheel_python") or "3.12"),
         wheel_platform=str(settings.get("wheel_platform") or "win_amd64"),
+        repo_type=repo_type_of(item),
     )
 
 
@@ -104,6 +106,8 @@ def safe_arg(value: str | None, what: str) -> str:
 
 def hf_argv(spec: DownloadSpec) -> list[str]:
     argv = ["hf", "download", safe_arg(spec.repo_id, "repo id")]
+    if spec.repo_type in {"dataset", "space"}:
+        argv.extend(["--repo-type", spec.repo_type])
     for pattern in spec.include:
         argv.extend(["--include", pattern])
     for pattern in spec.exclude:

@@ -194,6 +194,7 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
         "pack_id": payload.get("pack_id"),
         "page_url": payload.get("page_url"),
         "known_files": files[:2000],
+        **_repo_type_field(payload, method),
         "created_at": payload.get("created_at") or now,
         "updated_at": now,
     }
@@ -204,7 +205,8 @@ def batch_identity(parsed) -> tuple[str, str, list[str]]:
     if parsed.kind == "hf":
         include = [parsed.preferred_file] if parsed.preferred_file else []
         method = "hf_files" if include else "hf_snapshot"
-        return method, parsed.src, include
+        src = f"datasets/{parsed.src}" if parsed.repo_type == "dataset" else parsed.src
+        return method, src, include
     if parsed.kind == "git":
         return "git", parsed.src, []
     return "http", parsed.download_url or parsed.src, []
@@ -269,11 +271,21 @@ def find_duplicate(items: list[dict], method: str, src: str, include: list[str])
     for item in items:
         if item.get("method") != method:
             continue
-        if (item.get("src") or "") != src:
+        item_src = item.get("src") or ""
+        if item.get("repo_type") == "dataset":
+            item_src = "datasets/" + item_src
+        if item_src != src:
             continue
         if sorted(item.get("include") or []) == wanted:
             return item
     return None
+
+
+def _repo_type_field(payload: dict, method: str) -> dict:
+    value = str(payload.get("repo_type") or "model")
+    if method in {"hf_snapshot", "hf_files"} and value == "dataset":
+        return {"repo_type": "dataset"}
+    return {}
 
 
 def _kind_for(method: str) -> str:

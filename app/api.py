@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from app.config import static_dir
 from app.custom_items import build_custom_item, find_duplicate
 from app.paths import resolve_under
-from app.util import read_json
+from app.util import REPO_TYPES, read_json
 
 
 class NoStoreStatic(StaticFiles):
@@ -187,6 +187,7 @@ class CustomIn(BaseModel):
     confirm_plain_http: bool = False
     queue: bool = False
     confirm_space: bool = False
+    repo_type: str = "model"
 
 
 def register_routes(app: FastAPI) -> None:
@@ -314,6 +315,8 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
     src = body.src.strip()
     if body.method in {"hf_snapshot", "hf_files", "git"} and not src:
         raise HTTPException(400, "A repo id is required.")
+    if body.repo_type not in {"model", "dataset"}:
+        raise HTTPException(400, "Repo type must be model or dataset.")
     problem = _argument_problem(src, body.download_url, body.include)
     if problem:
         raise HTTPException(400, problem)
@@ -446,6 +449,8 @@ def _imported_item_problem(item: dict) -> str | None:
     include = item.get("include") or []
     if not isinstance(include, list):
         return "File patterns must be a list."
+    if "repo_type" in item and item.get("repo_type") not in REPO_TYPES:
+        return "Repo type must be model, dataset, or space."
     problem = _argument_problem(src, str(url) if url else None, include)
     if problem:
         return problem
