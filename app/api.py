@@ -338,8 +338,8 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
     src = body.src.strip()
     if body.method in {"hf_snapshot", "hf_files", "git"} and not src:
         raise HTTPException(400, "A repo id is required.")
-    if body.repo_type not in {"model", "dataset"}:
-        raise HTTPException(400, "Repo type must be model or dataset.")
+    if body.repo_type not in REPO_TYPES:
+        raise HTTPException(400, "Repo type must be model, dataset, or space.")
     problem = _argument_problem(src, body.download_url, body.include)
     if problem:
         raise HTTPException(400, problem)

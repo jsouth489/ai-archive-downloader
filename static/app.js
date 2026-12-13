@@ -31,6 +31,8 @@ const LABELS = {
   manual: "Manual",
 };
 
+const REPO_KIND_LABEL = { dataset: "Dataset", space: "Space" };
+
 function el(tag, attrs, children) {
   const node = document.createElement(tag);
   Object.entries(attrs || {}).forEach(([key, value]) => {
@@ -556,6 +558,7 @@ function renderItemRow(item) {
     if (item.companion_group) title.append(el("span", { class: "badge", text: "Companion set" }));
     if (item.bundles_companions) title.append(el("span", { class: "badge", text: "Includes encoder and VAE" }));
     if (item.custom) title.append(el("span", { class: "badge", text: "Custom" }));
+    if (REPO_KIND_LABEL[item.repo_type]) title.append(el("span", { class: "badge", "data-testid": "repo-kind-" + item.id, text: REPO_KIND_LABEL[item.repo_type] }));
     if (isUncensored(item)) title.append(el("span", { class: "badge uncensored", "data-testid": "uncensored-badge-" + item.id, title: "Refusals removed (abliterated or fine-tuned to comply). Third-party build: read the model card first.", text: "Uncensored" }));
     riskBadges(item).forEach((badge) => title.append(badge));
     title.append(el("div", { class: "meta", text: item.src }));
@@ -1105,8 +1108,8 @@ async function inspectQuery() {
     if (result.suggested_category) document.getElementById("add-repo-category").value = result.suggested_category;
     renderFiles(result.files || [], result.preferred_file, result.kind);
     const kindLine = document.getElementById("add-repo-kind");
-    kindLine.hidden = result.repo_type !== "dataset";
-    kindLine.textContent = result.repo_type === "dataset" ? "Dataset" : "";
+    kindLine.hidden = !REPO_KIND_LABEL[result.repo_type];
+    kindLine.textContent = REPO_KIND_LABEL[result.repo_type] || "";
     document.getElementById("add-repo-anyway").hidden = true;
   } catch (err) {
     error.hidden = false;
@@ -1148,7 +1151,7 @@ function customBody(queue) {
     files: info.files || [],
     snapshot_bytes: info.snapshot_bytes || 0,
     kind: info.kind || null,
-    repo_type: info.repo_type === "dataset" ? "dataset" : "model",
+    repo_type: REPO_KIND_LABEL[info.repo_type] ? info.repo_type : "model",
     hardware: info.hardware && info.hardware.quant !== undefined ? info.hardware : null,
   });
 }
@@ -1313,8 +1316,8 @@ function editCustom(id) {
   if (item.pack_id) document.getElementById("add-repo-pack").value = item.pack_id;
   renderFiles(item.known_files || [], (item.include || [])[0], item.method === "git" ? "git" : "hf");
   const kindLine = document.getElementById("add-repo-kind");
-  kindLine.hidden = item.repo_type !== "dataset";
-  kindLine.textContent = item.repo_type === "dataset" ? "Dataset" : "";
+  kindLine.hidden = !REPO_KIND_LABEL[item.repo_type];
+  kindLine.textContent = REPO_KIND_LABEL[item.repo_type] || "";
 }
 
 async function deleteCustom(id) {

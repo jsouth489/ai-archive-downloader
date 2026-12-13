@@ -56,10 +56,8 @@ def parse_repo_input(raw: str) -> ParsedInput:
 def _parse_hf_url(url: str, path: str) -> ParsedInput:
     parts = [part for part in path.split("/") if part]
     repo_type = "model"
-    if parts and parts[0] == "spaces":
-        raise MetadataError("Hugging Face Spaces are not supported yet. Paste a model or dataset repo.")
-    if parts and parts[0] == "datasets":
-        repo_type = "dataset"
+    if parts and parts[0] in {"datasets", "spaces"}:
+        repo_type = "dataset" if parts[0] == "datasets" else "space"
         parts = parts[1:]
     if len(parts) < 2:
         raise MetadataError("That Hugging Face URL does not include an org and repo.")
@@ -72,7 +70,7 @@ def _parse_hf_url(url: str, path: str) -> ParsedInput:
         filename = rest.split("/")[-1] if rest else ""
         if rest and "." in filename:
             preferred = rest
-    prefix = "datasets/" if repo_type == "dataset" else ""
+    prefix = {"dataset": "datasets/", "space": "spaces/"}.get(repo_type, "")
     return ParsedInput(
         kind="hf",
         src=repo,
@@ -138,7 +136,7 @@ class MetadataService:
 
     def _inspect_hf(self, parsed: ParsedInput) -> dict:
         headers = self._hf_headers()
-        root = "datasets" if parsed.repo_type == "dataset" else "models"
+        root = {"dataset": "datasets", "space": "spaces"}.get(parsed.repo_type, "models")
         model_url = f"{self.hf_base}/api/{root}/{parsed.src}"
         response = self._request("GET", model_url, headers)
         if response.status_code == 404:
@@ -168,7 +166,8 @@ class MetadataService:
             warnings.append("This repo is gated. Accept the terms on Hugging Face and set a token, or run hf auth login.")
         if response.status_code in {401, 403}:
             warnings.append("The file list could not be read yet. Set a token and inspect again.")
-        default_note = "Hugging Face dataset" if parsed.repo_type == "dataset" else "Hugging Face snapshot"
+        default_note = {"dataset": "Hugging Face dataset", "space": "Hugging Face Space (app source code)"}.get(parsed.repo_type, "Hugging Face snapshot")
+        space_note = f"Hugging Face Space ({model.get('sdk')})" if parsed.repo_type == "space" and model.get("sdk") else ""
         from app.hardware import from_inspect
 
         hardware = from_inspect(model, str(name), files, snapshot / 1e9) if parsed.repo_type == "model" else {}
@@ -187,7 +186,7 @@ class MetadataService:
             "preferred_file": parsed.preferred_file,
             "page_url": parsed.page_url,
             "download_url": parsed.download_url,
-            "note": (model.get("pipeline_tag") or default_note),
+            "note": model.get("pipeline_tag") or space_note or default_note,
             "warnings": warnings,
             "repo_type": parsed.repo_type,
             "hardware": hardware,

@@ -206,7 +206,7 @@ def batch_identity(parsed) -> tuple[str, str, list[str]]:
     if parsed.kind == "hf":
         include = [parsed.preferred_file] if parsed.preferred_file else []
         method = "hf_files" if include else "hf_snapshot"
-        src = f"datasets/{parsed.src}" if parsed.repo_type == "dataset" else parsed.src
+        src = {"dataset": f"datasets/{parsed.src}", "space": f"spaces/{parsed.src}"}.get(parsed.repo_type, parsed.src)
         return method, src, include
     if parsed.kind == "git":
         return "git", parsed.src, []
@@ -273,8 +273,8 @@ def find_duplicate(items: list[dict], method: str, src: str, include: list[str])
         if item.get("method") != method:
             continue
         item_src = item.get("src") or ""
-        if item.get("repo_type") == "dataset":
-            item_src = "datasets/" + item_src
+        if item.get("repo_type") in {"dataset", "space"}:
+            item_src = item["repo_type"] + "s/" + item_src
         if item_src != src:
             continue
         if sorted(item.get("include") or []) == wanted:
@@ -303,8 +303,8 @@ def _hardware_field(payload: dict) -> dict:
 
 def _repo_type_field(payload: dict, method: str) -> dict:
     value = str(payload.get("repo_type") or "model")
-    if method in {"hf_snapshot", "hf_files"} and value == "dataset":
-        return {"repo_type": "dataset"}
+    if method in {"hf_snapshot", "hf_files"} and value in {"dataset", "space"}:
+        return {"repo_type": value}
     return {}
 
 

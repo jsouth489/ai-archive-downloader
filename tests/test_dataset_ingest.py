@@ -34,9 +34,29 @@ def test_dataset_urls_parse_as_datasets_not_as_an_org():
     assert model.repo_type == "model" and model.src == "org/name"
 
 
-def test_spaces_are_refused_for_now():
+def test_spaces_parse_as_spaces_not_as_an_org():
+    for text in ("https://huggingface.co/spaces/org/demo", "spaces/org/demo", "https://hf.co/spaces/org/demo/tree/main"):
+        parsed = parse_repo_input(text)
+        assert parsed.src == "org/demo" and parsed.repo_type == "space"
+        assert parsed.page_url == "https://huggingface.co/spaces/org/demo"
     with pytest.raises(MetadataError):
-        parse_repo_input("https://huggingface.co/spaces/org/demo")
+        parse_repo_input("https://huggingface.co/spaces/org")
+
+
+def test_space_inspect_download_and_duplicates(tmp_path):
+    service = _service({
+        f"{HF}/api/spaces/org/demo": {"id": "org/demo", "sdk": "gradio"},
+        f"{HF}/api/spaces/org/demo/tree/main?recursive=1": [{"type": "file", "path": "app.py", "size": 900}],
+    })
+    result = service.inspect("https://huggingface.co/spaces/org/demo")
+    assert result["repo_type"] == "space" and result["note"] == "Hugging Face Space (gradio)"
+    item = build_custom_item({"method": "hf_snapshot", "src": "org/demo", "name": "Demo", "suite": 1, "repo_type": "space"}, "01-llms")
+    argv = hf_argv(build_spec(item, str(tmp_path), {}))
+    assert argv[argv.index("--repo-type") + 1] == "space"
+    model = {"method": "hf_snapshot", "src": "org/demo", "include": []}
+    method, src, include = batch_identity(parse_repo_input("spaces/org/demo"))
+    assert src == "spaces/org/demo" and find_duplicate([model], method, src, include) is None
+    assert find_duplicate([item], method, src, include) is item
 
 
 def test_dataset_inspect_reads_the_dataset_api():

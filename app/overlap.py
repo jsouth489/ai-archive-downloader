@@ -59,7 +59,7 @@ def _source(item: dict) -> str:
     if not value:
         return ""
     family = "hf" if method.startswith("hf") else method
-    prefix = "datasets/" if item.get("repo_type") == "dataset" else ""
+    prefix = {"dataset": "datasets/", "space": "spaces/"}.get(item.get("repo_type"), "")
     return f"{family}:{prefix}{value}"
 
 
