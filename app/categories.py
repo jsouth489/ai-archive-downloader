@@ -248,6 +248,17 @@ MODEL_SIGNATURES = [
     (re.compile(r"\bflint\b", re.I), "RecursiveSI", "Flint"),
     (re.compile(r"ternary[\s._-]*bonsai", re.I), "PrismML", "Bonsai"),
     (re.compile(r"\blfm[\s._-]*\d", re.I), "Liquid AI", "LFM"),
+    # Suite 12 cyber security models, named for their own projects.
+    (re.compile(r"deephat", re.I), "DeepHat", "DeepHat"),
+    (re.compile(r"whiterabbitneo[\s._-]*33b", re.I), "WhiteRabbitNeo", "WhiteRabbitNeo"),
+    (re.compile(r"cyberpal", re.I), "CyberPal", "CyberPal"),
+    (re.compile(r"cyber[\s._-]*prime", re.I), "Cyber Prime", "Cyber Prime"),
+    (re.compile(r"lily[\s._-]*cybersecurity", re.I), "Sego Lily Labs", "Lily"),
+    (re.compile(r"imperum", re.I), "Imperum", "Imperum"),
+    (re.compile(r"bugtrace", re.I), "BugTraceAI", "BugTrace CORE"),
+    (re.compile(r"dolphin3[\s._-]*cyber", re.I), "Meta Llama", "Llama 3"),
+    (re.compile(r"redcell", re.I), "REDCELL", "REDCELL"),
+    (re.compile(r"cyber[\s._-]*frost", re.I), "Blackfrost AI", "CYBER-FROST"),
 ]
 
 PROJECT_FAMILIES = [

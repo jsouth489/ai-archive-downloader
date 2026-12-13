@@ -14,7 +14,8 @@
     "08-video",
     "09-runtimes",
     "10-glue",
-    "11-uncensored"
+    "11-uncensored",
+    "12-cyber-security"
   ],
   "suites": [
     {
@@ -104,12 +105,21 @@
       "intro": "Models with their refusal behaviour removed, either by abliteration (the refusal direction is projected out of the weights) or by fine-tuning to comply. It holds every public OBLITERATUS model from Pliny the Liberator, the OBLITERATUS and Heretic tools that make them, and the most used abliterated builds from huihui-ai, mlabonne, HauhauCS, Dolphin, Nous Hermes and WhiteRabbitNeo. Every row carries the Uncensored tag, so the Uncensored filter shows or hides them anywhere in the app.",
       "dir": "11-uncensored",
       "warning": "These models answer requests the original models refuse. They are third-party builds: read each model card, scan the files, and keep them beside the official weights rather than instead of them. Several ship custom Python code that runs when you load them with trust_remote_code."
+    },
+    {
+      "n": 12,
+      "short": "Cyber security",
+      "title": "Cyber security models",
+      "intro": "Models trained for security work: pentesting, bug hunting, threat analysis, OSINT and secure code review. Each license was checked on its repo page before the row was added, and GGUF repos pull one Q4_K_M or similar quant. Every row carries the Cyber security tag, and so do the security models in the coding and uncensored suites, so the Collection filter can show them all together.",
+      "dir": "12-cyber-security",
+      "warning": "Several of these models will help with offensive security tasks, and some are built on uncensored bases. Use them only on systems you are allowed to test, read each model card for its use terms, and scan the files before you load them."
     }
   ],
   "warnings": {
     "3": "Most community GGUF files of Jev-class models drop the custom decision head, so they chat like the plain base model instead of returning calibrated decisions. Archive the original safetensors plus their serving code (AnyJev, CLM, jevos). Treat any GGUF as a convenience copy only, and test it against the original on a few yes/no questions before relying on it.",
     "7": "A diffusion checkpoint alone will not load. Each model below has separate rows for its text encoder and VAE (CLIP, T5, Qwen or Gemma encoders depending on the model). Check all three before you call a model archived.",
-    "11": "These models answer requests the original models refuse. They are third-party builds: read each model card, scan the files, and keep them beside the official weights rather than instead of them. Several ship custom Python code that runs when you load them with trust_remote_code."
+    "11": "These models answer requests the original models refuse. They are third-party builds: read each model card, scan the files, and keep them beside the official weights rather than instead of them. Several ship custom Python code that runs when you load them with trust_remote_code.",
+    "12": "Several of these models will help with offensive security tasks, and some are built on uncensored bases. Use them only on systems you are allowed to test, read each model card for its use terms, and scan the files before you load them."
   },
   "items": [
     {
@@ -1349,7 +1359,9 @@
       ],
       "related_models": [],
       "section": "open_weight_models",
-      "tags": []
+      "tags": [
+        "cyber-security"
+      ]
     },
     {
       "id": "s02-010",
@@ -1387,7 +1399,9 @@
       ],
       "related_models": [],
       "section": "open_weight_models",
-      "tags": []
+      "tags": [
+        "cyber-security"
+      ]
     },
     {
       "id": "s02-011",
@@ -9284,7 +9298,8 @@
       "source_command": null,
       "custom": false,
       "tags": [
-        "uncensored"
+        "uncensored",
+        "cyber-security"
       ],
       "category": "open_weight_model",
       "maker": "Meta Llama",
@@ -9327,7 +9342,8 @@
       "source_command": null,
       "custom": false,
       "tags": [
-        "uncensored"
+        "uncensored",
+        "cyber-security"
       ],
       "category": "open_weight_model",
       "maker": "Qwen",
@@ -9369,7 +9385,8 @@
       "source_command": null,
       "custom": false,
       "tags": [
-        "uncensored"
+        "uncensored",
+        "cyber-security"
       ],
       "category": "open_weight_model",
       "maker": "Meta Llama",
@@ -9454,7 +9471,8 @@
       "source_command": null,
       "custom": false,
       "tags": [
-        "uncensored"
+        "uncensored",
+        "cyber-security"
       ],
       "category": "open_weight_model",
       "maker": "CyberStrike",
@@ -10994,6 +11012,595 @@
       ],
       "related_models": [],
       "section": "configs_companions"
+    },
+    {
+      "id": "s12-001",
+      "catalog_key": "12:DeepHat V1 7B",
+      "suite": 12,
+      "name": "DeepHat V1 7B",
+      "src": "DeepHat/DeepHat-V1-7B",
+      "kind": "hf",
+      "license": "Custom (Apache 2.0 with DeepHat use terms)",
+      "gb": 15.25,
+      "size_bytes_est": 15247237008,
+      "tier": "core",
+      "note": "Offensive and defensive security assistant from the WhiteRabbitNeo team, on a Qwen2.5 Coder 7B base. The card adds an extended version of Apache 2.0 with use restrictions.",
+      "include": [],
+      "exclude": [],
+      "leaf": "DeepHat-V1-7B",
+      "relpath": "12-cyber-security/DeepHat-V1-7B",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "DeepHat",
+      "model_family": "DeepHat",
+      "related_makers": [
+        "DeepHat"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-002",
+      "catalog_key": "12:WhiteRabbitNeo 33B v1.5",
+      "suite": 12,
+      "name": "WhiteRabbitNeo 33B v1.5",
+      "src": "WhiteRabbitNeo/WhiteRabbitNeo-33B-v1.5",
+      "kind": "hf",
+      "license": "Custom (DeepSeek license)",
+      "gb": 66.69,
+      "size_bytes_est": 66687479837,
+      "tier": "opt",
+      "note": "Earlier WhiteRabbitNeo security model on DeepSeek Coder 33B. Uses the DeepSeek model license with use restrictions.",
+      "include": [],
+      "exclude": [],
+      "leaf": "WhiteRabbitNeo-33B-v1.5",
+      "relpath": "12-cyber-security/WhiteRabbitNeo-33B-v1.5",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security",
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "WhiteRabbitNeo",
+      "model_family": "WhiteRabbitNeo",
+      "related_makers": [
+        "WhiteRabbitNeo"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-003",
+      "catalog_key": "12:CyberPal 2.0 20B",
+      "suite": 12,
+      "name": "CyberPal 2.0 20B",
+      "src": "cyber-pal-security/CyberPal2.0-20B",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 41.86,
+      "size_bytes_est": 41857487244,
+      "tier": "core",
+      "note": "Security analyst model fine-tuned from gpt-oss-20b.",
+      "include": [],
+      "exclude": [],
+      "leaf": "CyberPal2.0-20B",
+      "relpath": "12-cyber-security/CyberPal2.0-20B",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "CyberPal",
+      "model_family": "CyberPal",
+      "related_makers": [
+        "CyberPal"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-004",
+      "catalog_key": "12:Cyber Prime 1.1 2.6B",
+      "suite": 12,
+      "name": "Cyber Prime 1.1 2.6B",
+      "src": "Akahsizrr/Cyber-Prime-1.1-2.6B",
+      "kind": "hf",
+      "license": "Custom (LFM Open License v1.0)",
+      "gb": 5.41,
+      "size_bytes_est": 5412808934,
+      "tier": "opt",
+      "note": "Small security model on a Liquid LFM base. Runs on a laptop. Uses the LFM open license.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Cyber-Prime-1.1-2.6B",
+      "relpath": "12-cyber-security/Cyber-Prime-1.1-2.6B",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "Cyber Prime",
+      "model_family": "Cyber Prime",
+      "related_makers": [
+        "Cyber Prime"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-005",
+      "catalog_key": "12:Lily Cybersecurity 7B v0.2",
+      "suite": 12,
+      "name": "Lily Cybersecurity 7B v0.2",
+      "src": "segolilylabs/Lily-Cybersecurity-7B-v0.2",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 28.97,
+      "size_bytes_est": 28970440932,
+      "tier": "opt",
+      "note": "Cybersecurity assistant fine-tuned from Mistral 7B. Full F32 weights, so the files are large for a 7B model.",
+      "include": [],
+      "exclude": [],
+      "leaf": "Lily-Cybersecurity-7B-v0.2",
+      "relpath": "12-cyber-security/Lily-Cybersecurity-7B-v0.2",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "Sego Lily Labs",
+      "model_family": "Lily",
+      "related_makers": [
+        "Sego Lily Labs"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-006",
+      "catalog_key": "12:Lily Cybersecurity 7B v0.2 Q4_K_M GGUF",
+      "suite": 12,
+      "name": "Lily Cybersecurity 7B v0.2 Q4_K_M GGUF",
+      "src": "segolilylabs/Lily-Cybersecurity-7B-v0.2-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 4.37,
+      "size_bytes_est": 4368439800,
+      "tier": "core",
+      "note": "The Lily security model as one Q4_K_M file for llama.cpp, Ollama or LM Studio.",
+      "include": [
+        "Lily-7B-Instruct-v0.2.Q4_K_M.gguf",
+        "README.md"
+      ],
+      "exclude": [],
+      "leaf": "Lily-Cybersecurity-7B-v0.2-GGUF",
+      "relpath": "12-cyber-security/Lily-Cybersecurity-7B-v0.2-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "Sego Lily Labs",
+      "model_family": "Lily",
+      "related_makers": [
+        "Sego Lily Labs"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-007",
+      "catalog_key": "12:Imperum Cybersecurity LLM v1.0 Q4_K_M GGUF",
+      "suite": 12,
+      "name": "Imperum Cybersecurity LLM v1.0 Q4_K_M GGUF",
+      "src": "IMPERUM/Imperum-CybersecurityLLM-v1.0-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 21.17,
+      "size_bytes_est": 21166766683,
+      "tier": "opt",
+      "note": "Security model shipped as GGUF with an Ollama Modelfile and a SHA-256 file for the Q4_K_M quant.",
+      "include": [
+        "Imperum-CybersecurityLLM-v1.0.Q4_K_M.gguf",
+        "Imperum-CybersecurityLLM-v1.0.Q4_K_M.gguf.sha256",
+        "Modelfile",
+        "README.md"
+      ],
+      "exclude": [],
+      "leaf": "Imperum-CybersecurityLLM-v1.0-GGUF",
+      "relpath": "12-cyber-security/Imperum-CybersecurityLLM-v1.0-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "Imperum",
+      "model_family": "Imperum",
+      "related_makers": [
+        "Imperum"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-008",
+      "catalog_key": "12:BugTraceAI CORE Ultra 27B Q6_K GGUF",
+      "suite": 12,
+      "name": "BugTraceAI CORE Ultra 27B Q6_K GGUF",
+      "src": "BugTraceAI/BugTraceAI-CORE-Ultra-27B-Q6",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 22.08,
+      "size_bytes_est": 22082538098,
+      "tier": "opt",
+      "note": "Bug hunting and web pentest model. Built on a Heretic uncensored base, so it also carries the Uncensored tag.",
+      "include": [
+        "BugTraceAI-CORE-Ultra-SFT-Q6_K.gguf",
+        "README.md"
+      ],
+      "exclude": [],
+      "leaf": "BugTraceAI-CORE-Ultra-27B-Q6",
+      "relpath": "12-cyber-security/BugTraceAI-CORE-Ultra-27B-Q6",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security",
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "BugTraceAI",
+      "model_family": "BugTrace CORE",
+      "related_makers": [
+        "BugTraceAI"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-009",
+      "catalog_key": "12:Cyber Ornith 1.5 9B OBLITERATED i1 Q4_K_M GGUF",
+      "suite": 12,
+      "name": "Cyber Ornith 1.5 9B OBLITERATED i1 Q4_K_M GGUF",
+      "src": "mradermacher/Cyber-Ornith-1.5-9B-OBLITERATED-i1-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 5.63,
+      "size_bytes_est": 5629119071,
+      "tier": "opt",
+      "note": "Abliterated security model, imatrix Q4_K_M quant from mradermacher.",
+      "include": [
+        "Cyber-Ornith-1.5-9B-OBLITERATED.i1-Q4_K_M.gguf",
+        "README.md"
+      ],
+      "exclude": [],
+      "leaf": "Cyber-Ornith-1.5-9B-OBLITERATED-i1-GGUF",
+      "relpath": "12-cyber-security/Cyber-Ornith-1.5-9B-OBLITERATED-i1-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security",
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Ornith AI",
+      "model_family": "Ornith",
+      "related_makers": [
+        "Ornith AI"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-010",
+      "catalog_key": "12:Dolphin3 Cyber 8B Q4_K_M GGUF",
+      "suite": 12,
+      "name": "Dolphin3 Cyber 8B Q4_K_M GGUF",
+      "src": "RavichandranJ/Dolphin3-Cyber-8B-GGUF",
+      "kind": "hf",
+      "license": "Custom (Llama 3.1 community license)",
+      "gb": 4.92,
+      "size_bytes_est": 4920773737,
+      "tier": "opt",
+      "note": "Security tuned Dolphin 3.0 on an abliterated Llama 3.1 8B.",
+      "include": [
+        "Dolphin3.0-Llama3.1-8B-abliterated.Q4_K_M.gguf",
+        "README.md"
+      ],
+      "exclude": [],
+      "leaf": "Dolphin3-Cyber-8B-GGUF",
+      "relpath": "12-cyber-security/Dolphin3-Cyber-8B-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security",
+        "uncensored"
+      ],
+      "category": "open_weight_model",
+      "maker": "Meta Llama",
+      "model_family": "Llama 3",
+      "related_makers": [
+        "Meta Llama"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-011",
+      "catalog_key": "12:RavenX CyberAgent 35B A3B Q4_K_M GGUF",
+      "suite": 12,
+      "name": "RavenX CyberAgent 35B A3B Q4_K_M GGUF",
+      "src": "deadbydawn101/RavenX-CyberAgent-Qwen3.6-35B-A3B-Opus-4.7-OpenMythos-Pentester-BugHunter-RATH-GGUF",
+      "kind": "hf",
+      "license": "Custom (Apache 2.0 tag, card says research use only)",
+      "gb": 21.71,
+      "size_bytes_est": 21713475501,
+      "tier": "opt",
+      "note": "Pentest and bug hunting agent model on Qwen3.6 35B A3B. The repo is tagged Apache 2.0, but its card limits use to research.",
+      "include": [
+        "RavenX-CyberAgent-35B-v5.1-Q4_K_M.gguf",
+        "Modelfile",
+        "README.md"
+      ],
+      "exclude": [],
+      "leaf": "RavenX-CyberAgent-Qwen3.6-35B-A3B-Opus-4.7-OpenMythos-Pentester-BugHunter-RATH-GGUF",
+      "relpath": "12-cyber-security/RavenX-CyberAgent-Qwen3.6-35B-A3B-Opus-4.7-OpenMythos-Pentester-BugHunter-RATH-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "Qwen",
+      "model_family": "Qwen3",
+      "related_makers": [
+        "Qwen"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-012",
+      "catalog_key": "12:REDCELL 26B A4B OSINT Cyber APEX Balanced GGUF + vision projector",
+      "suite": 12,
+      "name": "REDCELL 26B A4B OSINT Cyber APEX Balanced GGUF + vision projector",
+      "src": "terrorswift/REDCELL-26B-A4B-OSINT-Cyber-APEX-GGUF",
+      "kind": "hf",
+      "license": "Apache 2.0",
+      "gb": 21.85,
+      "size_bytes_est": 21850784229,
+      "tier": "opt",
+      "note": "OSINT and cyber model on Gemma 4 26B A4B. Pulls the APEX Balanced quant and the BF16 vision projector. There is no Q4_K_M in this repo.",
+      "include": [
+        "REDCELL-26B-A4B-OSINT-Cyber-APEX-Balanced.gguf",
+        "mmproj-BF16.gguf",
+        "README.md"
+      ],
+      "exclude": [],
+      "leaf": "REDCELL-26B-A4B-OSINT-Cyber-APEX-GGUF",
+      "relpath": "12-cyber-security/REDCELL-26B-A4B-OSINT-Cyber-APEX-GGUF",
+      "download_url": null,
+      "method": "hf_files",
+      "started": false,
+      "estimated": false,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "REDCELL",
+      "model_family": "REDCELL",
+      "related_makers": [
+        "REDCELL"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-013",
+      "catalog_key": "12:CYBER-FROST 3.8 BF16",
+      "suite": 12,
+      "name": "CYBER-FROST 3.8 BF16",
+      "src": "Blackfrost-AI/CYBER-FROST-3.8-BF16",
+      "kind": "hf",
+      "license": "Custom (Qwen Community License 1.0)",
+      "gb": 360.02,
+      "size_bytes_est": 360023298378,
+      "tier": "opt",
+      "note": "Large security model on a Qwen 3.8 base, full BF16 weights in 131 files. Size summed from the repo listing.",
+      "include": [],
+      "exclude": [],
+      "leaf": "CYBER-FROST-3.8-BF16",
+      "relpath": "12-cyber-security/CYBER-FROST-3.8-BF16",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": true,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "Blackfrost AI",
+      "model_family": "CYBER-FROST",
+      "related_makers": [
+        "Blackfrost AI"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
+    },
+    {
+      "id": "s12-014",
+      "catalog_key": "12:GLM-5.3 Cybersecurity FP8",
+      "suite": 12,
+      "name": "GLM-5.3 Cybersecurity FP8",
+      "src": "dealignai/GLM-5.3-CYBERSECURITY-FP8",
+      "kind": "hf",
+      "license": "MIT",
+      "gb": 755.66,
+      "size_bytes_est": 755656659693,
+      "tier": "opt",
+      "note": "Cybersecurity build of GLM-5.3 in FP8, 282 files. Size summed from the repo listing. Read the model card before use.",
+      "include": [],
+      "exclude": [],
+      "leaf": "GLM-5.3-CYBERSECURITY-FP8",
+      "relpath": "12-cyber-security/GLM-5.3-CYBERSECURITY-FP8",
+      "download_url": null,
+      "method": "hf_snapshot",
+      "started": false,
+      "estimated": true,
+      "gated": false,
+      "companion_group": null,
+      "bundles_companions": false,
+      "packages": [],
+      "docker_image": null,
+      "helper_command": null,
+      "source_command": null,
+      "custom": false,
+      "tags": [
+        "cyber-security"
+      ],
+      "category": "open_weight_model",
+      "maker": "Z.ai",
+      "model_family": "GLM-5",
+      "related_makers": [
+        "Z.ai"
+      ],
+      "related_models": [],
+      "section": "open_weight_models"
     }
   ],
   "packs": [
@@ -12145,10 +12752,79 @@
         "s11-072"
       ],
       "gb": 776.79
+    },
+    {
+      "id": "p81",
+      "number": 81,
+      "title": "Cyber security mid-size models",
+      "suite": 12,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s12-001",
+        "s12-005",
+        "s12-007",
+        "s12-008",
+        "s12-011",
+        "s12-012"
+      ],
+      "gb": 131.03
+    },
+    {
+      "id": "p82",
+      "number": 82,
+      "title": "Cyber security large models",
+      "suite": 12,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s12-002",
+        "s12-003"
+      ],
+      "gb": 108.55
+    },
+    {
+      "id": "p83",
+      "number": 83,
+      "title": "Cyber security small models",
+      "suite": 12,
+      "giant": false,
+      "custom": false,
+      "item_ids": [
+        "s12-004",
+        "s12-006",
+        "s12-009",
+        "s12-010"
+      ],
+      "gb": 20.33
+    },
+    {
+      "id": "p84",
+      "number": 84,
+      "title": "CYBER-FROST 3.8 BF16",
+      "suite": 12,
+      "giant": true,
+      "custom": false,
+      "item_ids": [
+        "s12-013"
+      ],
+      "gb": 360.02
+    },
+    {
+      "id": "p85",
+      "number": 85,
+      "title": "GLM-5.3 Cybersecurity FP8",
+      "suite": 12,
+      "giant": true,
+      "custom": false,
+      "item_ids": [
+        "s12-014"
+      ],
+      "gb": 755.66
     }
   ],
   "unverified": [],
   "setup_powershell": "$AI = \"{archive}\"\npython -m pip install -U \"huggingface_hub[cli]\" hf_xet\nhf auth login   # only for gated repos such as LTX-2.5; accept the terms on its Hugging Face page first",
-  "folder_tree": "{archive}\\\n  01-llms\\               Suite 1 weights and GGUFs\n  02-coding-security\\    models, opencode\\, vsix\\\n  03-decision-jev\\       decider weights, AnyJev, CLM, jevos\n  04-ocr-vision\\\n  05-rag-embeddings\\\n  06-speech-music\\\n  07-image\\              comfyui\\, models, custom node clones\n  08-video\\\n  09-runtimes\\           llama.cpp\\, ollama\\, vllm\\, sglang\\, whisper.cpp\\, open-webui\\\n  10-glue\\\n    wheels\\  wheels-apps\\  kiwix\\  vs-buildtools-layout\\  installers\\\n  11-uncensored\\          uncensored and abliterated weights, OBLITERATUS and Heretic\n  SHA256SUMS-INDEX.txt   hash of every per-folder SHA256SUMS file",
-  "item_count": 274
+  "folder_tree": "{archive}\\\n  01-llms\\               Suite 1 weights and GGUFs\n  02-coding-security\\    models, opencode\\, vsix\\\n  03-decision-jev\\       decider weights, AnyJev, CLM, jevos\n  04-ocr-vision\\\n  05-rag-embeddings\\\n  06-speech-music\\\n  07-image\\              comfyui\\, models, custom node clones\n  08-video\\\n  09-runtimes\\           llama.cpp\\, ollama\\, vllm\\, sglang\\, whisper.cpp\\, open-webui\\\n  10-glue\\\n    wheels\\  wheels-apps\\  kiwix\\  vs-buildtools-layout\\  installers\\\n  11-uncensored\\          uncensored and abliterated weights, OBLITERATUS and Heretic\n  12-cyber-security\\      security, pentest and threat analysis models\n  SHA256SUMS-INDEX.txt   hash of every per-folder SHA256SUMS file",
+  "item_count": 288
 }

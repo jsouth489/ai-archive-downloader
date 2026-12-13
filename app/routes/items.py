@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException
 
 from app.api import CaptureIn, ItemMetaIn, ManualIn, UrlOverrideIn, _open_path, _require_item
-from app.commands import display_command
+from app.commands import SHELLS, default_shell, display_command
 from app.paths import join_path
 from app.toolchain import CaptureError, capture, url_override_problem
 from app.util import license_group
@@ -15,12 +15,13 @@ CAPTURE_KEYS = ("captured_relpath", "captured_sha256", "captured_bytes", "captur
 
 def register(app: FastAPI) -> None:
     @app.get("/api/items/{item_id}/command")
-    def command(item_id: str):
+    def command(item_id: str, shell: str | None = None):
         item = dict(_require_item(app, item_id))
         record = app.state.state.snapshot()["items"].get(item_id) or {}
         if record.get("pinned_revision"):
             item["pinned_revision"] = record["pinned_revision"]
-        return {"command": display_command(item, app.state.state.base_dir), "id": item_id}
+        chosen = shell if shell in SHELLS else default_shell()
+        return {"command": display_command(item, app.state.state.base_dir, chosen), "id": item_id, "shell": chosen}
 
     @app.get("/api/items/{item_id}/folder")
     def folder(item_id: str):

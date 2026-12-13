@@ -27,12 +27,12 @@ def test_display_commands_quote_the_archive_root():
         "exclude": [],
         "source_command": None,
     }
-    text = display_command(hf, base)
+    text = display_command(hf, base, "powershell")
     assert 'hf download Qwen/Qwen4-35B-A3B' in text
     assert r'"$AI\01-llms\Qwen4-35B-A3B"' in text
     assert base in text
     filtered = dict(hf, method="hf_files", include=["*Q4_K_M*", "mmproj*"], src="ggml-org/Qwen4-35B-A3B-GGUF")
-    filtered_text = display_command(filtered, base)
+    filtered_text = display_command(filtered, base, "powershell")
     assert "--include '*Q4_K_M*'" in filtered_text
     git = {"method": "git", "src": "anomalyco/opencode", "relpath": "02-coding-security/opencode", "source_command": None}
     assert "https://github.com/anomalyco/opencode.git" in display_command(git, base)

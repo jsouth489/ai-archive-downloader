@@ -389,11 +389,11 @@ def test_filters_tabs_and_modals(page):
     tab, _errors, _failed, ui = page
     script = tab.locator("script[src*='app.js']").get_attribute("src")
     style = tab.locator("link[href*='styles.css']").get_attribute("href")
-    assert script and "v=12" in script
-    assert style and "v=12" in style
+    assert script and "v=13" in script
+    assert style and "v=13" in style
 
     tab.get_by_test_id("tab-catalog").click()
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 274 of 274")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 288 of 288")
     for select_id in ("maker-filter", "model-filter", "section-filter"):
         labels = tab.get_by_test_id(select_id).locator("option").all_text_contents()
         assert labels
@@ -412,7 +412,7 @@ def test_filters_tabs_and_modals(page):
     expect(tab.get_by_test_id("item-list").get_by_text("DeepSeek V4", exact=False).first).to_be_visible()
     expect(tab.get_by_test_id("item-list").get_by_text("Qwen3-Coder-Next")).to_have_count(0)
     tab.get_by_test_id("clear-filters").click()
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 274 of 274")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 288 of 288")
     expect(tab.get_by_test_id("maker-filter")).to_have_value("all")
     expect(tab.get_by_test_id("model-filter")).to_have_value("all")
 
@@ -425,7 +425,7 @@ def test_filters_tabs_and_modals(page):
 
     tab.get_by_test_id("search").fill("bartowski")
     expect(tab.get_by_test_id("item-list").get_by_text("Nanbeige4.3-33B Q4_K_M GGUF")).to_be_visible()
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 1 of 274")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 1 of 288")
     tab.get_by_test_id("search").fill("unsloth")
     expect(tab.get_by_test_id("item-list").get_by_text("Gemma 4 31B Q4_K_M GGUF")).to_be_visible()
     tab.get_by_test_id("clear-filters").click()
@@ -434,11 +434,11 @@ def test_filters_tabs_and_modals(page):
     expect(tab.get_by_test_id("companion-warning")).to_be_visible()
     tab.get_by_test_id("tier-filter").select_option("core")
     tab.get_by_test_id("status-filter").select_option("not_started")
-    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 274 of 274")
-    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 0 of 274")
+    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 288 of 288")
+    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 0 of 288")
     tab.get_by_test_id("clear-filters").click()
     tab.get_by_test_id("status-filter").select_option("started")
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 0 of 274")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 0 of 288")
     tab.get_by_test_id("clear-filters").click()
     tab.get_by_test_id("section-filter").select_option("knowledge")
     expect(tab.get_by_test_id("item-list").get_by_text("Wikipedia English", exact=False).first).to_be_visible()
@@ -446,9 +446,9 @@ def test_filters_tabs_and_modals(page):
     tab.get_by_test_id("license-filter").select_option("Apache-2.0")
     tab.get_by_test_id("clear-filters").click()
     tab.get_by_test_id("category-pill-open_weight_model").click()
-    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 274 of 274")
+    expect(tab.get_by_test_id("filter-count")).not_to_have_text("Showing 288 of 288")
     tab.get_by_test_id("category-pill-all").click()
-    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 274 of 274")
+    expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 288 of 288")
 
     for name in ALL_VIEWS:
         tab.get_by_test_id(f"tab-{name}").click()
@@ -905,3 +905,33 @@ def test_v9_team_mode_shows_sign_in(browser, tmp_path):
         if tab:
             tab.close()
         server.should_exit = True
+
+
+def test_v10_star_a_row_and_build_a_list(page):
+    tab, _errors, _failed, ui = page
+    items = tab.request.get(ui["base"] + "/api/items", headers=AUTH).json()["items"]
+    row = next(item for item in items if item["method"] != "manual")
+    tab.get_by_test_id("tab-catalog").click()
+    tab.get_by_test_id("search").fill(row["src"])
+    star = tab.get_by_test_id("star-" + row["id"])
+    expect(star).to_have_attribute("aria-pressed", "false")
+    star.click()
+    expect(tab.get_by_test_id("star-" + row["id"])).to_have_attribute("aria-pressed", "true")
+    tab.get_by_test_id("search").fill("")
+    tab.get_by_test_id("collection-filter").select_option("favorites")
+    expect(tab.locator("#item-list article.item-row")).to_have_count(1)
+    tab.get_by_test_id("lists-card").locator("summary").click()
+    tab.get_by_test_id("list-new-name").fill("Laptop kit")
+    tab.get_by_test_id("list-new-shown").check()
+    tab.get_by_test_id("list-new-save").click()
+    expect(tab.get_by_test_id("list-status")).to_contain_text("Made Laptop kit with 1 row.")
+    expect(tab.get_by_test_id("list-laptop-kit")).to_be_visible()
+    tab.get_by_test_id("collection-filter").select_option("laptop-kit")
+    expect(tab.locator("#item-list article.item-row")).to_have_count(1)
+    tab.get_by_test_id("list-plan-laptop-kit").click()
+    expect(tab.get_by_test_id("list-status")).to_contain_text("1 of 1 rows fit")
+    tab.get_by_test_id("list-delete-laptop-kit").click()
+    tab.get_by_test_id("list-delete-laptop-kit").click()
+    expect(tab.get_by_test_id("list-laptop-kit")).to_have_count(0)
+    expect(tab.get_by_test_id("collection-filter")).to_have_value("all")
+    tab.request.delete(ui["base"] + "/api/favorites/" + row["id"], headers={**AUTH, "Origin": ui["base"]})

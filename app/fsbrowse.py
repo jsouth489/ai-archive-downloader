@@ -10,6 +10,19 @@ import sys
 from pathlib import Path
 
 
+def _linux_mount_roots(user: str, uid: int | None = None, exists=os.path.isdir) -> list[dict]:
+    """Where Linux desktops mount USB drives and shares, so they show up without typing a path."""
+    uid = (os.getuid() if hasattr(os, "getuid") else 0) if uid is None else uid
+    candidates = [("mnt", "/mnt", "/mnt"), ("gvfs", "Network shares", f"/run/user/{uid}/gvfs")]
+    if user:
+        candidates[:0] = [("media", "Drives", f"/media/{user}"), ("run-media", "Drives", f"/run/media/{user}")]
+    roots: list[dict] = []
+    for ident, label, path in candidates:
+        if exists(path) and not any(root["label"] == label for root in roots):
+            roots.append({"id": ident, "label": label, "path": path})
+    return roots
+
+
 def folder_roots(nas_path: str | None = None) -> list[dict]:
     home = Path.home()
     roots = [
@@ -19,6 +32,8 @@ def folder_roots(nas_path: str | None = None) -> list[dict]:
     ]
     if sys.platform == "darwin":
         roots.append({"id": "volumes", "label": "Volumes", "path": "/Volumes"})
+    if sys.platform.startswith("linux"):
+        roots.extend(_linux_mount_roots(os.environ.get("USER") or home.name))
     if sys.platform == "win32":
         for letter in string.ascii_uppercase:
             drive = f"{letter}:\\"
@@ -169,7 +184,12 @@ def native_folder_dialog() -> dict:
         if code != 0 or not out.strip():
             return _fallback(err.strip() or "The folder dialog was closed.")
         return {"ok": True, "path": out.strip(), "fallback": False, "message": ""}
-    return _fallback("zenity is not installed. Use the folder browser.")
+    if shutil.which("kdialog"):
+        code, out, err = _run(["kdialog", "--getexistingdirectory", str(Path.home()), "--title", "Choose the archive folder"], timeout=180)
+        if code != 0 or not out.strip():
+            return _fallback(err.strip() or "The folder dialog was closed.")
+        return {"ok": True, "path": out.strip(), "fallback": False, "message": ""}
+    return _fallback("No folder dialog (zenity or kdialog) is installed. Use the folder browser.")
 
 
 def _fallback(message: str) -> dict:

@@ -10,7 +10,7 @@ from app.commands import display_command
 from app.downloaders import DownloadSpec, RealDownloader, RecordingRunner, build_spec, docker_pull_ref, hf_argv
 from app.main import ROOT, create_app
 from app.manifest import export_manifest, verify_manifest
-from app.notifications import desktop_argv, shutdown_argv
+from app.notifications import _is_shutdown, desktop_argv, shutdown_argv
 from app.revisions import resolve_local_revision
 from tests.conftest import AUTH, git_args, make_config
 from tests.hub import Hub
@@ -301,13 +301,14 @@ def test_notifications_webhook_and_armed_hook(tmp_path, clock, disk):
     queue.enqueue([third["id"]])
     queue.tick()
     queue.tick()
-    assert not any(argv and argv[0] == "shutdown" for argv in calls)
+    assert not any(_is_shutdown(argv) for argv in calls)
     queue.update_settings({"shutdown_armed": True})
     fourth = next(row for row in app.state.catalog.items.values() if row["name"] == "jev-decision-head (head weights and patches)")
     queue.enqueue([fourth["id"]])
     queue.tick()
     queue.tick()
-    assert any(argv and argv[0] == "shutdown" for argv in calls)
+    # shutdown on Windows and Linux, osascript "shut down" on macOS
+    assert any(_is_shutdown(argv) for argv in calls)
 
 
 def test_disk_hold_notifies_once(tmp_path, clock):
@@ -372,15 +373,15 @@ def test_batch_import_classifies_lines(tmp_path, clock, disk):
 def test_readme_matches_catalog_count_and_assets_are_versioned():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     catalog = json.loads((ROOT / "data" / "catalog.json").read_text(encoding="utf-8"))
-    assert "274-item" in readme
-    assert catalog["item_count"] == 274
+    assert "288-item" in readme
+    assert catalog["item_count"] == 288
     assert "ARCHIVE-MANIFEST" in readme
     assert "Auto-verify upstream checksums" in readme
     assert "Batch Import" in readme
     assert "\u2014" not in readme and "\u2013" not in readme
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert "styles.css?v=12" in html
-    assert "app.js?v=12" in html
+    assert "styles.css?v=13" in html
+    assert "app.js?v=13" in html
     assert "?v=8" not in html
     assert "?v=7" not in html
     assert "?v=6" not in html
@@ -392,7 +393,7 @@ def test_readme_matches_catalog_count_and_assets_are_versioned():
 
 
 def test_static_cache_is_not_stored(client):
-    response = client.get("/static/app.js?v=12")
+    response = client.get("/static/app.js?v=13")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
 

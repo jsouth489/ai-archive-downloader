@@ -110,3 +110,24 @@ def resolve_under(base: str, rel: str) -> str:
 def looks_like_file(relpath: str) -> bool:
     name = (relpath or "").replace("\\", "/").rstrip("/").split("/")[-1]
     return "." in name and not name.startswith(".")
+
+
+# Files the operating system writes into folders on its own: Finder's .DS_Store and the ._name
+# AppleDouble copies macOS leaves on SMB shares and exFAT drives, Spotlight and Trash folders, and
+# Windows Explorer's Thumbs.db and desktop.ini. They are never part of a model, so the checksum
+# files, the manifest and the scrub leave them out, and a Mac browsing the archive cannot make it fail.
+OS_JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini", ".localized"}
+OS_JUNK_DIRS = {".Spotlight-V100", ".Trashes", ".fseventsd", ".TemporaryItems", ".AppleDouble", ".AppleDB", ".AppleDesktop", "$RECYCLE.BIN"}
+
+
+def is_os_junk(path) -> bool:
+    """True for a file the OS made by itself, or anything inside an OS bookkeeping folder."""
+    from pathlib import PurePath
+
+    parts = PurePath(path).parts
+    if not parts:
+        return False
+    name = parts[-1]
+    if name in OS_JUNK_NAMES or name.startswith("._"):
+        return True
+    return any(part in OS_JUNK_DIRS for part in parts[:-1])

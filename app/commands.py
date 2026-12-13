@@ -1,11 +1,71 @@
-"""Copy-paste PowerShell commands. Execution uses argv lists, not these strings."""
+"""Copy-paste commands for PowerShell on Windows and sh on macOS and Linux.
+
+Execution uses argv lists, not these strings. The catalog stores its own commands in PowerShell form,
+so ``posix_text`` turns them into the sh form for macOS and Linux.
+"""
 
 from __future__ import annotations
 
+import os
+import re
+
 from app.paths import ai_relative
 
+SHELLS = ("powershell", "sh")
+_AI_PATH = re.compile(r'"\$AI((?:\\[^"\\]*)*)"')
 
-def display_command(item: dict, base_dir: str) -> str:
+
+def default_shell(nt: bool | None = None) -> str:
+    windows = os.name == "nt" if nt is None else nt
+    return "powershell" if windows else "sh"
+
+
+def posix_text(text: str) -> str:
+    """A PowerShell catalog command in sh form: forward slashes under $AI, and curl in place of curl.exe."""
+    out = _AI_PATH.sub(lambda match: '"$AI' + match.group(1).replace("\\", "/") + '"', text or "")
+    return re.sub(r"\bcurl\.exe\b", "curl", out)
+
+
+def _sh_quote(value: str) -> str:
+    return "'" + value.replace("'", "'\\''") + "'"
+
+
+def display_command(item: dict, base_dir: str, shell: str | None = None) -> str:
+    shell = shell if shell in SHELLS else default_shell()
+    text = _powershell_command(item, base_dir)
+    if shell == "powershell":
+        return text
+    first, _, rest = text.partition("\n")
+    if first.startswith("$AI = "):
+        # The header line names the archive folder, so it is rebuilt rather than converted.
+        text = "AI=" + _sh_quote(base_dir) + ("\n" + posix_text(rest) if rest else "")
+    else:
+        text = posix_text(text)
+    if re.search(r"\b[\w-]+\.exe\b", text):
+        text = "# This tool only runs on Windows. Run these lines on a Windows computer.\n" + text
+    return text
+
+
+def setup_text(text: str | None, base_dir: str, shell: str | None = None) -> str | None:
+    """The catalog's first-run setup lines, with the archive folder filled in, for this computer's shell."""
+    if not text:
+        return text
+    shell = shell if shell in SHELLS else default_shell()
+    if shell == "powershell":
+        return text.replace("{archive}", base_dir)
+    lines = text.split("\n")
+    out = []
+    for line in lines:
+        if line.startswith("$AI = "):
+            out.append("AI=" + _sh_quote(base_dir))
+        elif line.startswith("python -m "):
+            out.append("python3 -m " + line[len("python -m "):])
+        else:
+            out.append(posix_text(line))
+    return "\n".join(out)
+
+
+def _powershell_command(item: dict, base_dir: str) -> str:
     header = f'$AI = "{base_dir}"'
     source = item.get("source_command")
     if source:

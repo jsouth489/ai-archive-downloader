@@ -14,7 +14,7 @@ from pathlib import Path
 
 from app.catalog import item_status
 from app.commands import git_clone_url
-from app.paths import join_path
+from app.paths import is_os_junk, join_path
 from app.util import atomic_write_json
 
 MANIFEST_NAME = "ARCHIVE-MANIFEST.json"
@@ -68,6 +68,8 @@ def _files_for(base: Path, rel: str) -> list[dict]:
             if not child.is_file():
                 continue
             if child.name in SKIP_NAMES or child.name.endswith(".download-complete.json") or {".logs", ".parity"} & set(child.relative_to(target).parts):
+                continue
+            if is_os_junk(child.relative_to(target)):
                 continue
             paths.append(child)
     rows = []

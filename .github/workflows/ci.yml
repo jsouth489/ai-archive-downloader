@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -34,6 +35,38 @@ jobs:
       - run: python -m pip install --require-hashes -r requirements.lock
       - run: python -m pip install "pytest>=8.3.0"
       - run: python -m pytest --ignore=tests/test_e2e_ui.py
+
+  start-script:
+    # Runs ./start.sh the way a Mac or Linux user would, then checks the app answers and the wheel installs.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Start the app with start.sh
+        env:
+          AI_ARCHIVE_OPEN_BROWSER: "0"
+          AI_ARCHIVE_DATA_DIR: ${{ runner.temp }}/archive-data
+        run: |
+          ./start.sh > start.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8765/api/health; then echo; exit 0; fi
+            sleep 2
+          done
+          cat start.log
+          exit 1
+      - name: Install the wheel and run the command
+        run: |
+          python -m pip install build
+          python -m build --wheel
+          python -m venv "$RUNNER_TEMP/wheel-venv"
+          "$RUNNER_TEMP/wheel-venv/bin/python" -m pip install dist/*.whl
+          "$RUNNER_TEMP/wheel-venv/bin/offline-ai-archive" --version
 
   browser:
     runs-on: ubuntu-latest

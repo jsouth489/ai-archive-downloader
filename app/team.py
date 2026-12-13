@@ -67,6 +67,8 @@ OPERATOR_WRITES = (
     re.compile(r"^/api/(bom|aibom|attestations?|proof|planner|plan|starter-packs)(/[^/]+)*/(export|verify|scan|build|plan|check)$"),
     re.compile(r"^/api/(planner|plan)$"),
     re.compile(r"^/api/(planner/queue|starter-packs/[^/]+/queue|policy/check|update-watch/run|restore/drill|transfer/verify)$"),
+    re.compile(r"^/api/favorites/[^/]+$"),
+    re.compile(r"^/api/lists(/import|/[^/]+(/(items|queue|plan))?)?$"),
 )
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 

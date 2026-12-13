@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=12">
+  <link rel="stylesheet" href="/static/styles.css?v=13">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the main content</a>
@@ -327,7 +327,12 @@
           <div id="uncensored-banner" class="banner" data-testid="uncensored-warning" hidden></div>
           <div id="overlap-banner" class="banner" data-testid="overlap-warning" hidden></div>
           <div id="category-bar" class="pills" data-testid="category-bar"></div>
-          <div class="filters filters-4">
+          <div class="filters filters-5">
+            <label>Collection <select id="collection-filter" data-testid="collection-filter">
+              <option value="all">All models</option>
+              <option value="favorites">Favorites</option>
+              <option value="tag:cyber-security">Cyber security models</option>
+            </select></label>
             <label>Project maker <select id="maker-filter" data-testid="maker-filter"></select></label>
             <label>Model <select id="model-filter" data-testid="model-filter"></select></label>
             <label>Type / section <select id="section-filter" data-testid="section-filter"></select></label>
@@ -389,6 +394,21 @@
             <p id="filter-count" data-testid="filter-count" class="meta" role="status">Showing the catalog</p>
             <button type="button" id="clear-filters" data-testid="clear-filters">Clear filters</button>
           </div>
+          <details class="card lists-card" id="lists-card" data-testid="lists-card">
+            <summary>Favorites and lists <span id="lists-summary" class="meta" data-testid="lists-summary"></span></summary>
+            <p class="help">Tap the star on a row to keep it in Favorites. Make named lists to group models, then queue, plan or export a whole list. Pick a list under Collection to see only its rows.</p>
+            <form id="list-new" class="row" data-testid="list-new">
+              <label>New list name <input id="list-new-name" data-testid="list-new-name" type="text" maxlength="80" placeholder="For example: Laptop kit"></label>
+              <label class="check"><input id="list-new-shown" data-testid="list-new-shown" type="checkbox"> Start it with the rows shown now</label>
+              <button type="submit" class="primary" data-testid="list-new-save" data-role-min="operator">Make list</button>
+            </form>
+            <div class="row">
+              <label>Drive size for planning (GB) <input id="list-plan-gb" data-testid="list-plan-gb" type="number" min="1" step="1" value="1000"></label>
+              <label>Import a list file <input id="list-import" data-testid="list-import" type="file" accept=".json,application/json" data-role-min="operator"></label>
+            </div>
+            <div id="list-rows" data-testid="list-rows"></div>
+            <p id="list-status" data-testid="list-status" class="meta" role="status"></p>
+          </details>
           <pre id="command-output" data-testid="command-output" hidden></pre>
           <div id="item-list" data-testid="item-list"></div>
         </section>
@@ -774,7 +794,7 @@
           </div>
           <div class="card">
             <h3>Access tokens and gated repos</h3>
-            <p class="help">Used for gated repos such as LTX-2.5. By default the token stays in memory only. Tick Remember to keep it on this computer for the next start. The archive folder and the NAS never receive it. On Windows only the same Windows user can read it back, so a scheduled task must run as that user.</p>
+            <p class="help">Used for gated repos such as LTX-2.5. By default the token stays in memory only. Tick Remember to keep it on this computer for the next start. The archive folder and the NAS never receive it. On Windows only the same Windows user can read it back, so a scheduled task must run as that user. On macOS and Linux it is saved in a file that only your user account can read.</p>
             <p><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="hf-token-link">Get a token on Hugging Face</a></p>
             <div class="row">
               <input id="hf-token" data-testid="hf-token" type="password" autocomplete="off" placeholder="hf_..." aria-label="Hugging Face token">
@@ -1038,6 +1058,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=12"></script>
+  <script src="/static/app.js?v=13"></script>
 </body>
 </html>

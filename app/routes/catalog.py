@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 from app.api import STATIC, OverlapDismissIn, _command_allowed
 from app.catalog import filter_items, item_status
 from app.categories import CATEGORIES, SECTIONS, is_uncensored
+from app.commands import default_shell, setup_text
 from app.config import DEFAULT_BASE_DIR
 from app.queue_manager import QueueError
 from app.reports import license_rows, to_csv
@@ -54,7 +55,8 @@ def register(app: FastAPI) -> None:
             "license_groups": groups,
             "categories": [{"id": key, "label": label, "pill": pill} for key, label, pill in CATEGORIES],
             "sections": [{"id": key, "label": label} for key, label in SECTIONS],
-            "setup": _with_archive(catalog.data.get("setup_powershell"), app.state.state.base_dir),
+            "setup": setup_text(catalog.data.get("setup_powershell"), app.state.state.base_dir),
+            "shell": default_shell(),
             "post_queue_command_allowed": _command_allowed(app),
         }
 
@@ -92,6 +94,7 @@ def register(app: FastAPI) -> None:
         quant: str | None = None,
         vram_max: float | None = None,
         tag: str | None = None,
+        collection: str | None = None,
     ):
         from app.hardware import describe
         from app.hardware import matches as hardware_matches
@@ -115,6 +118,15 @@ def register(app: FastAPI) -> None:
             uncensored=uncensored,
             tag=tag,
         )
+        favorites = set(app.state.lists.favorites())
+        membership = app.state.lists.membership()
+        if collection == "favorites":
+            selected = [item for item in selected if item["id"] in favorites]
+        elif collection and collection.startswith("tag:"):
+            wanted = collection[4:]
+            selected = [item for item in selected if wanted in (item.get("tags") or [])]
+        elif collection:
+            selected = [item for item in selected if collection in membership.get(item["id"], [])]
         rows = []
         for item in selected:
             record = records.get(item["id"])
@@ -145,6 +157,8 @@ def register(app: FastAPI) -> None:
                     "hardware": hardware,
                     "user_note": (record or {}).get("user_note") or "",
                     "user_tags": list((record or {}).get("user_tags") or []),
+                    "favorite": item["id"] in favorites,
+                    "lists": list(membership.get(item["id"], [])),
                 }
             )
         return {"items": rows, "count": len(rows)}

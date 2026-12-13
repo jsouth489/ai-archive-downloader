@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from app.paths import is_os_junk
+
 SKIP_NAMES = {
     "SHA256SUMS",
     "SHA256SUMS-INDEX.txt",
@@ -19,6 +21,8 @@ def _skipped(path: Path) -> bool:
         return True  # download logs on the archive are not part of any model
     if ".parity" in path.parts:
         return True  # repair files protect the model files and are not part of them
+    if is_os_junk(path):
+        return True  # .DS_Store, ._name and the like, written by the OS, not part of any model
     if name in SKIP_NAMES:
         return True
     if name.endswith(".partial") or name.endswith(".download-complete.json"):
