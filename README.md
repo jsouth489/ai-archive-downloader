@@ -4,6 +4,24 @@ A local app that builds and looks after an offline archive of open AI models, ru
 
 The app runs on your computer at http://127.0.0.1:8765 and only answers that address unless you say otherwise.
 
+## Contents
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Features](#features)
+- [Security model](#security-model)
+- [Offline verification](#offline-verification)
+- [Rebuilding with no network](#rebuilding-with-no-network)
+- [Command line](#command-line)
+- [Configuration](#configuration)
+- [The data folder](#the-data-folder)
+- [Troubleshooting](#troubleshooting)
+- [Editions](#editions)
+- [License](#license)
+- [Development](#development)
+- [Archive folder layout](#archive-folder-layout)
+
 ## Install
 
 Every install keeps settings, keys and download state in a per-user data folder, never in the archive:
@@ -99,7 +117,42 @@ To sign the Windows build, add the repository secrets `WINDOWS_CERT_PFX` (the `.
 4. **Download.** Start the downloads and watch them in **Queue**. Downloads resume after a restart or a dropped connection.
 5. **Verify and prove.** When they finish, open **Verify and prove** and export the archive manifest, the AI bill of materials and the attestations. They are signed, so the archive can be checked on any computer, even one with no network.
 
-Before a gated download, accept the license on Hugging Face, then run `hf auth login` or paste a token in Settings. The token stays in memory only.
+Before a gated download, accept the license on Hugging Face, then run `hf auth login` or paste a token in Settings. A pasted token stays in memory unless you tick **Remember token on this computer** in Settings.
+
+## How it works
+
+The app is a small web server written in Python (FastAPI). Start it and it serves one page at http://127.0.0.1:8765 in your browser. Everything you click in that page is a call to the app's own `/api/` on this computer. There is no cloud service and no account: the app talks to the internet only to fetch the files you queue, the checksums that prove them, and the catalog feed or update checks you turn on.
+
+### The catalog
+
+`data/catalog.json` ships with the app and lists 288 items in 12 suites, from frontier LLMs to runtimes, tools and knowledge bases. Each suite has its own numbered folder in the archive, such as `01-llms` or `12-cyber-security`. Each item says where it comes from (a Hugging Face repo, a GitHub repo, a file URL, a pip package, a Docker image, ModelScope, Ollama or Civitai), how to fetch it, its license, size, tier and tags, and the folder it lands in. Packs are numbered groups of items that you can queue in one go. Repos you add yourself are kept in `custom_items.json` and behave like catalog items. A newer signed catalog from the feed replaces the shipped one only after you apply it.
+
+### The life of a download
+
+1. **Queued.** Adding an item writes a record in `_archive_state.json` in the archive folder. Download rules run first, so a blocked item never reaches the queue.
+2. **Waiting for a slot.** The queue starts items up to **Max simultaneous downloads** (2 by default). It holds back while the clock is outside the download window, while free space is under the floor (20 GB by default), or while you have paused it. The speed cap is shared by every running download.
+3. **Downloading.** The right tool runs for the item: `hf download` for Hugging Face, `git` for repos (with Git LFS files fetched in full), HTTP with range resume into a `.partial` file (optionally aria2 with several connections), `pip download` for wheels pinned to one Python version and platform, `docker save` for images, and each source's own method for ModelScope, Ollama and Civitai. Every line of output goes to `.logs/<item id>.log` in the archive, which rotates at 2 MB.
+4. **Verifying.** When the transfer ends, the app records the exact revision it got, lists the file formats, scans pickle files, and checks every file it can against the hash the source publishes. `hf cache verify` then gives a second opinion. A file that does not match is downloaded again a set number of times, then the item is marked failed.
+5. **Completed or failed.** A completed item shows its checks and safety labels. A failed item shows why, keeps its log, and can be retried. A crash while checking never marks an item completed.
+
+Items can also be **Paused**, **Cancelled**, **Skipped** or marked **On NAS** when you copied the files by hand. Completed and On NAS both count as done.
+
+### Restarts and dropped connections
+
+The state file is written to a temporary file and renamed, so a power cut leaves the last good copy. On the next start, an item that was downloading goes back to the queue and resumes from what is on disk, and an item that was verifying runs its check again without downloading. A direct file only gets its final name once the whole file has been written and confirmed, so a half file never looks finished.
+
+### Where things live
+
+- **The archive folder** holds the downloads and everything that describes them: the state file, logs, custom items, manifests, the bill of materials, attestations and repair data. Move it to another computer and it still makes sense.
+- **The data folder** holds what belongs to this computer and this user: settings, the signing key, saved tokens and indexes. It is never written into the archive. See [The data folder](#the-data-folder).
+
+### Proof
+
+Exports are signed with an Ed25519 key that the app makes once in `data/signing/`. The archive manifest lists every file with its size and SHA-256, plus two ways to get each item back: `restore_command`, the online recipe that made it, and `offline_restore`, how to use the copy already in the archive. The AI bill of materials and the per-item attestations are signed with the same key. Anyone with the public key, `ARCHIVE-MANIFEST.pub`, can check the archive with no network.
+
+### Background work
+
+While the app runs, it keeps the queue moving and, if you turned them on in Settings, watches upstreams for changes, checks for model updates and new catalog versions, re-reads archived files on a slow schedule to catch silent damage (the scrubber), mirrors to a second drive on a schedule, and exports the manifest after the queue empties. Set `AI_ARCHIVE_AUTOSTART=0` to start with all of these stopped.
 
 ## Features
 
@@ -197,6 +250,89 @@ offline-ai-archive verify "<archive folder>"
 
 Each exits 0 when everything checks out.
 
+## Rebuilding with no network
+
+This is the drill for an air-gapped computer that has only the archive drive.
+
+1. **Check the drive.** Run `offline-ai-archive smoke --archive "<archive folder>"`. It checks the manifest's hashes and sizes, that no git work tree still holds Git LFS pointer files, that each wheel folder matches its `WHEELS.lock.json`, that Docker image tars are real, and that the manual installers were captured. It opens no network connection. Add `--report` to save `smoke-report.json`.
+2. **Check the signatures.** Run `offline-ai-archive verify "<archive folder>"`, or the `python -m app.signing` commands above with a trusted public key.
+3. **Install the tools.** The installers you captured by hand are in `10-glue/installers/` with their hashes. Install Python, Git and the drivers from there first.
+4. **Install Python packages.** Each wheel folder was downloaded for one Python version and platform, chosen in Settings. Install with `pip install --no-index --find-links <wheel folder> <packages>`, which is the `offline_restore` line for that item in `ARCHIVE-MANIFEST.json`.
+5. **Load images and models.** Docker images load with `docker load -i <file>`. Model folders are ready as they are: point Ollama, LM Studio, llama.cpp or vLLM at them, or use **Run models** in the app.
+
+Every item's `offline_restore` line in the manifest says exactly what to do with that item, and `windows_command` gives the same line with Windows paths.
+
+## Command line
+
+```
+offline-ai-archive                      Start the app and open it in a browser
+offline-ai-archive --no-browser         Start the app without opening a browser
+offline-ai-archive --port 9000          Use another port (default 8765)
+offline-ai-archive --data-dir <folder>  Keep settings, keys and state somewhere else
+offline-ai-archive tray                 Start with a tray icon: Open, Pause queue, Quit
+offline-ai-archive sync                 Download everything queued, then exit
+offline-ai-archive verify <folder>      Check an archive's signed manifest
+offline-ai-archive smoke --archive <f>  Run the offline smoke checks
+offline-ai-archive mcp                  Run the MCP server for AI agents
+offline-ai-archive --version
+```
+
+`sync` opens no browser and no network listener, so it suits a scheduled task or a cron job. `--archive` picks the folder, `--max-hours` stops it after a set time with the rest still queued, `--export-manifest` signs the manifest when it finishes, and `--no-download` only prints the queue. `offline-ai-archive sync --help` shows how to schedule it on Windows, macOS and Linux. From a source folder, `python -m app` takes the same arguments.
+
+## Configuration
+
+Most settings are changed in the app and saved in `user_config.json` in the data folder. A few things are set before the app starts:
+
+| Variable | What it does |
+| --- | --- |
+| `AI_ARCHIVE_BASE` | The archive folder, before one is chosen in the app |
+| `AI_ARCHIVE_DATA_DIR` | The data folder (same as `--data-dir`) |
+| `AI_ARCHIVE_PORT`, `AI_ARCHIVE_HOST` | Port and address to listen on |
+| `AI_ARCHIVE_ALLOW_NETWORK` | Set to `1` to allow a network address (same as `--allow-network`) |
+| `AI_ARCHIVE_ALLOWED_HOSTS` | Extra host names the app answers for, comma separated |
+| `AI_ARCHIVE_TOKEN` | A fixed launch token for scripts, instead of a new one each launch |
+| `AI_ARCHIVE_AUTOSTART` | Set to `0` to start with the queue and background checks stopped |
+| `AI_ARCHIVE_CATALOG` | Use another catalog file |
+| `AI_ARCHIVE_FEED_URL`, `AI_ARCHIVE_FEED_TOKEN` | A signed catalog feed and its access token |
+| `AI_ARCHIVE_PYTHON` | The Python that `start.sh` should use |
+
+The settings in the app, with their defaults:
+
+- **Downloads:** 2 at once, no speed cap, 20 GB free-space floor, no clock window, 5 retries with a growing wait, engine chosen automatically, 4 aria2 connections.
+- **Checks:** upstream checksums on, `hf cache verify` second opinion on, pickle scan on, checksum retries 2, upstream drift check every 24 hours, scrubber every 168 hours.
+- **Wheels:** Python 3.12 for `win_amd64`. Pick the version and platform of the computer that will install them.
+- **Repair data:** 0 percent (off).
+- **Off until you turn them on:** model update checks, agent queueing, the clock window, the post-queue command, automatic manifest export, scheduled mirroring and team mode.
+
+## The data folder
+
+| File or folder | What it holds |
+| --- | --- |
+| `user_config.json` | Settings from the app |
+| `custom_items.json` | Repos you added (also mirrored into the archive) |
+| `catalog.json` | A newer catalog you applied from the feed, if any |
+| `signing/` | The Ed25519 key that signs manifests, the bill of materials and attestations. Back it up |
+| `hf_token.bin`, `civitai_token.bin` | Saved access tokens, only if you chose to save them. On Windows they are encrypted for your user. On macOS and Linux only your user can read them |
+| `agent_token.json` | The agent queue token, only while agent queueing is on |
+| `collections.json` | Favorites and lists |
+| `search.db` | The offline search index |
+| `checksum_cache.json` | Upstream hashes already fetched |
+| `team.json`, `audit.log` | Team users and the hash-chained audit log |
+| `drift_watch.json`, `update_watch.json`, `scrub_baseline.json`, `mirror_schedule.json` | State for the background checks |
+| `license.json` | An edition license file, if you added one |
+| `runtimes/` | Modelfiles written for Ollama |
+
+## Troubleshooting
+
+- **Every button fails after a restart.** Each launch makes a new launch token, so a page left open from the last run no longer works. Reload the page.
+- **Port 8765 is in use.** Another copy is running, or another program has the port. Close the other copy or start with `--port 9000`.
+- **A gated download fails with 401.** Accept the license on the model's Hugging Face page with the same account as your token, then retry the item.
+- **The queue paused by itself.** Free space dropped under the floor, or the clock is outside the download window. Home says when the drive is the reason. Free some space, lower the floor or change the window.
+- **An item failed its check.** Open its log from the Queue. If the upstream changed the files, retry to get the new revision. If a file keeps failing, the drive or the network may be damaging data, and the scrubber and `SHA256SUMS` can tell you which.
+- **A git item stays unfinished.** Some of its files are still Git LFS pointers. Install Git LFS and retry the item.
+- **A tool is missing.** The tools bar shows which of `hf`, `git`, Git LFS, `curl` and `docker` (and `aria2c` or `par2` when you use them) this computer has. A missing tool has an **Install Now** button, and pressing its name shows the command to install it on your system.
+- **Where are the details?** Every item has a log at `.logs/<item id>.log` in the archive, and `_archive_state.json` holds each item's status, revision and last error.
+
 ## Editions
 
 The app runs as the Community edition, with every feature on. License files, the signed catalog feed and the plugin hook for paid features are described in [docs/PRO.md](docs/PRO.md).
@@ -220,10 +356,15 @@ GitHub Actions runs lint and tests on Windows, macOS and Ubuntu with Python 3.11
 
 ```
 <your archive folder>/
-  01-llms/ ... 10-glue/, 11-uncensored/
-  ATTESTATIONS/
+  01-llms/ ... 10-glue/, 11-uncensored/, 12-cyber-security/
+    <item folders>, with .parity/ beside a folder that has repair data
+  10-glue/installers/              installers captured by hand, with SHA256SUMS
+  .logs/                           one log per item
+  ATTESTATIONS/                    one signed in-toto statement per item
   custom_items.json
-  _archive_state.json
+  _archive_state.json              status, revision and checks for every item
   ARCHIVE-MANIFEST.json, ARCHIVE-MANIFEST.json.sig, ARCHIVE-MANIFEST.pub, SHA256SUMS
   AI-BOM.cdx.json, AI-BOM.cdx.json.sig
 ```
+
+Wheel folders hold a `WHEELS.lock.json` beside the wheels, and finished direct downloads leave a small `.download-complete.json` marker.
