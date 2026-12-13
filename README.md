@@ -1,146 +1,201 @@
 # Offline AI Archive
 
-A local download manager for an offline AI archive. It queues a 172-item catalog of open-weight models, runtimes, tools and knowledge bases into a folder you choose, on this computer or on a NAS, in numbered packs, with resume, speed caps, and hash checks.
+A local app that builds and looks after an offline archive of open AI models, runtimes, tools and knowledge bases. It downloads a 172-item catalog (or your own repos) into a folder you choose, on this computer, an external drive or a NAS share. It checks every file, signs what it holds, and helps you move it, back it up and run it with no network.
 
-The catalog in `data/catalog.json` is extracted from the verified master list. Repo ids, release asset URLs, and Kiwix URLs are copied, not rewritten.
+The app runs on your computer at http://127.0.0.1:8765 and only answers that address unless you say otherwise.
 
-## Windows quickstart
+## Install
 
-1. Install Python 3.11 or newer from [python.org](https://www.python.org/downloads/) and confirm `python --version` works in PowerShell.
-2. Double-click `start.bat`. The app opens at http://127.0.0.1:8765.
-3. Click **Choose Folder** and pick where downloads go: a local drive such as `D:\AI Archive`, or a NAS share such as `\\nas\share\AI Archive`. Nothing downloads, and nothing is written to disk, until you pick one. You can also set `AI_ARCHIVE_BASE` before starting.
+Every install keeps settings, keys and download state in a per-user data folder, never in the archive:
 
-If PowerShell blocks `start.ps1`, run `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
+- Windows: `%APPDATA%\Offline AI Archive`
+- macOS: `~/Library/Application Support/Offline AI Archive`
+- Linux: `$XDG_DATA_HOME/offline-ai-archive` (usually `~/.local/share/offline-ai-archive`)
 
-On macOS or Linux, run `./start.sh`. It makes a `.venv` folder and installs the pinned packages from `requirements.lock`. To run it in Docker, see the comments at the top of `Dockerfile`, and publish the port on 127.0.0.1 only.
+`--data-dir` or `AI_ARCHIVE_DATA_DIR` picks another folder.
 
-Before a gated download such as LTX-2.5, accept the license on Hugging Face, then either run `hf auth login` or paste a token in Settings. The token stays in memory only. It is not written to the archive state file, `custom_items.json`, or git.
+### pipx (Windows, macOS, Linux)
 
-## What you can do
+[pipx](https://pipx.pypa.io/) installs the app in its own environment and puts the `offline-ai-archive` command on your PATH:
 
-- Queue a numbered pack, or queue single items. Filter by suite, tier, status, license, and search.
-- Mark anything you already copied by hand as On NAS, so the queue skips it.
-- Pause, resume, cancel, retry, and reorder the queue. Pause all and resume all.
-- Set how many downloads run at once, and a global MB/s cap.
-- Limit pulls to a clock window (for example 22:00 to 07:00) or override it.
-- Check free space before a pack starts. The queue pauses when free space drops under the threshold you set.
-- Add a Hugging Face repo, GitHub repo, or direct file URL. Inspect fetches the name, license, gated flag, size, and file list so you can grab a full snapshot or one GGUF. Custom repos are stored in `data/custom_items.json` and mirrored to `custom_items.json` in the archive folder, so they survive an app update.
-- Check off manual installers (LM Studio, CUDA, drivers, Python, Git, CMake, 7-Zip, Visual Studio Build Tools).
-- Generate and verify `SHA256SUMS` per folder.
+```
+pipx install offline_ai_archive-<version>-py3-none-any.whl   # the wheel from the GitHub release
+pipx install .                                                # or from a source folder
+```
 
-Suite 3 keeps full safetensors. Community GGUF files of those decision models often drop the decision head. Suite 7 and the Wan / LTX / MiniMax / Hunyuan bundles keep text encoders and VAEs with the checkpoint.
+Then:
 
-Downloads resume: `hf download` continues a partial snapshot, git pulls an existing clone, and HTTP uses range resume (`curl -C -` or a Python range request).
+```
+offline-ai-archive                    # start and open the browser
+offline-ai-archive --no-browser       # start without a browser
+offline-ai-archive --port 9000
+offline-ai-archive mcp                # MCP server for AI agents, on stdin and stdout
+offline-ai-archive verify /path/to/archive
+offline-ai-archive --version
+```
 
-State is stored in `_archive_state.json` inside the archive folder.
+Put `--data-dir` before a subcommand: `offline-ai-archive --data-dir D:\archive-data mcp`.
 
-## Hierarchy, checksums, and updates
+### Windows installer
 
-The catalog is a set of collapsible sections: open-weight models by maker, decision models, harnesses, companion files, knowledge bases, installers, and custom repos. Choosing a maker such as Qwen narrows the list to that maker's models and the encoders, VAEs, and companion files that belong with them. A GGUF from Unsloth, bartowski, or ggml-org is filed under the model maker. The quantizer name stays in the repo id, so search still finds it.
+Download `OfflineAIArchive-Setup-<version>.exe` from the GitHub release and run it. It installs for your user only, so it needs no administrator rights, and adds a Start Menu shortcut and an uninstaller. A portable zip of the same build is attached too. The uninstaller leaves the data folder alone, so a reinstall keeps your folder choice and your signing key. Until the build is code signed, SmartScreen warns that the publisher is unknown.
 
-Each pack can be inspected for upstream SHA256 or Hugging Face LFS checksums, then compared with the file on disk. Settings lists gated packages with links to the Hugging Face token page and each model's license page. Check for Updates looks at the catalog feed and at new releases from the major model makers.
+### Docker
 
-## Folder, categories, and one-click setup
+```
+docker run -p 127.0.0.1:8765:8765 -v /path/to/archive:/archive -v ai-archive-data:/app/data ghcr.io/<owner>/<repo>:<version>
+```
 
-Settings and the header **Choose Folder** button open a folder browser with search, breadcrumbs, free space, and new subfolders. **Native OS Picker** uses the macOS, Windows, or Linux folder dialog when a desktop session is available.
+Publish the port on 127.0.0.1 only. The image has a health check on `/api/health`, and the shipped catalog is inside the image, so a newer image is never hidden by an older catalog in the data volume.
 
-The catalog opens grouped by category, with counts, instead of a flat list of every file. Filter by Open-Weight Models, Harnesses & Runtimes, Interfaces & UIs, Configs & Files, Encoders & VAEs, Knowledge & Datasets, Installers & Tools, or Custom Repos.
+### From source
 
-The top prerequisite buttons install `hf`, `git`, `curl`, or Docker with the package manager on this computer and show the command plus live output. HF login opens a token box. The token stays in memory only.
+Install Python 3.11 or newer, then run `start.bat` or `start.ps1` on Windows, or `./start.sh` on macOS and Linux. They make a `.venv` folder, install the pinned packages from `requirements.lock` and start the app. If PowerShell blocks `start.ps1`, run `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
 
-## Add a repo
+### Building the installers
 
-1. Click **Add Repo / Model**.
-2. Paste `org/new-model`, a Hugging Face URL, a GitHub URL, or a direct file URL.
-3. Click **Inspect / Fetch Metadata**.
-4. Choose the full snapshot or one file, pick a suite and a pack (or create a pack), then **Save and queue**.
-5. Edit or delete it later from the same panel. Built-in catalog rows are not editable.
+Pushing a tag such as `v6.0.0` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
 
-## Feature parity
+To build the Windows installer yourself:
 
-Compared with JDownloader 2, Aria2/Motrix, IDM, Steam, and LM Studio's model downloader, this app includes the controls that matter for a multi-TB archive: concurrency, a global speed cap, live throughput and ETA, queue reorder, pause all / resume all, exponential backoff, a download window, a free-space check, custom URLs, and checksums.
+```
+python -m pip install --require-hashes -r requirements.lock
+python -m pip install pyinstaller
+python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
+iscc /DAppVersion=6.0.0 packaging\windows\installer.iss
+```
 
-Plain file URLs can use aria2 to split one file across several connections (see Version 5). Hugging Face snapshots and git clones stay single streams, and one resumable stream is the default because it is safer on SMB. Browser capture, captcha solving, and Steam-style game patching are out of scope.
+To sign the Windows build, add the repository secrets `WINDOWS_CERT_PFX` (the `.pfx` file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. With both set, the workflow signs the app and the installer with signtool and a timestamp. Without them the builds are published unsigned. An EV certificate on a hardware token needs a cloud signing service instead.
 
-## Version 4
+## Quick start
 
-- **Auto-verify upstream checksums** after each download (on by default). The local SHA256 is compared with the Hugging Face LFS SHA256 or GitHub release digest. A mismatch is logged with the expected and actual hashes, the attempt is marked checksum-failed, and the item is re-queued up to the max checksum retries (default 2). When retries are exhausted the item fails with a Checksum mismatch badge and a failure notification.
-- **Pinned revisions.** Each item can store a Hugging Face commit SHA, git commit SHA, or Docker image digest. `hf download` receives `--revision` when a pin is set. The resolved SHA is written to `_archive_state.json` when a download finishes. Check upstream drift flags an Upstream moved badge and does not overwrite the pin.
-- **Air-gapped manifest.** Export Archive Manifest writes `ARCHIVE-MANIFEST.json` and `SHA256SUMS` in the archive folder (also downloaded in the browser). Offline Verify Mode reads that manifest from disk and checks every file size and SHA256 with no network calls.
-- **Overnight alerts.** Desktop notifications (best-effort, no-op when headless) and an optional webhook URL fire when the queue finishes, an item fails for good, or free space auto-pauses the queue. The post-queue hook can be none, webhook_only, a custom command, or shutdown_when_done (only after the Queue tab arming checkbox is on). Send Test Notification checks the desktop and webhook path.
-- **The custom command is locked by default.** To use it, add `"allow_post_queue_command": true` to `data/user_config.json` on this computer and restart the app. Settings then lets you set and enable it.
-- **Batch import.** In Add Repo / Model, Batch Import accepts one Hugging Face repo id, GitHub URL, or direct URL per line, shows valid, duplicate, and invalid lines, then saves and queues the valid ones together.
+1. Start the app. It opens on **Home**, and the first time it shows **Set up your archive**.
+2. **Choose a folder.** Pick the drive or folder where the archive will live, such as `D:\AI Archive` or `\\nas\share\AI Archive`. Nothing is written until you pick one. You can also set `AI_ARCHIVE_BASE` before starting.
+3. **Pick what to get.** Choose a starter set (a survival kit, chat and coding on a GPU, images and video, a security lab, a workstation or the full archive), or open **Plan a drive** to size a plan to your drive, your GPU memory and your RAM.
+4. **Download.** Start the downloads and watch them in **Queue**. Downloads resume after a restart or a dropped connection.
+5. **Verify and prove.** When they finish, open **Verify and prove** and export the archive manifest, the AI bill of materials and the attestations. They are signed, so the archive can be checked on any computer, even one with no network.
 
-The speed cap is exact for the built-in Python and curl HTTP downloads. Hugging Face, git and Docker downloads run at full speed, because stopping and restarting them to slow them down wasted work.
+Before a gated download, accept the license on Hugging Face, then run `hf auth login` or paste a token in Settings. The token stays in memory only.
 
-## Version 5
+## Features
 
-- **Second checksum check.** After our own SHA256 check passes on a Hugging Face download, the app also runs `hf cache verify` on the folder. If the two checks disagree, the row shows a Checks disagree badge and a notification fires. Turn it off in Settings with **Also run hf cache verify**. A missing `hf` CLI is shown as unavailable, never as a failure.
-- **Release checksum files.** For GitHub release assets without an API digest, the app reads `SHA256SUMS`, `checksums.txt` or `<file>.sha256` from the same release and checks the file against it.
-- **Safety labels.** Each row shows its file formats, a Pickle files warning for `.bin`, `.pt`, `.ckpt` and `.pkl` weights (these can run code when loaded), gated access, and Non-commercial or Custom license labels. The **Safety** filter narrows the catalog to one of these. After a download the labels come from the files on disk, not the catalog's guess. Queuing a pack with pickle files adds a warning.
-- **Review upstream changes.** When an item's upstream has moved, **Review upstream changes** lists the files that were added, changed or removed and how much would be downloaded. **Download these changes** fetches only those files and moves the item to the new revision. Pinned items are never updated; unpin first.
-- **Signed manifest.** Export Archive Manifest also writes `ARCHIVE-MANIFEST.json.sig` and `ARCHIVE-MANIFEST.pub`, signed with an Ed25519 key that stays in the app's data folder (`data/signing/`, never in the archive). Offline Verify Mode checks the signature too. To check an archive on another computer: `python -m app.signing "<archive folder>"`.
-- **Mirror to a second drive.** In Integrity, pick a target folder and **Mirror now**. It copies every file in the manifest, skips files that already match, checks each copy's SHA256, and never deletes anything on the target. It refuses to start if the manifest signature does not match.
-- **aria2 engine.** Choose aria2 in Settings for plain file URLs, with 1 to 16 connections per file. If `aria2c` is not installed, that download falls back to the built-in Python downloader and says so in the log. The prerequisites bar can install aria2.
-- **License report.** Integrity has **Download License Report**: a CSV of each item's license, license type, gated access and pickle risk, for the items in your archive or the whole catalog.
-- **Upstream change alerts.** Every 24 hours by default, the app checks the upstream of each pinned or archived item and sends one desktop and webhook alert when it moves, naming the items. The same change never alerts twice. Change the interval, or set 0 to turn it off, in Settings with **Check upstream for changes every**. Integrity shows the last and next check and has **Check now**. The check never downloads anything.
-- **Agent access over MCP.** `app/mcp_server.py` lets an AI agent such as Claude Desktop list and look up what is in the archive. It cannot delete anything or change settings. Add it to the agent's MCP config:
+The sidebar groups the app the same way.
+
+### Start
+
+- **Home** shows storage, what is downloading, what needs a look and quick actions.
+- **Plan a drive** picks the catalog items that fit a drive and the computer that will run them, with a plain reason for every item it picks or leaves out. Starter sets are ready-made plans that keep working as the catalog changes.
+
+### Get models
+
+- **Packs** queues a numbered pack or single items. A pack with pickle files, gated repos or restricted licenses says so before it starts.
+- **Catalog** groups items by category and by maker, with filters for suite, tier, status, license and safety labels. A GGUF from a quantizer is filed under the model's maker, with its encoders, VAEs and companion files. Mark anything you copied by hand as On NAS so the queue skips it.
+- **Add Repo / Model** takes a Hugging Face repo, GitHub repo or direct file URL. Inspect fetches the name, license, gated flag, size and file list so you can take a full snapshot or one GGUF. **Batch Import** takes one per line. Custom repos are kept in `data/custom_items.json` and mirrored to `custom_items.json` in the archive.
+- **Search** searches model cards, READMEs and the catalog offline. The index is a SQLite database in the data folder, never in the archive.
+- **Updates** checks the signed catalog feed and new releases from the major model makers on a schedule you set. Nothing is added or downloaded until you apply an update.
+
+### Downloads
+
+- **Queue** pauses, resumes, cancels, retries and reorders downloads. Set how many run at once, a global MB/s cap, a clock window such as 22:00 to 07:00, and a free-space floor that pauses the queue.
+- Hugging Face snapshots resume with `hf download`, git pulls an existing clone, and HTTP uses range resume. Plain file URLs can use aria2 with 1 to 16 connections per file.
+- Each item can be pinned to a commit or image digest. The app records the resolved revision, flags upstream changes and can download only the files that changed.
+- **Download rules** (in Verify and prove) block items by license type, pickle risk, gated access or size before they are queued, with an allow list.
+- **Manual installs** lists the installers to check off by hand, such as LM Studio, CUDA, drivers, Python, Git, CMake, 7-Zip and Visual Studio Build Tools.
+- **Alerts** send desktop notifications or a webhook when the queue finishes, an item fails for good, free space runs low or an upstream changes. A post-queue hook can run a custom command, which stays locked until you add `"allow_post_queue_command": true` to `data/user_config.json` on this computer.
+
+### Protect
+
+**Verify and prove:**
+
+- **Checksums.** With **Auto-verify upstream checksums** on (the default), each download is checked against the Hugging Face LFS SHA-256, the GitHub release digest or the release's checksum file, then by `hf cache verify` as a second opinion. Mismatches are retried and then flagged. `SHA256SUMS` files can be made and checked per folder.
+- **Archive manifest.** `ARCHIVE-MANIFEST.json` and `SHA256SUMS`, signed with an Ed25519 key kept in the data folder (`data/signing/`). Offline verify checks every file and the signature with no network.
+- **AI bill of materials.** `AI-BOM.cdx.json`, a signed CycloneDX 1.6 ML-BOM with each item's source, revision, license, package URL and file digests.
+- **Attestations.** One signed in-toto statement per item in `ATTESTATIONS/`, in a DSSE envelope, recording where the files came from and which checks they passed.
+- **Pickle scan.** Reads `.bin`, `.pt`, `.ckpt` and `.pkl` files without loading them and flags anything that could run code when the model is loaded. Safety labels then come from what is on disk.
+- **License report.** A CSV of each item's license, license type, gated access and pickle risk.
+
+**Backup and move:**
+
+- **Mirror to a second drive.** Copies every file in the signed manifest, skips matches, checks each copy and never deletes on the target.
+- **Restore.** A drill proves the mirror can stand in for the archive, then copies missing or damaged files back. A restore needs a manifest signed by this computer's key.
+- **Save space.** Finds identical files and hard-links them, checking each file again just before it changes.
+- **Transfer packs.** Splits the archive into signed, checksummed chunks for a USB drive or a one-way link, and rebuilds it on the far side.
+- **Build a drive to give away.** Copies chosen items to another drive with a fresh signed manifest, `README-FIRST.txt` and `LICENSES.csv`. Items whose license does not plainly allow passing them on are left off unless you include them.
+
+### Use
+
+- **Run models** hands archived models to a local runtime without downloading anything. Ollama gets a Modelfile written in the data folder, LM Studio gets a link in its models folder, and llama.cpp and vLLM get the command line to run.
+- **AI agents over MCP.** `offline-ai-archive mcp` (or `python -m app.mcp_server`) lets an agent such as Claude Desktop read the archive with the tools `archive_summary`, `list_items`, `get_item`, `plan_archive`, `check_policy`, `pickle_scan_status` and `verify_archive_proof`. None of them changes anything. `queue_items` adds up to 20 catalog items to the queue, only while **Let AI agents queue downloads** is on in Settings and the app is running.
 
 ```json
 {
   "mcpServers": {
     "offline-ai-archive": {
-      "command": "python",
-      "args": ["-m", "app.mcp_server", "--archive", "D:\\AI Archive"],
-      "cwd": "C:\\path\\to\\ai-archive-downloader"
+      "command": "offline-ai-archive",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-  Queueing is off by default. Turn on **Let AI agents queue downloads** in Settings and the `queue_items` tool can add up to 20 catalog items at a time to the queue, with the app running. The app then writes a separate agent token to `data/agent_token.json`, readable only by your user. That token opens the queue endpoint and nothing else, and the MCP server only sends it to `127.0.0.1`, `localhost` or `[::1]`. The usual free-space check still applies. Turning the switch off, or quitting the app, deletes the token. Each item's log says when an agent queued it, and an imported backup can never turn the switch on.
-- **Dependency checks.** Dependabot keeps the GitHub Actions current. Every Monday the Dependencies workflow audits `requirements.lock` for known vulnerabilities and lists packages with newer releases, with a refreshed lock file attached to the run. CI fails if `requirements.lock` and `requirements.txt` drift apart.
+From a source folder, use `"command": "python"` with `"args": ["-m", "app.mcp_server"]`, and set `"cwd"` to the source folder. Add `"--archive", "D:\\AI Archive"` to the args to read a folder other than the one chosen in the app.
 
-## Security
+### Settings
 
-The app has no login, so it only answers its own page:
+The archive folder, download limits and engine, checks, alerts, access tokens for gated repos, AI agent access, the LM Studio models folder, the catalog feed, the edition and license, team mode and the audit log, and presets with export and import. An imported backup goes through the same checks as settings you change by hand, and it can never turn on agent access.
 
-- It accepts requests only for `127.0.0.1`, `localhost` or `[::1]`. This blocks DNS rebinding, where another site points its own name at your computer. To reach it under another name, list it in `AI_ARCHIVE_ALLOWED_HOSTS` (comma separated).
-- Every `/api/` call needs the `X-Archive-Token` header. The token is new on every launch and is put into the page that the app serves. Set `AI_ARCHIVE_TOKEN` to use a fixed one for scripts.
-- Imported backups go through the same checks as items you add by hand, and anything unsafe is skipped and listed in the import result.
-- "Open folder" shows a file in Explorer or Finder. It never runs a file.
+## Security model
+
+- **Launch token.** Every `/api/` call needs the `X-Archive-Token` header. The token is new on every launch and is put only into the page the app serves (set `AI_ARCHIVE_TOKEN` for a fixed one in scripts). The app answers only for `127.0.0.1`, `localhost` and `[::1]`, which blocks DNS rebinding, and refuses changes sent from other sites. List extra names in `AI_ARCHIVE_ALLOWED_HOSTS`.
+- **Network access.** The app refuses to listen on a network address unless you pass `--allow-network` (or set `AI_ARCHIVE_ALLOW_NETWORK=1`). With team mode off, anyone who can reach the port has full control, so the app warns at startup. Listen on the network only with team mode on, behind a firewall or a reverse proxy you control.
+- **Agent token.** When agent queueing is on, the app writes a separate token to `data/agent_token.json`, readable only by your user. It opens the agent queue endpoint and nothing else, only from this computer, and is deleted when the switch goes off or the app quits.
+- **Team mode.** Turned on from this computer, it adds named users with scrypt-hashed passwords and three roles: viewer (reads, changes nothing, and cannot see the webhook, command or feed settings), operator (also queues downloads and runs checks, scans and exports) and admin (everything, including settings, users, policy and the license). Sessions use an HttpOnly, SameSite=Strict cookie and end on restart. While team mode is on, the launch token works only from this computer, and never through a proxy.
+- **Audit log.** In team mode every change and every refused request is written to a hash-chained log. Editing, removing or reordering a line breaks the chain, and **Verify chain** in Settings reports the first line that no longer fits.
+- **Files.** The app writes only inside the archive folder you chose and its own data folder. "Open folder" shows a file in Explorer or Finder and never runs it.
+
+## Offline verification
+
+These commands need only Python with the app installed or a source folder, and no network. Pass a trusted data folder or public key to require the archive's own key. Without one, a valid signature from a key the command does not know is reported as untrusted.
+
+```
+python -m app.signing "<archive folder>" [trusted data folder]
+python -m app.aibom verify "<archive folder>" [trusted data folder | key.pem]
+python -m app.attest verify "<archive folder>" [trusted data folder | key.pem] [--no-files]
+python -m app.transfer verify PACK_DIR [--trust KEY.pub]
+python -m app.transfer unpack PACK_DIR DEST_DIR [--trust KEY.pub]
+python -m app.pickle_scan <file or folder>
+offline-ai-archive verify "<archive folder>"
+```
+
+Each exits 0 when everything checks out.
+
+## Editions
+
+The app runs as the Community edition, with every feature on. License files, the signed catalog feed and the plugin hook for paid features are described in [docs/PRO.md](docs/PRO.md).
 
 ## License
 
 MIT. See `LICENSE`. Each model, dataset and tool in the catalog keeps its own license, shown on its row, and some are gated or non-commercial.
 
-## Tests
+## Development
 
-```powershell
+```
 python -m pip install -r requirements-dev.txt
 python -m playwright install chromium
 python -m pytest
-python -m pip install ruff
 ruff check .
 ```
 
-GitHub Actions runs the same lint and tests on Windows and Ubuntu with Python 3.11 and 3.13, runs the browser tests, and checks the pinned packages with `pip-audit`. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`.
+GitHub Actions runs lint and tests on Windows and Ubuntu with Python 3.11 and 3.13, runs the browser tests, and audits the pinned packages. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`.
 
-## Layout of the archive folder
+## Archive folder layout
 
 ```
-<your archive folder>\
-  01-llms\
-  02-coding-security\
-  03-decision-jev\
-  04-ocr-vision\
-  05-rag-embeddings\
-  06-speech-music\
-  07-image\
-  08-video\
-  09-runtimes\
-  10-glue\
+<your archive folder>/
+  01-llms/ ... 10-glue/
+  ATTESTATIONS/
   custom_items.json
   _archive_state.json
-  SHA256SUMS-INDEX.txt
+  ARCHIVE-MANIFEST.json, ARCHIVE-MANIFEST.json.sig, ARCHIVE-MANIFEST.pub, SHA256SUMS
+  AI-BOM.cdx.json, AI-BOM.cdx.json.sig
 ```

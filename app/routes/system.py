@@ -39,6 +39,14 @@ def register(app: FastAPI) -> None:
         items = app.state.catalog.all_items(app.state.custom.items())
         return app.state.updater.check(items)
 
+    @app.get("/api/update-watch")
+    def update_watch_status():
+        return app.state.update_watch.status()
+
+    @app.post("/api/update-watch/run")
+    def update_watch_run():
+        return app.state.update_watch.run_once()
+
     @app.post("/api/updates/apply")
     def updates_apply(payload: dict):
         added = []

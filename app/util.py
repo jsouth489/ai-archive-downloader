@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import sys
 from pathlib import Path
 
 
@@ -125,3 +127,39 @@ def is_transient_error(message: str) -> bool:
 def backoff_seconds(attempt: int, base: float, cap: float) -> float:
     attempt = max(1, int(attempt))
     return min(float(cap), float(base) * (2 ** (attempt - 1)))
+
+
+NO_PYTHON = (
+    "This needs Python with pip, and none was found. Install Python from python.org "
+    "(tick Add to PATH), then try again."
+)
+
+
+def python_command(which=None, frozen: bool | None = None, executable: str | None = None) -> list[str] | None:
+    """Return the argv prefix that runs a real Python, or None.
+
+    In a packaged app (PyInstaller), sys.executable is the app itself, so running
+    "sys.executable -m pip" would start a second copy of the app. There we look for
+    a Python on PATH instead.
+    """
+    which = which or shutil.which
+    frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
+    executable = sys.executable if executable is None else executable
+    if not frozen and executable:
+        return [executable]
+    launcher = which("py") or which("py.exe")
+    if launcher:
+        return [launcher, "-3"]
+    for name in ("python3", "python", "python.exe"):
+        found = which(name)
+        if found:
+            return [found]
+    return None
+
+
+def pip_command(*args: str, which=None, frozen: bool | None = None, executable: str | None = None) -> list[str]:
+    """Return a full pip argv, or raise RuntimeError with a plain fix when no Python exists."""
+    base = python_command(which=which, frozen=frozen, executable=executable)
+    if base is None:
+        raise RuntimeError(NO_PYTHON)
+    return [*base, "-m", "pip", *args]

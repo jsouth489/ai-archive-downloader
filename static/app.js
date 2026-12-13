@@ -11,7 +11,10 @@ const state = {
   category: "all",
   openSections: {},
   folderPath: "",
+  folderTarget: "",
   installTimer: null,
+  me: { username: "owner", role: "admin", enabled: false },
+  view: "home",
 };
 
 const LABELS = {
@@ -85,7 +88,10 @@ const ARCHIVE_TOKEN = (document.querySelector('meta[name="archive-token"]') || {
 
 async function api(path, options) {
   const opts = Object.assign({}, options || {});
-  opts.headers = Object.assign({}, opts.headers || {}, { "X-Archive-Token": ARCHIVE_TOKEN });
+  opts.headers = Object.assign({}, opts.headers || {});
+  // With team mode on, a page opened from another computer gets no launch token and signs in with a cookie instead.
+  if (ARCHIVE_TOKEN) opts.headers["X-Archive-Token"] = ARCHIVE_TOKEN;
+  opts.credentials = "same-origin";
   const response = await fetch(path, opts);
   const text = await response.text();
   let body = null;
@@ -104,6 +110,7 @@ async function api(path, options) {
     const error = new Error(message);
     error.status = response.status;
     error.payload = body;
+    if (response.status === 401 && state.me && state.me.enabled && typeof showSignin === "function") showSignin();
     throw error;
   }
   return body;
@@ -123,14 +130,29 @@ function statusOf(item) {
   return item.status || "not_started";
 }
 
-function showTab(name) {
-  document.querySelectorAll(".tabs button").forEach((button) => {
-    button.classList.toggle("on", button.dataset.tab === name);
+const VIEWS = ["home", "plan", "packs", "catalog", "search", "queue", "manual", "integrity", "backup", "run", "settings"];
+
+function showTab(name, keepHash) {
+  if (!VIEWS.includes(name)) name = "home";
+  state.view = name;
+  document.querySelectorAll(".tabs button[data-tab]").forEach((button) => {
+    const on = button.dataset.tab === name;
+    button.classList.toggle("on", on);
+    if (on) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
-  document.querySelectorAll("main section").forEach((section) => {
+  document.querySelectorAll("main > section[data-view]").forEach((section) => {
     section.hidden = section.dataset.view !== name;
   });
+  if (!keepHash && location.hash !== "#" + name) {
+    try {
+      history.pushState(null, "", "#" + name);
+    } catch (err) {
+      location.hash = name;
+    }
+  }
   if (name === "integrity" && typeof loadDriftWatch === "function") loadDriftWatch();
+  if (typeof onViewShown === "function") onViewShown(name);
 }
 
 function renderStats() {
@@ -364,8 +386,16 @@ function riskMatches(risk, wanted) {
   if (!risk) return false;
   if (wanted === "safe_formats") return risk.pickle === false && (risk.formats || []).length > 0;
   if (wanted === "open_license") return risk.license_kind === "open";
+  if (wanted === "pickle_cleared") return risk.pickle === false || risk.pickle_scan === "clean";
   return (risk.labels || []).includes(wanted);
 }
+
+const PICKLE_VERDICTS = {
+  clean: { tone: "ok", text: "Pickle scan: clean" },
+  suspicious: { tone: "moved", text: "Pickle scan: odd imports" },
+  dangerous: { tone: "bad", text: "Pickle scan: risky code" },
+  error: { tone: "moved", text: "Pickle scan: unreadable" },
+};
 
 function riskBadges(item) {
   const risk = item.risk || {};
@@ -375,6 +405,10 @@ function riskBadges(item) {
     out.push(el("span", { class: "badge bad", "data-testid": "risk-pickle-" + item.id, title: where + ". Pickle files can run code when loaded.", text: "Pickle files" }));
   } else if (risk.pickle === false && (risk.formats || []).length) {
     out.push(el("span", { class: "badge ok", title: where + ".", text: (risk.formats || []).join(", ") }));
+  }
+  const verdict = PICKLE_VERDICTS[risk.pickle_scan || ""];
+  if (verdict) {
+    out.push(el("span", { class: "badge " + verdict.tone, "data-testid": "pickle-verdict-" + item.id, title: risk.pickle_scan_detail || verdict.text, text: verdict.text }));
   }
   if (risk.license_kind === "restricted") out.push(el("span", { class: "badge moved", text: "Non-commercial" }));
   else if (risk.license_kind === "custom") out.push(el("span", { class: "badge moved", title: item.license || "", text: "Custom license" }));
@@ -496,6 +530,9 @@ function renderItemRow(item) {
     actions.append(el("button", { type: "button", "data-action": "command", "data-id": item.id, text: "Command" }));
     actions.append(el("button", { type: "button", "data-action": "folder", "data-id": item.id, text: "Folder" }));
     actions.append(el("button", { type: "button", "data-action": "check-latest", "data-id": item.id, text: "Check Latest Version & Size" }));
+    if ((item.risk || {}).pickle === true && (status === "completed" || status === "on_nas")) {
+      actions.append(el("button", { type: "button", "data-action": "scan-item", "data-id": item.id, "data-testid": "scan-" + item.id, text: "Scan now" }));
+    }
     row.append(actions);
     return row;
 }
@@ -741,6 +778,10 @@ function fillSettingsOnce() {
   if (commandOn) commandOn.disabled = commandLocked;
   const commandLock = document.getElementById("post-queue-command-lock");
   if (commandLock) commandLock.hidden = !commandLocked;
+  document.getElementById("scan-pickles").checked = settings.scan_pickles !== false;
+  document.getElementById("lmstudio-models-dir").value = settings.lmstudio_models_dir || "";
+  document.getElementById("catalog-feed-url").value = settings.catalog_feed_url || "";
+  if (settings.team_session_hours) document.getElementById("team-session-hours").value = settings.team_session_hours;
   const token = document.getElementById("token-status");
   token.textContent = state.snapshot.token_set ? "A token is set in memory." : "No token in memory.";
   state.settingsReady = true;
@@ -959,7 +1000,8 @@ async function saveCustom(queue) {
   const options = jsonOptions(customBody(queue && !state.editingId));
   if (state.editingId) options.method = "PUT";
   try {
-    await api(path, options);
+    const saved = await api(path, options);
+    notePolicySkips(saved);
     state.confirmDuplicate = false;
     state.confirmPlainHttp = false;
     document.getElementById("add-repo-anyway").hidden = true;
@@ -1002,6 +1044,7 @@ async function queueBody(body) {
     document.getElementById("queue-anyway-row").hidden = true;
     if (result.warnings && result.warnings.length) flash(result.warnings.join(" "));
     else flash("Queued " + result.queued.length + " item(s).");
+    notePolicySkips(result);
     await refreshSoon();
   } catch (err) {
     const detail = err.payload && err.payload.detail;
@@ -1034,6 +1077,7 @@ async function refreshSoon() {
   renderCatalog();
   renderManual();
   fillSettingsOnce();
+  if (typeof renderHome === "function") renderHome();
   const token = document.getElementById("token-status");
   if (document.activeElement !== document.getElementById("hf-token")) {
     token.textContent = state.snapshot.token_set ? "A token is set in memory." : "No token in memory.";
@@ -1170,7 +1214,12 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     post_queue_hook: document.getElementById("post-queue-hook").value,
     post_queue_command: document.getElementById("post-queue-command").value.trim(),
     post_queue_command_enabled: document.getElementById("post-queue-command-enabled").checked,
+    scan_pickles: document.getElementById("scan-pickles").checked,
+    lmstudio_models_dir: document.getElementById("lmstudio-models-dir").value.trim(),
+    team_session_hours: Number(document.getElementById("team-session-hours").value || 12),
   };
+  const feedUrl = document.getElementById("catalog-feed-url").value.trim();
+  if (!feedUrl.startsWith("(set,")) payload.catalog_feed_url = feedUrl;
   try {
     await api("/api/settings", jsonOptions(payload));
     document.getElementById("settings-status").textContent = "Saved.";
@@ -1438,7 +1487,8 @@ document.getElementById("hash-verify").addEventListener("click", async () => {
 async function queueBodyFromPreset() {
   const name = document.getElementById("preset-name").value;
   try {
-    await api("/api/presets/apply", jsonOptions({ name, confirm_space: false }));
+    const applied = await api("/api/presets/apply", jsonOptions({ name, confirm_space: false }));
+    notePolicySkips(applied);
     document.getElementById("export-status").textContent = "Preset applied.";
     await refreshSoon();
   } catch (err) {
@@ -1448,7 +1498,7 @@ async function queueBodyFromPreset() {
       showSpace(detail);
       const again = document.getElementById("queue-anyway");
       again.onclick = async () => {
-        await api("/api/presets/apply", jsonOptions({ name, confirm_space: true }));
+        notePolicySkips(await api("/api/presets/apply", jsonOptions({ name, confirm_space: true })));
         await refreshSoon();
       };
       return;
@@ -1643,7 +1693,9 @@ document.getElementById("login-recheck").addEventListener("click", async () => {
   document.getElementById("login-status").textContent = "Login check refreshed.";
 });
 
-async function openFolderBrowser(path) {
+async function openFolderBrowser(path, target) {
+  state.folderTarget = target || "";
+  document.getElementById("folder-title").textContent = state.folderTarget ? "Choose a folder" : "Choose archive folder";
   document.getElementById("folder-modal").hidden = false;
   document.getElementById("folder-message").textContent = "";
   await loadFolder(path || "");
@@ -1691,12 +1743,20 @@ async function selectFolder() {
     document.getElementById("folder-message").textContent = "Open a folder first.";
     return;
   }
+  if (state.folderTarget) {
+    const input = document.getElementById(state.folderTarget);
+    if (input) input.value = path;
+    state.folderTarget = "";
+    document.getElementById("folder-modal").hidden = true;
+    return;
+  }
   await api("/api/base-dir", jsonOptions({ path }));
   document.getElementById("base-dir").value = path;
   document.getElementById("folder-modal").hidden = true;
   state.settingsReady = true;
   flash("Archive folder saved.");
   await refreshSoon();
+  if (typeof onFolderChosen === "function") onFolderChosen();
 }
 
 async function nativePicker() {
@@ -1861,6 +1921,10 @@ document.body.addEventListener("click", async (event) => {
       const result = await api("/api/prereqs/install-hf", { method: "POST" });
       flash(result.ok ? "Hugging Face CLI install finished." : "Install did not succeed. Copy the fix command and run it in PowerShell.");
       await refreshSoon();
+    } else if (action === "scan-item") {
+      const result = await api("/api/items/" + encodeURIComponent(id) + "/scan", { method: "POST" });
+      flash(result.summary || ("Scan finished: " + (result.verdict || "done") + "."));
+      await refreshItems();
     } else if (action === "edit-custom") editCustom(id);
     else if (action === "delete-custom") {
       const slot = document.querySelector('[data-confirm-for="' + id + '"]');
@@ -1873,16 +1937,1487 @@ document.body.addEventListener("click", async (event) => {
 
 async function boot() {
   try {
+    if (!(await checkSession())) return;
     state.meta = await api("/api/meta");
     fillSuiteSelects();
     await refreshItems();
     await refreshSoon();
+    startShell();
     setInterval(() => {
-      refreshSoon().catch(() => {});
+      if (!state.signedOut) refreshSoon().catch(() => {});
     }, 1000);
   } catch (err) {
     flash(err.message);
   }
 }
 
+// ---------------------------------------------------------------------------
+// Version 9 shell: navigation, sign-in, roles, Home, setup guide, and the new
+// views. Every piece of text that comes from the server goes through el() or
+// textContent, never innerHTML.
+// ---------------------------------------------------------------------------
+
+const ROLE_RANK = { viewer: 0, operator: 1, admin: 2 };
+const ROLE_WORD = { viewer: "Viewer", operator: "Operator", admin: "Admin" };
+const WIZARD_SKIP_KEY = "archive.wizardSkipped";
+const MANIFEST_VERIFIED_KEY = "archive.manifestVerifiedAt";
+const ACTIVE_STATUSES = ["queued", "downloading", "verifying", "paused"];
+const VIEWER_SAFE_ACTIONS = new Set([
+  "prereq-info", "open-login", "prereq-click", "category-pill", "toggle-section", "folder-go",
+  "command", "folder", "logs", "copy-fix", "inspect-pack", "review-diff",
+]);
+
+state.home = { updateWatch: null, driftWatch: null, pickle: null, bom: null, fromManifest: false, key: "" };
+state.wizard = { step: 1, pack: "", packs: [], open: false };
+state.plan = { loaded: false, body: null, result: null };
+state.jobTimers = {};
+state.auditOffset = 0;
+state.policy = null;
+
+function byId(id) {
+  return document.getElementById(id);
+}
+
+function setText(id, text) {
+  const node = byId(id);
+  if (node) node.textContent = text == null ? "" : String(text);
+}
+
+function roleAtLeast(role) {
+  const mine = ROLE_RANK[state.me.role] ?? 0;
+  const needed = ROLE_RANK[role] ?? 2;
+  return mine >= needed;
+}
+
+function storageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (err) {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (err) {
+    // Private windows can refuse storage. The app still works without it.
+  }
+}
+
+function itemName(id) {
+  const item = (state.items || []).find((row) => row.id === id);
+  return (item && item.name) || id;
+}
+
+function whenText(value) {
+  if (!value) return "never";
+  const date = new Date(typeof value === "number" ? value * 1000 : value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString();
+}
+
+function gbText(gb) {
+  const value = Number(gb || 0);
+  return (value >= 10 ? value.toFixed(0) : value.toFixed(1)) + " GB";
+}
+
+function pill(text, tone) {
+  return el("span", { class: "pill " + (tone || ""), text });
+}
+
+function notePolicySkips(result) {
+  const node = byId("policy-note");
+  if (!node) return;
+  let skipped = [];
+  [result, result && result.result, result && result.queue].forEach((holder) => {
+    if (holder && Array.isArray(holder.skipped)) skipped = skipped.concat(holder.skipped);
+  });
+  const blocked = skipped.filter((row) => row && row.reason === "policy");
+  if (!blocked.length) {
+    node.hidden = true;
+    node.textContent = "";
+    return;
+  }
+  const names = blocked.slice(0, 5).map((row) => {
+    const why = [].concat(row.detail || []).filter(Boolean).join("; ");
+    return itemName(row.id) + (why ? " (" + why + ")" : "");
+  });
+  const more = blocked.length > 5 ? ", and " + (blocked.length - 5) + " more" : "";
+  node.textContent = blocked.length + " item(s) were not queued because of your download rules: " + names.join(", ") + more + ". You can change the rules under Verify and prove.";
+  node.hidden = false;
+}
+
+async function queueWithConfirm(path, body, statusId, anywayId, onDone) {
+  const status = byId(statusId);
+  const anyway = byId(anywayId);
+  try {
+    const response = await api(path, jsonOptions(body));
+    if (anyway) anyway.hidden = true;
+    const result = (response && response.result) || response || {};
+    notePolicySkips(result);
+    const count = (result.queued || []).length;
+    const parts = [count ? "Queued " + count + " item(s). Downloads start on their own." : "Nothing new was queued."];
+    if (result.warnings && result.warnings.length) parts.push(result.warnings.join(" "));
+    if (status) status.textContent = parts.join(" ");
+    await refreshSoon();
+    if (onDone) onDone(response);
+    return response;
+  } catch (err) {
+    const detail = err.payload && err.payload.detail;
+    if (err.status === 409 && detail && detail.preflight) {
+      if (status) status.textContent = (detail.message || "There may not be enough free space for this.") + " Use Queue anyway if you are sure.";
+      if (anyway) {
+        anyway.hidden = false;
+        anyway.onclick = () => queueWithConfirm(path, Object.assign({}, body, { confirm_space: true }), statusId, anywayId, onDone);
+      }
+      return null;
+    }
+    if (status) status.textContent = err.message;
+    return null;
+  }
+}
+
+// ----- Sign-in and roles ----------------------------------------------------
+
+async function checkSession() {
+  let status = { enabled: false };
+  try {
+    status = await api("/api/team/status");
+  } catch (err) {
+    status = { enabled: false };
+  }
+  if (!status.enabled) {
+    state.me = { username: "owner", role: "admin", enabled: false };
+    return true;
+  }
+  state.me = { username: "", role: "viewer", enabled: true };
+  try {
+    const me = await api("/api/team/me");
+    state.me = { username: me.username || "", role: me.role || "viewer", enabled: true };
+    return true;
+  } catch (err) {
+    if (err.status === 401) {
+      showSignin();
+      return false;
+    }
+    throw err;
+  }
+}
+
+function showSignin(message) {
+  state.signedOut = true;
+  byId("app-shell").hidden = true;
+  ["wizard", "folder-modal", "pack-modal", "diff-modal", "updates-drawer"].forEach((id) => {
+    const node = byId(id);
+    if (node) node.hidden = true;
+  });
+  byId("signin").hidden = false;
+  if (message) {
+    const error = byId("signin-error");
+    error.textContent = message;
+    error.hidden = false;
+  }
+  const user = byId("signin-username");
+  if (user && document.activeElement !== byId("signin-password")) user.focus();
+}
+
+byId("signin-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const error = byId("signin-error");
+  const submit = byId("signin-submit");
+  const username = byId("signin-username").value.trim().toLowerCase();
+  const password = byId("signin-password").value;
+  error.hidden = true;
+  if (!username || !password) {
+    error.textContent = "Enter your user name and password.";
+    error.hidden = false;
+    return;
+  }
+  submit.disabled = true;
+  try {
+    await api("/api/team/login", jsonOptions({ username, password }));
+    location.reload();
+  } catch (err) {
+    error.textContent = err.status === 401 || err.status === 403 ? "That user name and password did not match." : err.message;
+    error.hidden = false;
+    byId("signin-password").value = "";
+    byId("signin-password").focus();
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+function renderUserBadge() {
+  const badge = byId("user-badge");
+  const out = byId("sign-out");
+  const on = !!state.me.enabled;
+  badge.hidden = !on;
+  out.hidden = !on || !state.me.username || state.me.username === "owner";
+  if (on) badge.textContent = (state.me.username || "owner") + " (" + (ROLE_WORD[state.me.role] || state.me.role) + ")";
+}
+
+byId("sign-out").addEventListener("click", async () => {
+  try {
+    await api("/api/team/logout", { method: "POST" });
+  } catch (err) {
+    // Signing out locally is enough to show the sign-in form again.
+  }
+  location.reload();
+});
+
+function applyRoles() {
+  document.querySelectorAll("[data-role-min]").forEach((node) => {
+    const allowed = roleAtLeast(node.dataset.roleMin);
+    node.disabled = !allowed;
+    if (!allowed) node.title = "Your role cannot do this. Ask an admin.";
+  });
+  const admin = roleAtLeast("admin");
+  if (!admin) {
+    document.querySelectorAll('section[data-view="settings"] input, section[data-view="settings"] select, section[data-view="settings"] textarea, section[data-view="settings"] button').forEach((node) => {
+      node.disabled = true;
+    });
+  }
+  byId("settings-locked").hidden = admin;
+}
+
+// Viewers can look around but every change goes through an operator or admin.
+document.body.addEventListener("click", (event) => {
+  if (roleAtLeast("operator")) return;
+  const button = event.target.closest("[data-action]");
+  if (!button || VIEWER_SAFE_ACTIONS.has(button.dataset.action)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  flash("Your role can look but not change anything. Ask an admin for operator access.");
+}, true);
+
+// ----- Navigation -----------------------------------------------------------
+
+function hashView() {
+  return (location.hash || "").replace(/^#/, "");
+}
+
+function onHashMove() {
+  const name = hashView() || "home";
+  if (name !== state.view) showTab(name, true);
+}
+window.addEventListener("popstate", onHashMove);
+window.addEventListener("hashchange", onHashMove);
+
+document.querySelectorAll("[data-goto]").forEach((button) => {
+  button.addEventListener("click", () => showTab(button.dataset.goto));
+});
+
+function onViewShown(name) {
+  if (!state.meta) return;
+  const loaders = {
+    home: loadHomeAlerts,
+    plan: loadPlanView,
+    search: loadSearchStatus,
+    integrity: loadProofView,
+    backup: loadBackupView,
+    run: loadRuntimes,
+    settings: loadSettingsExtras,
+  };
+  const loader = loaders[name];
+  if (loader) loader().catch((err) => flash(err.message));
+}
+
+function startShell() {
+  applyRoles();
+  renderUserBadge();
+  const initial = hashView();
+  showTab(VIEWS.includes(initial) ? initial : "home", true);
+  maybeShowWizard();
+  setInterval(() => {
+    if (state.view === "home" && !state.signedOut) loadHomeAlerts().catch(() => {});
+  }, 60000);
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const folder = byId("folder-modal");
+  if (!folder.hidden) {
+    folder.hidden = true;
+    state.folderTarget = "";
+    return;
+  }
+  if (!byId("wizard").hidden) {
+    closeWizard(true);
+    return;
+  }
+  ["pack-modal", "diff-modal", "updates-drawer", "login-popover"].forEach((id) => {
+    const node = byId(id);
+    if (node && !node.hidden) node.hidden = true;
+  });
+});
+
+function trapFocus(container, event) {
+  if (event.key !== "Tab") return;
+  const nodes = [...container.querySelectorAll("button, input, select, textarea, a[href]")].filter((node) => !node.disabled && node.offsetParent !== null);
+  if (!nodes.length) return;
+  const first = nodes[0];
+  const last = nodes[nodes.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+// ----- Home -----------------------------------------------------------------
+
+function homeChecklist() {
+  const snap = state.snapshot;
+  const totals = snap.totals || {};
+  const queue = snap.queue || [];
+  const chosen = snap.base_dir_chosen !== false;
+  const active = queue.some((row) => ACTIVE_STATUSES.includes(row.status));
+  const verifiedAt = storageGet(MANIFEST_VERIFIED_KEY);
+  const bom = state.home.bom || {};
+  return [
+    { id: "check-folder", done: chosen, text: chosen ? "Archive folder chosen" : "Choose where the archive lives", action: chosen ? null : "folder", label: "Choose folder" },
+    { id: "check-queued", done: queue.length > 0 || (totals.done || 0) > 0, text: "Plan a drive or queue a pack", action: "plan", label: "Plan a drive" },
+    { id: "check-done", done: (totals.done || 0) > 0 && !active, text: active ? "Downloads are running" : "Let the downloads finish", action: "queue", label: "Open the queue" },
+    {
+      id: "check-manifest",
+      done: !!state.home.fromManifest && !!verifiedAt,
+      text: state.home.fromManifest ? (verifiedAt ? "Manifest exported and verified" : "Manifest exported. Verify it offline next") : "Export and verify the archive manifest",
+      action: "integrity",
+      label: "Verify and prove",
+    },
+    { id: "check-bom", done: !!bom.exists, text: "Export the AI bill of materials", action: "integrity", label: "Export AI-BOM" },
+  ];
+}
+
+function homeAlerts() {
+  const snap = state.snapshot || {};
+  const out = [];
+  const failed = (snap.queue || []).filter((row) => row.status === "failed").length;
+  if (failed) out.push({ tone: "bad", text: failed + " download(s) failed. Retry them from the queue.", goto: "queue", label: "Open the queue" });
+  if (snap.disk && snap.disk.hold) out.push({ tone: "bad", text: snap.disk.message || "Downloads are paused because the drive is nearly full.", goto: "settings", label: "Settings" });
+  const updates = state.home.updateWatch;
+  if (updates && (updates.found || (updates.last_alert || []).length)) {
+    const count = updates.found || (updates.last_alert || []).length;
+    out.push({ tone: "warn", text: count + " new model(s) or update(s) were found.", action: "updates", label: "Review updates" });
+  }
+  if (updates && updates.error) out.push({ tone: "warn", text: "The last new model check did not finish: " + updates.error, goto: "integrity", label: "Verify and prove" });
+  const drift = state.home.driftWatch;
+  if (drift && (drift.changed || []).length) out.push({ tone: "warn", text: drift.changed.length + " archived item(s) changed upstream.", goto: "integrity", label: "See changes" });
+  const pickle = state.home.pickle;
+  const counts = (pickle && pickle.counts) || {};
+  if (counts.dangerous) out.push({ tone: "bad", text: counts.dangerous + " item(s) have pickle files with risky code.", goto: "integrity", label: "See scan" });
+  if (counts.suspicious) out.push({ tone: "warn", text: counts.suspicious + " item(s) have pickle files with odd imports.", goto: "integrity", label: "See scan" });
+  return out;
+}
+
+function renderHome() {
+  const snap = state.snapshot;
+  if (!snap || !byId("home-checklist")) return;
+  const totals = snap.totals || {};
+  const queue = snap.queue || [];
+  const statuses = {};
+  Object.values(snap.item_status || {}).forEach((row) => {
+    const status = (row && row.status) || "not_started";
+    statuses[status] = (statuses[status] || 0) + 1;
+  });
+  const downloading = queue.filter((row) => row.status === "downloading");
+  const checklist = homeChecklist();
+  const alerts = homeAlerts();
+  const key = JSON.stringify([checklist, alerts, totals, statuses, downloading.map((row) => [row.id, row.bytes_done, row.speed_bps]), snap.disk && snap.disk.free_bytes, state.me.role]);
+  if (key === state.home.key) return;
+  state.home.key = key;
+
+  const list = byId("home-checklist");
+  list.textContent = "";
+  checklist.forEach((step) => {
+    const row = el("li", { class: step.done ? "done" : "todo", "data-testid": step.id, "data-done": step.done ? "true" : "false" });
+    row.append(pill(step.done ? "Done" : "To do", step.done ? "ok" : ""));
+    row.append(el("span", { class: "grow", text: step.text }));
+    if (!step.done && step.action) {
+      const button = el("button", { type: "button", "data-home-step": step.action, text: step.label });
+      if (step.action === "folder" && !roleAtLeast("admin")) button.disabled = true;
+      row.append(button);
+    }
+    list.append(row);
+  });
+
+  const storage = byId("home-storage");
+  storage.textContent = "";
+  const selected = Number(totals.bytes_selected || 0);
+  const done = Number(totals.bytes_downloaded || 0);
+  const meter = el("progress", { max: String(Math.max(selected, 1)), value: String(Math.min(done, Math.max(selected, 1))), "aria-label": "Downloaded so far" });
+  storage.append(meter);
+  const free = snap.disk && snap.disk.free_bytes;
+  storage.append(el("p", { class: "meta", text: formatBytes(done) + " downloaded of " + formatBytes(selected) + " picked. " + (free == null ? "Free space is not known yet." : formatBytes(free) + " free on the archive drive.") }));
+
+  const counts = byId("home-counts");
+  counts.textContent = "";
+  [["completed", "ok"], ["downloading", ""], ["queued", ""], ["paused", "warn"], ["failed", "bad"]].forEach(([status, tone]) => {
+    counts.append(pill((LABELS[status] || status) + ": " + (statuses[status] || 0), tone));
+  });
+
+  const active = byId("home-active");
+  active.textContent = "";
+  if (!downloading.length) {
+    active.append(el("p", { class: "help", text: queue.length ? "Nothing is downloading this second. " + queue.length + " item(s) are in the queue." : "Nothing is downloading right now." }));
+  }
+  downloading.slice(0, 5).forEach((row) => {
+    const box = el("div", { class: "active-row", "data-testid": "home-active-" + row.id });
+    box.append(el("strong", { text: row.name || row.id }));
+    box.append(el("progress", { max: String(Math.max(row.bytes_total || 0, 1)), value: String(row.bytes_done || 0), "aria-label": "Progress for " + (row.name || row.id) }));
+    box.append(el("span", { class: "meta", text: formatBytes(row.bytes_done) + " of " + formatBytes(row.bytes_total) + ", " + formatRate(row.speed_bps) + ", " + formatEta(row.eta_seconds) + " left" }));
+    active.append(box);
+  });
+
+  const alertList = byId("home-alerts");
+  alertList.textContent = "";
+  if (!alerts.length) alertList.append(el("li", { class: "quiet", text: "Nothing needs you right now." }));
+  alerts.forEach((alert) => {
+    const row = el("li", { class: "alert " + alert.tone });
+    row.append(el("span", { class: "grow", text: alert.text }));
+    row.append(el("button", { type: "button", "data-home-goto": alert.goto || "", "data-home-alert": alert.action || "", text: alert.label }));
+    alertList.append(row);
+  });
+}
+
+async function loadHomeAlerts() {
+  const calls = [
+    api("/api/update-watch"),
+    api("/api/drift-watch"),
+    api("/api/pickle-scan"),
+    api("/api/bom"),
+    api("/api/drives/redistribution"),
+  ];
+  const [updates, drift, pickle, bom, redistribution] = await Promise.allSettled(calls);
+  state.home.updateWatch = updates.status === "fulfilled" ? updates.value : null;
+  state.home.driftWatch = drift.status === "fulfilled" ? drift.value : null;
+  state.home.pickle = pickle.status === "fulfilled" ? pickle.value : null;
+  state.home.bom = bom.status === "fulfilled" ? bom.value : null;
+  state.home.fromManifest = redistribution.status === "fulfilled" && !!redistribution.value.from_manifest;
+  state.home.key = "";
+  renderHome();
+}
+
+byId("home-checklist").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-home-step]");
+  if (!button) return;
+  const step = button.dataset.homeStep;
+  if (step === "folder") openFolderBrowser("").catch((err) => flash(err.message));
+  else showTab(step);
+});
+
+byId("home-alerts").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.dataset.homeAlert === "updates") checkUpdates().catch((err) => flash(err.message));
+  else if (button.dataset.homeGoto) showTab(button.dataset.homeGoto);
+});
+
+byId("home-alerts-refresh").addEventListener("click", () => loadHomeAlerts().catch((err) => flash(err.message)));
+
+// ----- Setup guide ----------------------------------------------------------
+
+function wizardWanted() {
+  const snap = state.snapshot;
+  if (!snap || !roleAtLeast("admin")) return false;
+  if (storageGet(WIZARD_SKIP_KEY) === "1") return false;
+  return snap.base_dir_chosen === false && !(snap.queue || []).length;
+}
+
+function maybeShowWizard() {
+  if (wizardWanted()) openWizard(1).catch((err) => flash(err.message));
+}
+
+async function openWizard(step) {
+  const modal = byId("wizard");
+  state.wizard.open = true;
+  state.wizard.returnFocus = document.activeElement;
+  modal.hidden = false;
+  showWizardStep(step || 1);
+  byId("wizard-skip").focus();
+  if (!state.wizard.packs.length) {
+    try {
+      const result = await api("/api/starter-packs");
+      state.wizard.packs = result.packs || [];
+    } catch (err) {
+      setText("wizard-status", err.message);
+    }
+  }
+  renderWizardPacks();
+}
+
+function closeWizard(skip) {
+  const modal = byId("wizard");
+  if (modal.hidden) return;
+  modal.hidden = true;
+  state.wizard.open = false;
+  if (skip) storageSet(WIZARD_SKIP_KEY, "1");
+  const back = state.wizard.returnFocus;
+  if (back && typeof back.focus === "function" && document.body.contains(back)) back.focus();
+}
+
+function renderWizardPacks() {
+  const box = byId("wizard-packs");
+  box.textContent = "";
+  if (!state.wizard.packs.length) {
+    box.append(el("p", { class: "help", text: "No starter sets are available. Plan a drive instead." }));
+    return;
+  }
+  state.wizard.packs.forEach((pack) => {
+    const label = el("label", { class: "choice" + (state.wizard.pack === pack.id ? " on" : "") });
+    const input = el("input", { type: "radio", name: "wizard-pack", value: pack.id, "data-testid": "wizard-pack-" + pack.id });
+    if (state.wizard.pack === pack.id) input.checked = true;
+    label.append(input);
+    const text = el("span", { class: "choice-text" });
+    text.append(el("strong", { text: pack.title }));
+    text.append(el("span", { class: "meta", text: (pack.blurb || "") + " About " + gbText(pack.download_gb ?? pack.total_gb) + " to download, " + (pack.item_count || 0) + " item(s)." }));
+    label.append(text);
+    box.append(label);
+  });
+}
+
+function showWizardStep(step) {
+  state.wizard.step = step;
+  const snap = state.snapshot || {};
+  const chosen = snap.base_dir_chosen !== false;
+  [1, 2, 3].forEach((n) => {
+    document.querySelector('#wizard [data-step="' + n + '"]').hidden = n !== step;
+    const dot = document.querySelector('#wizard [data-step-dot="' + n + '"]');
+    dot.classList.toggle("on", n === step);
+    dot.classList.toggle("done", n < step);
+    if (n === step) dot.setAttribute("aria-current", "step");
+    else dot.removeAttribute("aria-current");
+  });
+  byId("wizard-back").hidden = step === 1;
+  byId("wizard-next").hidden = step === 3;
+  byId("wizard-next").disabled = (step === 1 && !chosen) || (step === 2 && !state.wizard.pack);
+  setText("wizard-folder", chosen ? "Archive folder: " + snap.base_dir : "Suggested folder: " + (snap.base_dir || "none yet"));
+  byId("wizard-use-default").hidden = chosen;
+  if (step === 3) {
+    const pack = state.wizard.packs.find((row) => row.id === state.wizard.pack);
+    setText("wizard-summary", pack
+      ? "Ready to download " + pack.title + ": " + (pack.item_count || 0) + " item(s), about " + gbText(pack.download_gb ?? pack.total_gb) + ", into " + snap.base_dir + ". You can pause or cancel any item from the queue."
+      : "Pick a starter set first.");
+    byId("wizard-queue").disabled = !pack;
+  }
+}
+
+function onFolderChosen() {
+  if (!state.wizard.open) return;
+  showWizardStep(state.wizard.step === 1 ? 2 : state.wizard.step);
+}
+
+byId("wizard").addEventListener("keydown", (event) => trapFocus(byId("wizard"), event));
+byId("wizard-skip").addEventListener("click", () => closeWizard(true));
+byId("wizard-back").addEventListener("click", () => showWizardStep(Math.max(1, state.wizard.step - 1)));
+byId("wizard-next").addEventListener("click", () => showWizardStep(Math.min(3, state.wizard.step + 1)));
+byId("wizard-choose-folder").addEventListener("click", () => openFolderBrowser("").catch((err) => setText("wizard-status", err.message)));
+byId("wizard-use-default").addEventListener("click", async () => {
+  const path = state.snapshot && state.snapshot.base_dir;
+  if (!path) return;
+  try {
+    await api("/api/base-dir", jsonOptions({ path }));
+    byId("base-dir").value = path;
+    await refreshSoon();
+    onFolderChosen();
+  } catch (err) {
+    setText("wizard-folder", err.message);
+  }
+});
+byId("wizard-packs").addEventListener("change", (event) => {
+  if (event.target.name !== "wizard-pack") return;
+  state.wizard.pack = event.target.value;
+  document.querySelectorAll("#wizard-packs .choice").forEach((node) => node.classList.toggle("on", node.contains(event.target)));
+  byId("wizard-next").disabled = false;
+});
+byId("wizard-plan-link").addEventListener("click", () => {
+  closeWizard(false);
+  showTab("plan");
+});
+async function wizardQueue(confirmSpace) {
+  const id = state.wizard.pack;
+  if (!id) return;
+  byId("wizard-queue").disabled = true;
+  setText("wizard-status", "Queueing...");
+  await queueWithConfirm("/api/starter-packs/" + encodeURIComponent(id) + "/queue", { confirm_space: !!confirmSpace }, "wizard-status", "wizard-queue-anyway", () => {
+    flash(byId("wizard-status").textContent);
+    closeWizard(false);
+    showTab("home");
+  });
+  byId("wizard-queue").disabled = false;
+}
+byId("wizard-queue").addEventListener("click", () => wizardQueue(false));
+byId("open-wizard").addEventListener("click", () => openWizard(1).catch((err) => flash(err.message)));
+
+
+// ----- Plan a drive ---------------------------------------------------------
+
+async function loadPlanView() {
+  if (state.plan.loaded) return;
+  state.plan.loaded = true;
+  renderGoalChips();
+  const result = await api("/api/starter-packs");
+  state.wizard.packs = result.packs || [];
+  renderStarters();
+}
+
+function renderGoalChips() {
+  const box = byId("plan-goals");
+  box.textContent = "";
+  const seen = new Set();
+  const goals = [];
+  ((state.meta && state.meta.categories) || []).forEach((row) => goals.push({ id: row.id, label: row.pill || row.label }));
+  ((state.meta && state.meta.sections) || []).forEach((row) => goals.push({ id: row.id, label: row.label }));
+  ((state.meta && state.meta.suites) || []).forEach((row) => goals.push({ id: "suite:" + row.n, label: "Suite " + row.n + ": " + (row.short || row.title) }));
+  goals.forEach((goal) => {
+    if (seen.has(goal.id)) return;
+    seen.add(goal.id);
+    const label = el("label", { class: "chip-toggle" });
+    label.append(el("input", { type: "checkbox", value: goal.id, "data-testid": "plan-goal-" + goal.id.replace(":", "-") }));
+    label.append(document.createTextNode(" " + goal.label));
+    box.append(label);
+  });
+}
+
+function renderStarters() {
+  const box = byId("starter-list");
+  box.textContent = "";
+  state.wizard.packs.forEach((pack) => {
+    const card = el("article", { class: "pack-card", "data-testid": "starter-" + pack.id });
+    card.append(el("h4", { text: pack.title }));
+    card.append(el("p", { class: "help", text: pack.blurb || "" }));
+    card.append(el("p", { class: "meta", text: "About " + gbText(pack.download_gb ?? pack.total_gb) + " to download, " + (pack.item_count || 0) + " item(s). Made for a " + gbText(pack.drive_gb) + " drive." }));
+    if (pack.summary) card.append(el("p", { class: "meta", text: pack.summary }));
+    const actions = el("div", { class: "actions" });
+    const queue = el("button", { type: "button", class: "primary", "data-starter-queue": pack.id, "data-testid": "starter-queue-" + pack.id, text: "Queue this set" });
+    if (!roleAtLeast("operator")) queue.disabled = true;
+    actions.append(queue);
+    actions.append(el("button", { type: "button", "data-starter-use": pack.id, "data-testid": "starter-use-" + pack.id, text: "Adjust it first" }));
+    card.append(actions);
+    box.append(card);
+  });
+}
+
+byId("starter-list").addEventListener("click", (event) => {
+  const queue = event.target.closest("[data-starter-queue]");
+  if (queue) {
+    const id = queue.dataset.starterQueue;
+    setText("starter-status", "Queueing...");
+    queueWithConfirm("/api/starter-packs/" + encodeURIComponent(id) + "/queue", { confirm_space: false }, "starter-status", "starter-queue-anyway");
+    return;
+  }
+  const use = event.target.closest("[data-starter-use]");
+  if (!use) return;
+  const pack = state.wizard.packs.find((row) => row.id === use.dataset.starterUse);
+  if (!pack) return;
+  byId("plan-drive-gb").value = pack.drive_gb || 500;
+  byId("plan-vram").value = pack.vram_gb ?? "";
+  byId("plan-ram").value = pack.ram_gb ?? "";
+  byId("plan-one-variant").checked = pack.one_variant !== false;
+  ["core", "crown", "opt"].forEach((tier) => {
+    byId("plan-tier-" + tier).checked = (pack.tiers || ["core"]).includes(tier);
+  });
+  const goals = new Set(pack.goals || []);
+  byId("plan-goals").querySelectorAll("input").forEach((input) => {
+    input.checked = goals.has(input.value);
+  });
+  runPlan();
+});
+
+function planBody() {
+  const number = (id) => {
+    const raw = byId(id).value.trim();
+    return raw === "" ? null : Number(raw);
+  };
+  return {
+    drive_gb: number("plan-drive-gb"),
+    vram_gb: number("plan-vram"),
+    ram_gb: number("plan-ram"),
+    reserve_pct: number("plan-reserve") ?? 5,
+    goals: [...byId("plan-goals").querySelectorAll("input:checked")].map((input) => input.value),
+    tiers: ["core", "crown", "opt"].filter((tier) => byId("plan-tier-" + tier).checked),
+    one_variant: byId("plan-one-variant").checked,
+    use_free_space: byId("plan-use-free").checked,
+  };
+}
+
+async function runPlan() {
+  const body = planBody();
+  const box = byId("plan-result");
+  if (!body.drive_gb || body.drive_gb <= 0) {
+    box.hidden = false;
+    setText("plan-summary", "Enter the drive size in GB.");
+    byId("plan-rows").textContent = "";
+    return;
+  }
+  setText("plan-summary", "Planning...");
+  box.hidden = false;
+  const result = await api("/api/planner", jsonOptions(body));
+  state.plan.body = body;
+  state.plan.result = result;
+  setText("plan-summary", result.summary || ("The plan uses " + gbText(result.total_gb) + "."));
+  setText("plan-queue-status", "");
+  byId("plan-queue-anyway").hidden = true;
+  const rows = byId("plan-rows");
+  rows.textContent = "";
+  (result.items || []).forEach((item) => {
+    const tr = el("tr", { "data-testid": "plan-row-" + item.id });
+    const name = el("td", {});
+    name.append(el("span", { text: item.name || item.id }));
+    if (item.archived) name.append(pill("Already in your archive", "ok"));
+    if (item.forced) name.append(pill("You asked for this", ""));
+    tr.append(name);
+    tr.append(el("td", { text: gbText(item.archived ? item.gb : (item.download_gb ?? item.gb)) }));
+    tr.append(el("td", { text: item.reason || "" }));
+    rows.append(tr);
+  });
+  if (!(result.items || []).length) {
+    rows.append(el("tr", {}, [el("td", { colspan: "3", text: "Nothing fits these choices. Try a bigger drive or more tiers." })]));
+  }
+  const skipped = byId("plan-skipped");
+  skipped.textContent = "";
+  (result.skipped || []).slice(0, 200).forEach((item) => {
+    skipped.append(el("li", { text: (item.name || item.id) + " (" + gbText(item.gb) + "): " + (item.reason || "left out") }));
+  });
+  setText("plan-skipped-title", "Left out (" + (result.skipped || []).length + ")");
+  const toDownload = (result.items || []).filter((item) => !item.archived).length;
+  byId("plan-queue").disabled = !toDownload || !roleAtLeast("operator");
+}
+
+byId("plan-run").addEventListener("click", () => runPlan().catch((err) => setText("plan-summary", err.message)));
+byId("plan-queue").addEventListener("click", () => {
+  if (!state.plan.body) return;
+  setText("plan-queue-status", "Queueing...");
+  queueWithConfirm("/api/planner/queue", Object.assign({}, state.plan.body, { confirm_space: false }), "plan-queue-status", "plan-queue-anyway");
+});
+
+// ----- Search model cards ---------------------------------------------------
+
+function describeSearchStatus(status) {
+  if (!status || !status.built) return "The index is not built yet. Use Rebuild index to read the model cards in your archive.";
+  return "Index built " + whenText(status.built_at) + " from " + (status.card_files || 0) + " model card file(s) and " + (status.catalog_rows || 0) + " catalog entries.";
+}
+
+async function loadSearchStatus() {
+  setText("search-status", describeSearchStatus(await api("/api/search/status")));
+}
+
+function snippetNode(text) {
+  const node = el("p", { class: "snippet" });
+  String(text || "").split(/\[([^\]]+)\]/).forEach((part, index) => {
+    if (!part) return;
+    node.append(index % 2 ? el("mark", { text: part }) : document.createTextNode(part));
+  });
+  return node;
+}
+
+byId("search-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const query = byId("search-query").value.trim();
+  const box = byId("search-results");
+  box.textContent = "";
+  if (!query) {
+    box.append(el("p", { class: "help", text: "Type what you are looking for first." }));
+    return;
+  }
+  try {
+    const result = await api("/api/search?limit=20&q=" + encodeURIComponent(query));
+    const seen = {};
+    (result.results || []).forEach((row) => {
+      seen[row.item_id] = (seen[row.item_id] || 0) + 1;
+      const suffix = seen[row.item_id] > 1 ? "-" + seen[row.item_id] : "";
+      const card = el("article", { class: "result", "data-testid": "search-result-" + row.item_id + suffix });
+      const head = el("div", { class: "row" });
+      head.append(el("strong", { text: row.name || row.item_id }));
+      if (row.source) head.append(pill(row.source === "card" ? "Model card" : row.source, ""));
+      card.append(head);
+      if (row.path) card.append(el("p", { class: "meta", text: row.path }));
+      card.append(snippetNode(row.snippet));
+      box.append(card);
+    });
+    if (!(result.results || []).length) box.append(el("p", { class: "help", text: result.message || "No matches. Try other words, or rebuild the index after new downloads." }));
+  } catch (err) {
+    box.append(el("p", { class: "warn", text: err.message }));
+  }
+});
+
+byId("search-rebuild").addEventListener("click", async () => {
+  setText("search-status", "Rebuilding the index...");
+  try {
+    await api("/api/search/rebuild", { method: "POST" });
+    await loadSearchStatus();
+  } catch (err) {
+    setText("search-status", err.message);
+  }
+});
+
+// ----- Verify and prove -----------------------------------------------------
+
+function describeBom(bom) {
+  if (!bom || !bom.exists) return "Not exported yet.";
+  return "Last export " + whenText(bom.created_at) + " with " + (bom.component_count || 0) + " component(s)." + (bom.signed ? " Signed." : " Not signed.");
+}
+
+function describeAttest(info) {
+  if (!info || !info.exists) return "No attestations written yet.";
+  return info.count + " statement(s) written " + whenText(info.created_at) + (info.key_id ? ", key " + info.key_id : "") + ".";
+}
+
+function describeUpdateWatch(status) {
+  if (!status) return "";
+  const parts = [status.enabled ? "On, every " + (status.interval_hours || 24) + " hour(s)." : "Off. Turn it on in Settings, under Checks."];
+  parts.push("Last check: " + whenText(status.last_run_at) + ".");
+  if (status.enabled && status.next_run_at) parts.push("Next check: " + whenText(status.next_run_at) + ".");
+  if (status.found) parts.push("Found " + status.found + " new model(s) or update(s).");
+  if (status.error) parts.push("Problem: " + status.error);
+  return parts.join(" ");
+}
+
+function renderPickleSummary(result) {
+  const box = byId("pickle-summary");
+  box.textContent = "";
+  const counts = result.counts || {};
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  if (!total) {
+    box.append(el("p", { class: "meta", text: "No items with pickle files are in the catalog or your archive." }));
+    return;
+  }
+  const line = el("div", { class: "status-counts" });
+  [["clean", "Clean", "ok"], ["suspicious", "Odd imports", "warn"], ["dangerous", "Risky code", "bad"], ["error", "Unreadable", "warn"], ["not_scanned", "Not scanned", ""]].forEach(([key, word, tone]) => {
+    if (counts[key]) line.append(pill(word + ": " + counts[key], tone));
+  });
+  box.append(line);
+  const worrying = (result.items || []).filter((row) => row.verdict === "dangerous" || row.verdict === "suspicious");
+  if (worrying.length) {
+    const list = el("ul", { class: "plain-list" });
+    worrying.slice(0, 20).forEach((row) => list.append(el("li", { text: row.name + ": " + (row.detail || row.verdict) })));
+    box.append(list);
+  }
+}
+
+function fillPolicy(payload) {
+  state.policy = payload.policy || {};
+  const kinds = state.policy.block_license_kinds || [];
+  byId("policy-block-pickle").checked = !!state.policy.block_pickle;
+  byId("policy-block-gated").checked = !!state.policy.block_gated;
+  byId("policy-block-restricted").checked = kinds.includes("restricted");
+  byId("policy-block-custom").checked = kinds.includes("custom");
+  byId("policy-max-gb").value = state.policy.max_item_gb == null ? "" : state.policy.max_item_gb;
+  byId("policy-allow-ids").value = (state.policy.allow_ids || []).join(", ");
+  byId("policy-note-text").value = state.policy.note || "";
+  setText("policy-summary", payload.active ? payload.summary : "No rules are on. Anything can be queued.");
+}
+
+async function loadProofView() {
+  const [bom, attest, pickle, updates, policy] = await Promise.allSettled([
+    api("/api/bom"),
+    api("/api/attestations"),
+    api("/api/pickle-scan"),
+    api("/api/update-watch"),
+    api("/api/policy"),
+  ]);
+  if (bom.status === "fulfilled") setText("bom-status", describeBom(bom.value));
+  if (attest.status === "fulfilled") setText("attest-status", describeAttest(attest.value));
+  if (pickle.status === "fulfilled") renderPickleSummary(pickle.value);
+  if (updates.status === "fulfilled") setText("update-watch-status", describeUpdateWatch(updates.value));
+  if (policy.status === "fulfilled") fillPolicy(policy.value);
+}
+
+byId("bom-export").addEventListener("click", async () => {
+  setText("bom-status", "Writing the bill of materials...");
+  try {
+    const result = await api("/api/bom/export", jsonOptions({ compute_missing: true }));
+    const signature = result.signature || {};
+    setText("bom-status", "Wrote " + result.path + " with " + (result.component_count || 0) + " component(s) and " + (result.file_count || 0) + " file(s)." + (signature.status === "signed" ? " Signed with key " + signature.key_id + "." : ""));
+    state.home.bom = { exists: true };
+  } catch (err) {
+    setText("bom-status", err.message);
+  }
+});
+byId("bom-verify").addEventListener("click", async () => {
+  try {
+    const result = await api("/api/bom/verify", { method: "POST" });
+    const word = result.status === "valid" ? "Valid. " : result.status === "valid_untrusted" ? "Valid, with the key stored in the archive. " : "Not valid. ";
+    setText("bom-status", word + (result.message || "") + (result.key_id ? " Key " + result.key_id + "." : ""));
+  } catch (err) {
+    setText("bom-status", err.message);
+  }
+});
+byId("attest-export").addEventListener("click", async () => {
+  setText("attest-status", "Writing attestations...");
+  try {
+    const result = await api("/api/attestations/export", { method: "POST" });
+    setText("attest-status", "Wrote " + (result.written || 0) + " statement(s) to " + result.folder + ". Skipped " + (result.skipped || 0) + " item(s) with no files yet." + (result.key_id ? " Key " + result.key_id + "." : ""));
+  } catch (err) {
+    setText("attest-status", err.message);
+  }
+});
+byId("attest-verify").addEventListener("click", async () => {
+  setText("attest-status", "Checking attestations...");
+  try {
+    const result = await api("/api/attestations/verify", jsonOptions({ check_files: byId("attest-check-files").checked }));
+    setText("attest-status", (result.ok ? "All good. " : "Problem found. ") + (result.message || ""));
+  } catch (err) {
+    setText("attest-status", err.message);
+  }
+});
+byId("pickle-refresh").addEventListener("click", async () => {
+  try {
+    renderPickleSummary(await api("/api/pickle-scan"));
+  } catch (err) {
+    setText("pickle-summary", err.message);
+  }
+});
+byId("update-watch-run").addEventListener("click", async () => {
+  setText("update-watch-status", "Checking for new models...");
+  try {
+    setText("update-watch-status", describeUpdateWatch(await api("/api/update-watch/run", { method: "POST" })));
+  } catch (err) {
+    setText("update-watch-status", err.message);
+  }
+});
+byId("policy-save").addEventListener("click", async () => {
+  const keep = ((state.policy && state.policy.block_license_kinds) || []).filter((kind) => kind !== "restricted" && kind !== "custom");
+  if (byId("policy-block-restricted").checked) keep.push("restricted");
+  if (byId("policy-block-custom").checked) keep.push("custom");
+  const maxRaw = byId("policy-max-gb").value.trim();
+  if (maxRaw !== "" && !(Number(maxRaw) > 0)) {
+    setText("policy-status", "The size limit must be a number above 0, or blank for no limit.");
+    return;
+  }
+  const policy = {
+    block_license_kinds: keep,
+    block_pickle: byId("policy-block-pickle").checked,
+    block_gated: byId("policy-block-gated").checked,
+    max_item_gb: maxRaw === "" ? null : Number(maxRaw),
+    allow_ids: byId("policy-allow-ids").value.split(",").map((part) => part.trim()).filter(Boolean),
+    note: byId("policy-note-text").value.trim(),
+  };
+  try {
+    fillPolicy(await api("/api/policy", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ policy }) }));
+    setText("policy-status", "Rules saved.");
+  } catch (err) {
+    setText("policy-status", err.message);
+  }
+});
+
+// Offline verify does not leave a record on the server yet, so the browser remembers the last pass.
+byId("offline-verify").addEventListener("click", () => {
+  setTimeout(() => {
+    const text = byId("manifest-result").textContent || "";
+    if (/passed/i.test(text)) storageSet(MANIFEST_VERIFIED_KEY, new Date().toISOString());
+  }, 3000);
+});
+
+// ----- Backup and move ------------------------------------------------------
+
+const JOB_WORDS = {
+  idle: "Nothing is running.",
+  running: "Working.",
+  done: "Finished.",
+  done_with_errors: "Finished with problems.",
+  cancelled: "Stopped.",
+  failed: "Failed.",
+  drill_failed: "The drill found problems. The mirror could not rebuild everything.",
+  verify_failed: "The check found problems.",
+};
+
+function jobLines(job) {
+  if (!job) return [];
+  const lines = [JOB_WORDS[job.status] || job.status];
+  if (job.message) lines.push(job.message);
+  if (job.files_total) lines.push((job.files_done || 0) + " of " + job.files_total + " file(s), " + formatBytes(job.bytes_done || 0) + " of " + formatBytes(job.bytes_total || 0) + ".");
+  if (job.current && job.status === "running") lines.push("Now: " + job.current);
+  (job.errors || []).slice(0, 8).forEach((row) => lines.push((row.path || "") + ": " + (row.message || "")));
+  return lines;
+}
+
+function pollJob(name, path, render) {
+  clearTimeout(state.jobTimers[name]);
+  api(path).then((job) => {
+    render(job);
+    if (job && job.status === "running" && state.view === "backup") {
+      state.jobTimers[name] = setTimeout(() => pollJob(name, path, render), 1500);
+    }
+  }).catch((err) => flash(err.message));
+}
+
+function renderRestore(job) {
+  const lines = jobLines(job);
+  const report = job && job.report;
+  if (report && typeof report === "object") {
+    if (report.message) lines.push(report.message);
+    ["missing", "damaged", "restored", "ok"].forEach((key) => {
+      if (Array.isArray(report[key])) lines.push(key + ": " + report[key].length);
+      else if (typeof report[key] === "number") lines.push(key + ": " + report[key]);
+    });
+  }
+  setText("restore-status", lines.join("\n"));
+}
+
+function renderTransfer(job) {
+  const lines = jobLines(job);
+  const result = (job && (job.result || job.report)) || null;
+  if (result && typeof result === "object") {
+    if (result.message) lines.push(result.message);
+    if (result.chunks != null) lines.push("Chunks: " + (Array.isArray(result.chunks) ? result.chunks.length : result.chunks));
+    if (result.key_id) lines.push("Signed with key " + result.key_id + ".");
+  }
+  setText("transfer-status", lines.join("\n"));
+}
+
+function renderDedupe(job) {
+  const lines = jobLines(job);
+  const box = byId("dedupe-groups");
+  const result = job && job.result;
+  box.textContent = "";
+  const groups = (result && result.groups) || [];
+  const scanned = job && job.mode === "scan" && (job.status === "done" || job.status === "done_with_errors");
+  if (result && result.files_scanned != null) {
+    lines.push("Looked at " + result.files_scanned + " file(s) and found " + (result.group_count || groups.length) + " group(s) of copies. Linking them would save " + formatBytes(result.bytes_saved_possible || 0) + ".");
+  }
+  if (job && job.mode === "apply" && result) lines.push(result.message || "Linked the chosen copies.");
+  setText("dedupe-status", lines.join(" "));
+  byId("dedupe-apply-selected").hidden = !(scanned && groups.length);
+  byId("dedupe-apply-all").hidden = !(scanned && groups.length);
+  if (!scanned) return;
+  groups.slice(0, 100).forEach((group) => {
+    const short = String(group.sha256 || "").slice(0, 8);
+    const label = el("label", { class: "check group", "data-testid": "dedupe-group-" + short });
+    label.append(el("input", { type: "checkbox", value: group.sha256 }));
+    label.append(document.createTextNode(" " + group.copies + " copies of " + formatBytes(group.size) + ", saves " + formatBytes(group.bytes_saved) + ": " + (group.paths || []).slice(0, 3).join(", ")));
+    box.append(label);
+  });
+}
+
+function renderDrive(job) {
+  const lines = jobLines(job);
+  if (job && job.status !== "idle") {
+    if (job.target) lines.push("Target: " + job.target);
+    lines.push("Copied " + (job.copied || 0) + ", already there " + (job.skipped || 0) + ", problems " + (job.failed || 0) + ".");
+    if ((job.excluded || []).length) lines.push("Left out " + job.excluded.length + " item(s) whose licenses do not allow sharing.");
+  }
+  setText("drive-status", lines.join("\n"));
+}
+
+async function loadDriveReport() {
+  const result = await api("/api/drives/redistribution");
+  const rows = byId("drive-rows");
+  rows.textContent = "";
+  (result.items || []).slice(0, 300).forEach((row) => {
+    const tr = el("tr", { "data-testid": "drive-row-" + row.id });
+    tr.append(el("td", { text: row.name }));
+    tr.append(el("td", { text: row.license || "Unknown" }));
+    const cell = el("td", {});
+    cell.append(pill(row.allowed ? "Yes" : "No", row.allowed ? "ok" : "warn"));
+    if (row.reason) cell.append(el("span", { class: "meta", text: " " + row.reason }));
+    tr.append(cell);
+    rows.append(tr);
+  });
+  if (!(result.items || []).length) rows.append(el("tr", {}, [el("td", { colspan: "3", text: "Nothing in the archive yet." })]));
+  setText("drive-report-summary", result.allowed + " item(s) can be shared and " + result.blocked + " cannot. " + (result.from_manifest ? "Read from the exported manifest." : "Export the manifest first for exact file lists."));
+  setText("drive-note", result.note || "");
+}
+
+async function loadBackupView() {
+  pollMirror();
+  pollJob("restore", "/api/restore", renderRestore);
+  pollJob("dedupe", "/api/dedupe", renderDedupe);
+  pollJob("transfer", "/api/transfer", renderTransfer);
+  pollJob("drive", "/api/drives/build", renderDrive);
+}
+
+async function startJob(name, path, body, statusPath, render, statusId) {
+  try {
+    const job = await api(path, body === undefined ? { method: "POST" } : jsonOptions(body));
+    render(job);
+    setTimeout(() => pollJob(name, statusPath, render), 600);
+  } catch (err) {
+    setText(statusId, err.message);
+  }
+}
+
+function needValue(id, statusId, message) {
+  const value = byId(id).value.trim();
+  if (!value) setText(statusId, message);
+  return value;
+}
+
+byId("mirror-browse").addEventListener("click", () => openFolderBrowser(byId("mirror-target").value, "mirror-target").catch((err) => flash(err.message)));
+byId("restore-drill").addEventListener("click", () => {
+  const dir = needValue("restore-mirror", "restore-status", "Enter the mirror folder first.");
+  if (dir) startJob("restore", "/api/restore/drill", { mirror_dir: dir }, "/api/restore", renderRestore, "restore-status");
+});
+byId("restore-run").addEventListener("click", () => {
+  const dir = needValue("restore-mirror", "restore-status", "Enter the mirror folder first.");
+  if (dir) startJob("restore", "/api/restore/run", { mirror_dir: dir }, "/api/restore", renderRestore, "restore-status");
+});
+byId("restore-cancel").addEventListener("click", () => startJob("restore", "/api/restore/cancel", undefined, "/api/restore", renderRestore, "restore-status"));
+byId("dedupe-scan").addEventListener("click", () => {
+  const minMb = Number(byId("dedupe-min-mb").value || 0);
+  setText("dedupe-status", "Looking for identical files...");
+  startJob("dedupe", "/api/dedupe/scan", { min_mb: Math.max(0, minMb) }, "/api/dedupe", renderDedupe, "dedupe-status");
+});
+byId("dedupe-apply-selected").addEventListener("click", () => {
+  const chosen = [...byId("dedupe-groups").querySelectorAll("input:checked")].map((input) => input.value);
+  if (!chosen.length) {
+    setText("dedupe-status", "Tick the groups to link first.");
+    return;
+  }
+  startJob("dedupe", "/api/dedupe/apply", { sha256: chosen }, "/api/dedupe", renderDedupe, "dedupe-status");
+});
+byId("dedupe-apply-all").addEventListener("click", () => startJob("dedupe", "/api/dedupe/apply", {}, "/api/dedupe", renderDedupe, "dedupe-status"));
+byId("dedupe-cancel").addEventListener("click", () => startJob("dedupe", "/api/dedupe/cancel", undefined, "/api/dedupe", renderDedupe, "dedupe-status"));
+byId("transfer-pack").addEventListener("click", () => {
+  const out = needValue("transfer-out", "transfer-status", "Enter the folder to write chunks to first.");
+  const chunk = Number(byId("transfer-chunk-gb").value || 4);
+  if (out) startJob("transfer", "/api/transfer/pack", { out_dir: out, chunk_gb: chunk > 0 ? chunk : 4 }, "/api/transfer", renderTransfer, "transfer-status");
+});
+byId("transfer-verify").addEventListener("click", () => {
+  const dir = needValue("transfer-in", "transfer-status", "Enter the pack folder to check first.");
+  if (dir) startJob("transfer", "/api/transfer/verify", { in_dir: dir }, "/api/transfer", renderTransfer, "transfer-status");
+});
+byId("transfer-cancel").addEventListener("click", () => startJob("transfer", "/api/transfer/cancel", undefined, "/api/transfer", renderTransfer, "transfer-status"));
+byId("drive-report-load").addEventListener("click", () => loadDriveReport().catch((err) => setText("drive-report-summary", err.message)));
+byId("drive-browse").addEventListener("click", () => openFolderBrowser(byId("drive-target").value, "drive-target").catch((err) => flash(err.message)));
+byId("drive-allow-restricted").addEventListener("change", (event) => {
+  byId("drive-restricted-warning").hidden = !event.target.checked;
+});
+byId("drive-build").addEventListener("click", () => {
+  const target = needValue("drive-target", "drive-status", "Choose the target folder first.");
+  if (target) startJob("drive", "/api/drives/build", { target, allow_restricted: byId("drive-allow-restricted").checked }, "/api/drives/build", renderDrive, "drive-status");
+});
+byId("drive-cancel").addEventListener("click", () => startJob("drive", "/api/drives/build/cancel", undefined, "/api/drives/build", renderDrive, "drive-status"));
+
+// ----- Run models -----------------------------------------------------------
+
+const RUN_TARGETS = [
+  ["ollama", "Ollama"],
+  ["lmstudio", "LM Studio"],
+  ["llamacpp", "llama.cpp"],
+];
+
+function codeBlock(text, testid) {
+  const wrap = el("div", { class: "code-wrap" });
+  wrap.append(el("pre", { class: "code", "data-testid": testid, text }));
+  const copy = el("button", { type: "button", class: "copy", text: "Copy" });
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = "Copied";
+    } catch (err) {
+      copy.textContent = "Select and copy";
+    }
+  });
+  wrap.append(copy);
+  return wrap;
+}
+
+async function loadRuntimes() {
+  const result = await api("/api/runtimes");
+  const found = result.runtimes || {};
+  const bar = byId("run-runtimes");
+  bar.textContent = "";
+  [["ollama", "Ollama"], ["lms", "LM Studio"], ["llama_server", "llama.cpp server"]].forEach(([key, word]) => {
+    bar.append(pill(word + (found[key] ? ": found" : ": not found"), found[key] ? "ok" : ""));
+  });
+  if (found.lmstudio_dir) bar.append(pill("LM Studio folder " + (found.lmstudio_dir_exists ? "found" : "missing"), found.lmstudio_dir_exists ? "ok" : "warn"));
+  const list = byId("run-list");
+  list.textContent = "";
+  const items = result.items || [];
+  if (!items.length) {
+    list.append(el("p", { class: "help", "data-testid": "run-empty", text: "No downloaded GGUF or safetensors models yet. Finished downloads show up here." }));
+    return;
+  }
+  const canRun = roleAtLeast("admin");
+  items.forEach((item) => {
+    const card = el("article", { class: "card run-item", "data-testid": "run-item-" + item.id });
+    card.append(el("h3", { text: item.name || item.id }));
+    (item.gguf || []).forEach((file, index) => {
+      const row = el("div", { class: "run-file" });
+      row.append(el("p", { class: "meta", text: file.file + " (" + formatBytes(file.bytes) + (file.shards > 1 ? ", " + file.shards + " parts" : "") + ")" }));
+      const actions = el("div", { class: "actions" });
+      RUN_TARGETS.forEach(([target, word]) => {
+        const button = el("button", { type: "button", "data-run-target": target, "data-run-item": item.id, "data-run-file": file.file, "data-testid": "run-" + target + "-" + item.id + "-" + index, text: "Send to " + word });
+        if (!canRun) button.disabled = true;
+        actions.append(button);
+      });
+      row.append(actions);
+      card.append(row);
+    });
+    (item.commands || []).forEach((command) => {
+      card.append(el("p", { class: "meta", text: "Folder " + command.dir + " can be served with " + command.runtime + ":" }));
+      card.append(codeBlock(command.command, "run-vllm-" + item.id));
+    });
+    card.append(el("div", { class: "run-output", "data-testid": "run-output-" + item.id }));
+    list.append(card);
+  });
+}
+
+byId("run-list").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-run-target]");
+  if (!button) return;
+  const itemId = button.dataset.runItem;
+  const out = document.querySelector('[data-testid="run-output-' + CSS.escape(itemId) + '"]');
+  out.textContent = "";
+  button.disabled = true;
+  try {
+    const result = await api("/api/runtimes/handoff", jsonOptions({ item_id: itemId, file: button.dataset.runFile, target: button.dataset.runTarget }));
+    out.append(el("p", { "data-testid": "run-result-" + itemId, text: result.message || "Done." }));
+    if (result.command) out.append(codeBlock(result.command, "run-command-" + itemId));
+  } catch (err) {
+    out.append(el("p", { class: "warn", "data-testid": "run-result-" + itemId, text: err.message }));
+  } finally {
+    button.disabled = false;
+  }
+});
+byId("run-refresh").addEventListener("click", () => loadRuntimes().catch((err) => flash(err.message)));
+
+// ----- Settings: feed, edition, team, audit ---------------------------------
+
+function describeFeed(feed) {
+  if (!feed.configured) return "No feed is set. The app uses the catalog that shipped with it" + (feed.current_version ? " (version " + feed.current_version + ")." : ".");
+  const parts = ["Feed set." + (feed.token_set ? " An access token is saved." : "")];
+  if (feed.current_version) parts.push("Catalog in use: version " + feed.current_version + ".");
+  if (feed.pending_version) parts.push("Version " + feed.pending_version + " is ready to use.");
+  if (feed.checked_at) parts.push("Last check " + whenText(feed.checked_at) + ".");
+  if (feed.message) parts.push(feed.message);
+  return parts.join(" ");
+}
+
+async function loadFeed() {
+  const feed = await api("/api/catalog-feed");
+  setText("feed-status", describeFeed(feed));
+  byId("catalog-feed-token").placeholder = feed.token_set ? "A token is saved. Type a new one to replace it." : "Access token, if the feed needs one";
+}
+
+function describeEdition(info) {
+  const parts = ["Community edition. Every feature is free."];
+  if (info.installed && info.valid) parts.push("Licensed to " + (info.licensee || "your organization") + (info.seats ? " for " + info.seats + " seat(s)" : "") + (info.expires ? ", until " + whenText(info.expires) : "") + ".");
+  if (info.problem) parts.push(info.problem);
+  return parts.join(" ");
+}
+
+async function loadEdition() {
+  setText("edition-status", describeEdition(await api("/api/edition")));
+}
+
+async function loadTeam() {
+  const info = await api("/api/team");
+  const admin = roleAtLeast("admin");
+  byId("team-enable-box").hidden = info.enabled;
+  byId("team-admin-box").hidden = !info.enabled || !admin;
+  setText("team-status", info.enabled
+    ? "Team mode is on. You are " + (info.me.username || "signed in") + " (" + (ROLE_WORD[info.me.role] || info.me.role) + ")."
+    : "Team mode is off. Anyone who can open this page on this computer has full access.");
+  if (info.session_hours) byId("team-session-hours").value = info.session_hours;
+  const rows = byId("team-user-rows");
+  rows.textContent = "";
+  (info.users || []).forEach((user) => {
+    const tr = el("tr", { "data-testid": "team-user-" + user.username });
+    tr.append(el("td", { text: user.username }));
+    const roleCell = el("td", {});
+    const select = el("select", { "data-team-role": user.username, "aria-label": "Role for " + user.username });
+    ["viewer", "operator", "admin"].forEach((role) => {
+      const option = el("option", { value: role, text: ROLE_WORD[role] });
+      if (role === user.role) option.selected = true;
+      select.append(option);
+    });
+    roleCell.append(select);
+    tr.append(roleCell);
+    tr.append(el("td", {}, [pill(user.disabled ? "Turned off" : "Active", user.disabled ? "warn" : "ok")]));
+    const actions = el("td", { class: "actions" });
+    actions.append(el("button", { type: "button", "data-team-toggle": user.username, "data-disabled": user.disabled ? "false" : "true", text: user.disabled ? "Turn on" : "Turn off" }));
+    actions.append(el("button", { type: "button", "data-team-remove": user.username, text: "Remove" }));
+    tr.append(actions);
+    rows.append(tr);
+  });
+  if (!admin) applyRoles();
+}
+
+const AUDIT_PAGE = 20;
+
+async function loadAudit(offset) {
+  state.auditOffset = Math.max(0, offset || 0);
+  const query = "?limit=" + AUDIT_PAGE + "&offset=" + state.auditOffset
+    + "&actor=" + encodeURIComponent(byId("audit-actor").value.trim())
+    + "&action=" + encodeURIComponent(byId("audit-action").value.trim());
+  const result = await api("/api/audit" + query);
+  const rows = byId("audit-rows");
+  rows.textContent = "";
+  (result.entries || []).forEach((row) => {
+    const tr = el("tr", {});
+    tr.append(el("td", { text: whenText(row.time) }));
+    tr.append(el("td", { text: (row.actor || "unknown") + (row.role ? " (" + row.role + ")" : "") }));
+    tr.append(el("td", { text: (row.action || "") + (row.target ? ": " + row.target : "") }));
+    tr.append(el("td", { text: String(row.status || "") }));
+    rows.append(tr);
+  });
+  if (!(result.entries || []).length) rows.append(el("tr", {}, [el("td", { colspan: "4", text: "No entries match." })]));
+  const total = result.total || 0;
+  const first = total ? state.auditOffset + 1 : 0;
+  const last = Math.min(total, state.auditOffset + AUDIT_PAGE);
+  setText("audit-status", "Showing " + first + " to " + last + " of " + total + ".");
+  byId("audit-prev").disabled = state.auditOffset === 0;
+  byId("audit-next").disabled = last >= total;
+}
+
+async function loadSettingsExtras() {
+  const tasks = [loadFeed(), loadEdition(), loadTeam()];
+  if (roleAtLeast("admin")) tasks.push(loadAudit(state.auditOffset));
+  const results = await Promise.allSettled(tasks);
+  const failed = results.find((row) => row.status === "rejected");
+  if (failed) throw failed.reason;
+}
+
+function feedAction(path, restartNote) {
+  return async () => {
+    setText("feed-status", "Working...");
+    try {
+      const result = await api(path, { method: "POST" });
+      await loadFeed();
+      const extra = [result && result.message, restartNote].filter(Boolean).join(" ");
+      if (extra) byId("feed-status").textContent += " " + extra;
+      if (restartNote) await refreshItems();
+    } catch (err) {
+      setText("feed-status", err.message);
+    }
+  };
+}
+
+byId("feed-check").addEventListener("click", feedAction("/api/catalog-feed/check", ""));
+byId("feed-apply").addEventListener("click", feedAction("/api/catalog-feed/apply", "Restart the app if a page still shows the old catalog."));
+byId("feed-revert").addEventListener("click", feedAction("/api/catalog-feed/revert", "Restart the app if a page still shows the old catalog."));
+byId("feed-token-save").addEventListener("click", async () => {
+  const input = byId("catalog-feed-token");
+  try {
+    await api("/api/catalog-feed/token", jsonOptions({ token: input.value }));
+    input.value = "";
+    await loadFeed();
+  } catch (err) {
+    setText("feed-status", err.message);
+  }
+});
+byId("license-install").addEventListener("click", async () => {
+  const text = byId("license-text").value.trim();
+  if (!text) {
+    setText("edition-status", "Paste the license file text first.");
+    return;
+  }
+  try {
+    setText("edition-status", describeEdition(await api("/api/edition/license", jsonOptions({ text }))));
+    byId("license-text").value = "";
+  } catch (err) {
+    setText("edition-status", err.message);
+  }
+});
+byId("license-remove").addEventListener("click", async () => {
+  try {
+    setText("edition-status", describeEdition(await api("/api/edition/license", { method: "DELETE" })));
+  } catch (err) {
+    setText("edition-status", err.message);
+  }
+});
+
+const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/;
+
+function checkCredentials(username, password, statusId) {
+  if (!USERNAME_RE.test(username)) {
+    setText(statusId, "User names use 2 to 32 lower-case letters, digits, dots, dashes or underscores, and start with a letter or digit.");
+    return false;
+  }
+  if ((password || "").length < 10) {
+    setText(statusId, "Passwords need 10 or more characters.");
+    return false;
+  }
+  return true;
+}
+
+byId("team-enable").addEventListener("click", async () => {
+  const username = byId("team-enable-user").value.trim().toLowerCase();
+  const password = byId("team-enable-password").value;
+  if (!checkCredentials(username, password, "team-status")) return;
+  try {
+    await api("/api/team/enable", jsonOptions({ username, password }));
+    byId("team-enable-password").value = "";
+    await checkSession();
+    renderUserBadge();
+    await loadTeam();
+    flash("Team mode is on. People on other computers now need to sign in.");
+  } catch (err) {
+    setText("team-status", err.message);
+  }
+});
+byId("team-disable").addEventListener("click", async () => {
+  try {
+    await api("/api/team/disable", { method: "POST" });
+    await checkSession();
+    renderUserBadge();
+    await loadTeam();
+    flash("Team mode is off.");
+  } catch (err) {
+    setText("team-status", err.message);
+  }
+});
+byId("team-add").addEventListener("click", async () => {
+  const username = byId("team-add-user").value.trim().toLowerCase();
+  const password = byId("team-add-password").value;
+  if (!checkCredentials(username, password, "team-status")) return;
+  try {
+    await api("/api/team/users", jsonOptions({ username, password, role: byId("team-add-role").value }));
+    byId("team-add-user").value = "";
+    byId("team-add-password").value = "";
+    await loadTeam();
+  } catch (err) {
+    setText("team-status", err.message);
+  }
+});
+byId("team-user-rows").addEventListener("change", async (event) => {
+  const name = event.target.dataset.teamRole;
+  if (!name) return;
+  try {
+    await api("/api/team/users/" + encodeURIComponent(name), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: event.target.value }) });
+    await loadTeam();
+  } catch (err) {
+    setText("team-status", err.message);
+    await loadTeam();
+  }
+});
+byId("team-user-rows").addEventListener("click", async (event) => {
+  const toggle = event.target.closest("[data-team-toggle]");
+  const remove = event.target.closest("[data-team-remove]");
+  try {
+    if (toggle) {
+      await api("/api/team/users/" + encodeURIComponent(toggle.dataset.teamToggle), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ disabled: toggle.dataset.disabled === "true" }) });
+    } else if (remove) {
+      if (remove.dataset.confirm !== "yes") {
+        remove.dataset.confirm = "yes";
+        remove.textContent = "Confirm remove";
+        return;
+      }
+      await api("/api/team/users/" + encodeURIComponent(remove.dataset.teamRemove), { method: "DELETE" });
+    } else {
+      return;
+    }
+    await loadTeam();
+  } catch (err) {
+    setText("team-status", err.message);
+  }
+});
+byId("audit-load").addEventListener("click", () => loadAudit(0).catch((err) => setText("audit-status", err.message)));
+byId("audit-prev").addEventListener("click", () => loadAudit(state.auditOffset - AUDIT_PAGE).catch((err) => setText("audit-status", err.message)));
+byId("audit-next").addEventListener("click", () => loadAudit(state.auditOffset + AUDIT_PAGE).catch((err) => setText("audit-status", err.message)));
+byId("audit-verify").addEventListener("click", async () => {
+  try {
+    const result = await api("/api/audit/verify");
+    setText("audit-status", (result.ok ? "The audit chain is intact. " : "The audit chain is broken. ") + (result.message || "") + " " + (result.lines || 0) + " line(s) checked.");
+  } catch (err) {
+    setText("audit-status", err.message);
+  }
+});
+
+// Start last, so every handler above is in place before the first request returns.
 boot();

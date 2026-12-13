@@ -26,6 +26,8 @@ SKIP_NAMES = {
     "SHA256SUMS-INDEX.txt",
     "ARCHIVE-MANIFEST.json.sig",
     "ARCHIVE-MANIFEST.pub",
+    "AI-BOM.cdx.json",
+    "AI-BOM.cdx.json.sig",
 }
 TRACKED = {"completed", "on_nas", "started"}
 
@@ -110,7 +112,7 @@ def restore_command(item: dict, revision: str) -> str:
     return f"Manual copy. Place the files at {rel}"
 
 
-def export_manifest(base_dir: str, items: list[dict], records: dict) -> dict:
+def export_manifest(base_dir: str, items: list[dict], records: dict, policy: dict | None = None) -> dict:
     base = Path(base_dir)
     base.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -163,6 +165,8 @@ def export_manifest(base_dir: str, items: list[dict], records: dict) -> dict:
         ],
         "items": rows,
     }
+    if policy:
+        payload["policy"] = policy
     atomic_write_json(base / MANIFEST_NAME, payload)
     lines = [f"{row['sha256']}  {row['path']}\n" for row in sums]
     (base / SUMS_NAME).write_text("".join(lines), encoding="utf-8")

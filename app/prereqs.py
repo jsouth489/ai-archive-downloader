@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
 import threading
 import time
 
@@ -67,7 +66,12 @@ class PrereqChecker:
         return result
 
     def install_hf(self) -> dict:
-        argv = [sys.executable, "-m", "pip", "install", "-U", *HF_PACKAGES]
+        from app.util import pip_command
+
+        try:
+            argv = pip_command("install", "-U", *HF_PACKAGES)
+        except RuntimeError as exc:
+            return {"ok": False, "command": "", "output": str(exc)}
         code, out, err = self._run(argv)
         self.invalidate()
         return {"ok": code == 0, "command": " ".join(argv), "output": (out + "\n" + err).strip()}

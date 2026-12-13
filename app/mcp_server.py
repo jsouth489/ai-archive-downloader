@@ -4,6 +4,14 @@ AI agents such as Claude Desktop or Claude Code can ask what is in the archive, 
 a model lives on disk, and whether its checksums were verified. The server reads the
 catalog, the archive state, custom items and the manifest.
 
+Four more read-only tools answer from the same files: plan_archive (what fits a drive and
+the user's hardware), check_policy (whether the archive's policy rules allow items),
+pickle_scan_status (the recorded pickle scan verdicts) and verify_archive_proof (checks the
+manifest signature, the AI bill of materials and the attestations). They write nothing.
+
+search_model_cards searches the full-text index the app builds in its data folder
+(data/search.db); it opens that file read-only and is listed once the index exists.
+
 One tool changes something: queue_items adds catalog items to the download queue.
 It works only while "Let AI agents queue downloads" is on in the app's Settings. The
 app then writes a separate agent token to data/agent_token.json, and this server uses
@@ -30,10 +38,12 @@ from urllib.parse import urlsplit
 from app import __version__ as SERVER_VERSION
 from app.agent_access import AGENT_TOKEN_FILE, MAX_AGENT_ITEMS
 from app.catalog import Catalog, item_status
-from app.config import ROOT
+from app.config import default_data_dir, resolve_catalog
 from app.manifest import MANIFEST_NAME
 from app.paths import join_path
 from app.risk import item_risk
+from app.search_index import DB_NAME as SEARCH_DB
+from app.search_index import search_readonly
 from app.signing import verify_signature
 from app.util import read_json
 
@@ -98,6 +108,74 @@ TOOLS = [
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
     },
 ]
+
+def _read_only(name: str, title: str, description: str, properties: dict, required: list[str] | None = None) -> dict:
+    schema = {"type": "object", "properties": properties, "additionalProperties": False}
+    if required:
+        schema["required"] = required
+    return {"name": name, "title": title, "description": description, "inputSchema": schema,
+            "annotations": {"readOnlyHint": True, "openWorldHint": False}}
+
+
+TOOLS += [
+    _read_only(
+        "plan_archive",
+        "Plan what fits a drive",
+        "Pick catalog items that fit a drive size and, if given, the computer's GPU memory and RAM, for the goals named. "
+        "Only plans; nothing is queued. Read-only.",
+        {
+            "drive_gb": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000, "description": "Drive size in GB"},
+            "vram_gb": {"type": "number", "minimum": 0, "maximum": 100000, "description": "GPU memory in GB"},
+            "ram_gb": {"type": "number", "minimum": 0, "maximum": 100000, "description": "System memory in GB"},
+            "goals": {
+                "type": "array",
+                "items": {"type": "string"},
+                "maxItems": 50,
+                "description": "Category or section ids from list_items, or suite:N. Leave out for everything",
+            },
+        },
+        ["drive_gb"],
+    ),
+    _read_only(
+        "check_policy",
+        "Check items against the policy",
+        "Whether the archive's policy rules (licenses, pickle files, gated repos, size) allow each item. Read-only.",
+        {"item_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 500}},
+        ["item_ids"],
+    ),
+    _read_only(
+        "pickle_scan_status",
+        "Pickle scan results",
+        "The recorded scan verdict for every item with pickle-format weights: clean, suspicious, dangerous or not scanned. Read-only.",
+        {},
+    ),
+    _read_only(
+        "verify_archive_proof",
+        "Verify the archive's proof",
+        "Check the signed manifest, the AI bill of materials and the attestations against the trusted signing key. "
+        "Does not hash the model files. Read-only.",
+        {},
+    ),
+]
+
+SEARCH_TOOL = {
+    "name": "search_model_cards",
+    "title": "Search model cards",
+    "description": (
+        "Full-text search over the catalog and the README and model card files in archived items, from the index the app builds. "
+        "Listed once the index exists. Read-only."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "Words to look for, such as 'vision 8-bit quantized'"},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
+        },
+        "required": ["query"],
+        "additionalProperties": False,
+    },
+    "annotations": {"readOnlyHint": True, "openWorldHint": False},
+}
 
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 
@@ -165,9 +243,13 @@ class ArchiveReader:
         self.catalog_path = catalog_path
         self.data_dir = data_dir
 
+    def _state(self) -> dict:
+        state = read_json(Path(join_path(self.archive, "_archive_state.json"))) or {}
+        return state if isinstance(state, dict) else {}
+
     def _load(self) -> tuple[Catalog, list[dict], dict]:
         catalog = Catalog.load(self.catalog_path)
-        state = read_json(Path(join_path(self.archive, "_archive_state.json"))) or {}
+        state = self._state()
         custom = read_json(Path(join_path(self.archive, "custom_items.json"))) or {}
         custom_items = [item for item in (custom.get("items") or []) if isinstance(item, dict) and item.get("id")]
         records = state.get("items") if isinstance(state.get("items"), dict) else {}
@@ -185,6 +267,15 @@ class ArchiveReader:
             "size_gb": item.get("gb"),
             "safety": item_risk(item, record)["labels"],
         }
+
+    def search_ready(self) -> bool:
+        return bool(self.data_dir) and (Path(self.data_dir) / SEARCH_DB).is_file()
+
+    def search(self, query: str, limit: int = 10) -> dict:
+        if not self.data_dir:
+            raise ValueError("The app's data folder is not known, so the search index cannot be found.")
+        limit = max(1, min(50, int(limit or 10)))
+        return search_readonly(self.data_dir, str(query or ""), limit)
 
     def summary(self) -> dict:
         catalog, custom_items, records = self._load()
@@ -253,6 +344,78 @@ class ArchiveReader:
         }
 
 
+    def plan(self, drive_gb, vram_gb=None, ram_gb=None, goals=None) -> dict:
+        from app.planner import plan  # noqa: PLC0415
+
+        try:
+            drive = float(drive_gb)
+        except (TypeError, ValueError):
+            raise ValueError("drive_gb must be a number of gigabytes.") from None
+        if not 0 < drive <= 1_000_000:
+            raise ValueError("drive_gb must be more than 0.")
+        hardware = []
+        for value in (vram_gb, ram_gb):
+            hardware.append(None if value is None else max(0.0, min(float(value), 100_000.0)))
+        goals = [str(goal) for goal in (goals or []) if str(goal).strip()][:50]
+        catalog, custom_items, records = self._load()
+        result = plan(catalog.all_items(custom_items), records, drive, vram_gb=hardware[0], ram_gb=hardware[1], goals=goals,
+                      suites=catalog.data.get("suites") or [])
+        keep = ("summary", "fits", "total_gb", "download_gb", "leftover_gb", "budget_gb", "reserve_gb", "drive_gb", "free_gb", "hardware_gb",
+                "download_ids")
+        rows = [{key: row.get(key) for key in ("id", "name", "gb", "archived", "reason") if key in row} for row in result.get("items") or []]
+        return {**{key: result.get(key) for key in keep}, "items": rows[:MAX_LIMIT], "skipped_count": len(result.get("skipped") or []),
+                "note": "Only a plan. Ask the user before queueing it."}
+
+    def check_policy(self, item_ids) -> dict:
+        from app.policy import check_queue, describe, get_policy  # noqa: PLC0415
+
+        ids = [str(item_id).strip() for item_id in (item_ids or []) if str(item_id).strip()][:500]
+        if not ids:
+            raise ValueError("Name at least one item id from list_items.")
+        catalog, custom_items, records = self._load()
+        items, unknown = [], []
+        for item_id in ids:
+            item = catalog.get(item_id, custom_items)
+            (items if item is not None else unknown).append(item if item is not None else item_id)
+        policy = get_policy(self._state().get("settings") or {})
+        result = check_queue(items, records, policy) if items else {}
+        return {**result, "unknown_ids": unknown, "policy_summary": describe(policy)}
+
+    def pickle_scan_status(self) -> dict:
+        from app.pickle_scan import worst  # noqa: PLC0415
+
+        catalog, custom_items, records = self._load()
+        rows, counts = [], {}
+        for item in catalog.all_items(custom_items):
+            record = records.get(item["id"]) or {}
+            verdict = record.get("pickle_scan") or ""
+            if not verdict and not item_risk(item, record)["pickle"]:
+                continue
+            label = verdict or "not_scanned"
+            counts[label] = counts.get(label, 0) + 1
+            rows.append({"id": item["id"], "name": item.get("name") or item["id"], "verdict": label,
+                         "detail": record.get("pickle_scan_detail") or "", "scanned_at": record.get("pickle_scanned_at") or ""})
+        verdict = worst(row["verdict"] for row in rows if row["verdict"] != "not_scanned")
+        return {"verdict": verdict, "counts": dict(sorted(counts.items())), "items": rows[:MAX_LIMIT], "shown": min(len(rows), MAX_LIMIT)}
+
+    def verify_proof(self) -> dict:
+        from app.aibom import verify_bom  # noqa: PLC0415
+        from app.attest import verify_attestations  # noqa: PLC0415
+
+        manifest = Path(join_path(self.archive, MANIFEST_NAME)).is_file()
+        signature = verify_signature(self.archive, self.data_dir) if manifest else {"status": "no_manifest", "message": "No manifest yet."}
+        bom = verify_bom(self.archive, self.data_dir)
+        attest = verify_attestations(self.archive, self.data_dir, check_files=False)
+        parts = {
+            "manifest": {"status": signature.get("status"), "message": signature.get("message") or ""},
+            "aibom": {"status": bom.get("status"), "message": bom.get("message") or ""},
+            "attestations": {"status": attest.get("status"), "message": attest.get("message") or "", "checked": attest.get("checked", 0)},
+        }
+        trusted = all(part["status"] == "valid" for part in parts.values())
+        return {"trusted": trusted, **parts,
+                "note": "valid means signed by this computer's key. valid_untrusted means only the key stored in the archive."}
+
+
 def _text_result(payload: dict, error: bool = False) -> dict:
     return {"content": [{"type": "text", "text": json.dumps(payload, indent=2)}], "structuredContent": payload, "isError": error}
 
@@ -286,7 +449,7 @@ def handle(reader: ArchiveReader, message: dict, queue_client: AgentQueueClient 
     if method == "ping":
         return ok({})
     if method == "tools/list":
-        return ok({"tools": TOOLS})
+        return ok({"tools": TOOLS + ([SEARCH_TOOL] if reader.search_ready() else [])})
     if method == "tools/call":
         name = params.get("name")
         args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
@@ -298,6 +461,16 @@ def handle(reader: ArchiveReader, message: dict, queue_client: AgentQueueClient 
                 return ok(_text_result(found))
             if name == "get_item":
                 return ok(_text_result(reader.get_item(args.get("id") or "")))
+            if name == "search_model_cards":
+                return ok(_text_result(reader.search(args.get("query") or "", args.get("limit") or 10)))
+            if name == "plan_archive":
+                return ok(_text_result(reader.plan(args.get("drive_gb"), args.get("vram_gb"), args.get("ram_gb"), args.get("goals"))))
+            if name == "check_policy":
+                return ok(_text_result(reader.check_policy(args.get("item_ids"))))
+            if name == "pickle_scan_status":
+                return ok(_text_result(reader.pickle_scan_status()))
+            if name == "verify_archive_proof":
+                return ok(_text_result(reader.verify_proof()))
             if name == "queue_items":
                 client = queue_client or AgentQueueClient(reader.data_dir)
                 return ok(_text_result(client.queue(args.get("item_ids"), bool(args.get("confirm_space")))))
@@ -340,14 +513,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--catalog", help="Path to catalog.json")
     parser.add_argument("--data-dir", help="The app's data folder, used to trust the manifest signing key and find the agent token")
     args = parser.parse_args(argv)
-    data_dir = Path(args.data_dir or os.environ.get("AI_ARCHIVE_DATA_DIR") or ROOT / "data")
+    # The same data folder and catalog the app uses: data/ in a source folder, the per-user
+    # folder in an installed copy, and an applied signed catalog feed when it is newer.
+    data_dir = Path(args.data_dir) if args.data_dir else default_data_dir()
     archive = args.archive or _default_archive(data_dir)
     if not archive:
         print("Choose the archive folder with --archive.", file=sys.stderr)
         return 2
-    catalog = Path(args.catalog or os.environ.get("AI_ARCHIVE_CATALOG") or data_dir / "catalog.json")
-    if not args.catalog and not catalog.is_file():
-        catalog = ROOT / "data" / "catalog.json"
+    if args.catalog:
+        catalog = Path(args.catalog)
+    else:
+        from app.catalog_feed import effective_catalog_path  # noqa: PLC0415
+
+        catalog = effective_catalog_path(resolve_catalog(data_dir), data_dir)
+    if not catalog.is_file():
+        print(f"The catalog was not found at {catalog}. Give it with --catalog.", file=sys.stderr)
+        return 2
     serve(ArchiveReader(archive, catalog, data_dir))
     return 0
 

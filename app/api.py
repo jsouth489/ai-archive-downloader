@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from app.config import static_dir
 from app.custom_items import build_custom_item, find_duplicate
 from app.paths import resolve_under
 from app.util import read_json
@@ -23,7 +24,7 @@ class NoStoreStatic(StaticFiles):
 
 
 ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "static"
+STATIC = static_dir()
 
 ALLOWED_METHODS = {"hf_snapshot", "hf_files", "git", "http"}
 ALLOWED_TIERS = {"core", "crown", "opt"}
@@ -72,6 +73,10 @@ class SettingsIn(BaseModel):
     post_queue_command: str | None = None
     post_queue_command_enabled: bool | None = None
     shutdown_armed: bool | None = None
+    scan_pickles: bool | None = None
+    lmstudio_models_dir: str | None = None
+    catalog_feed_url: str | None = None
+    team_session_hours: int | None = None
 
 
 class AgentQueueIn(BaseModel):
@@ -173,10 +178,31 @@ class CustomIn(BaseModel):
 
 
 def register_routes(app: FastAPI) -> None:
-    from app.routes import agent, catalog, custom, integrity, items, mirror, queue, settings, system
+    from app.routes import (
+        agent,
+        catalog,
+        custom,
+        drives,
+        editions,
+        integrity,
+        items,
+        mirror,
+        plan,
+        policy,
+        proof,
+        queue,
+        runtimes,
+        search,
+        settings,
+        storage,
+        system,
+        team,
+    )
 
     app.mount("/static", NoStoreStatic(directory=STATIC), name="static")
-    for module in (catalog, queue, items, integrity, settings, system, custom, mirror, agent):
+    modules = (catalog, queue, items, integrity, settings, system, custom, mirror, agent)
+    modules += (proof, plan, runtimes, editions, drives, storage, policy, team, search)
+    for module in modules:
         module.register(app)
 
 
@@ -214,8 +240,23 @@ def _validate_settings(values: dict) -> None:
         raise HTTPException(400, "HTTP engine must be auto, python, curl, or aria2.")
     if "aria2_connections" in values and not 1 <= int(values["aria2_connections"]) <= 16:
         raise HTTPException(400, "aria2 connections must be from 1 to 16.")
+    if "updates_interval_hours" in values and not 1 <= int(values["updates_interval_hours"]) <= 168:
+        raise HTTPException(400, "Update check interval must be from 1 to 168 hours.")
     if "drift_check_hours" in values and not 0 <= int(values["drift_check_hours"]) <= 168:
         raise HTTPException(400, "Upstream check interval must be from 0 to 168 hours (0 turns it off).")
+    if "team_session_hours" in values and not 1 <= int(values["team_session_hours"]) <= 720:
+        raise HTTPException(400, "Sign-in length must be from 1 to 720 hours.")
+    if "lmstudio_models_dir" in values and values["lmstudio_models_dir"]:
+        folder = str(values["lmstudio_models_dir"])
+        if len(folder) > 1000 or "\n" in folder or "\r" in folder:
+            raise HTTPException(400, "The LM Studio models folder must be one line.")
+    if "catalog_feed_url" in values and values["catalog_feed_url"]:
+        from urllib.parse import urlparse
+
+        feed = str(values["catalog_feed_url"]).strip()
+        parsed = urlparse(feed)
+        if parsed.scheme != "https" or not parsed.netloc or len(feed) > 2048:
+            raise HTTPException(400, "The catalog feed must be an https address.")
     if "checksum_max_retries" in values and not 0 <= int(values["checksum_max_retries"]) <= 10:
         raise HTTPException(400, "Checksum retries must be from 0 to 10.")
     if "post_queue_hook" in values and values["post_queue_hook"] not in {"none", "webhook_only", "custom_command", "shutdown_when_done"}:

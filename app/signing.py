@@ -149,9 +149,15 @@ def main(argv: list[str] | None = None) -> int:
     if not args:
         print("usage: python -m app.signing <archive folder> [trusted data folder]")
         return 2
-    result = verify_signature(args[0], args[1] if len(args) > 1 else None)
+    trusted = args[1] if len(args) > 1 else None
+    if trusted and not Path(trusted).is_dir():
+        print(f"{trusted} is not a folder. Give the data folder that holds the trusted signing key.")
+        return 2
+    result = verify_signature(args[0], trusted)
     print(json.dumps(result, indent=2))
-    return 0 if result["status"] in {"valid", "valid_untrusted"} else 1
+    # With a trusted data folder named, only its key counts as a pass.
+    passing = {"valid"} if trusted else {"valid", "valid_untrusted"}
+    return 0 if result["status"] in passing else 1
 
 
 if __name__ == "__main__":

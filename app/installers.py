@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 
 from app.prereqs import HF_PACKAGES
+from app.util import NO_PYTHON, python_command
 
 INSTALL_TIMEOUT = 300
 
@@ -18,7 +19,7 @@ INSTALL_TIMEOUT = 300
 def detect_environment() -> dict:
     managers = []
     for name in ("brew", "winget", "choco", "scoop", "apt-get", "dnf", "pacman", "pipx", "pip"):
-        if shutil.which(name) or (name == "pip" and sys.executable):
+        if shutil.which(name) or (name == "pip" and python_command()):
             if name not in managers:
                 managers.append(name)
     if "pip" not in managers:
@@ -36,13 +37,18 @@ def install_plan(tool: str, env: dict | None = None) -> dict:
     system = env.get("os") or ""
     managers = set(env.get("managers") or [])
     if tool == "hf":
-        plan = {
-            "argv": [sys.executable, "-m", "pip", "install", "-U", *HF_PACKAGES],
-            "display": f"{sys.executable} -m pip install -U " + " ".join(f'"{name}"' for name in HF_PACKAGES),
-            "fallback_argv": None,
-            "fallback_display": "",
-            "next_action": "",
-        }
+        base = python_command()
+        if base is None:
+            plan = {"argv": None, "display": "", "fallback_argv": None, "fallback_display": "", "next_action": NO_PYTHON}
+        else:
+            argv = [*base, "-m", "pip", "install", "-U", *HF_PACKAGES]
+            plan = {
+                "argv": argv,
+                "display": " ".join(base) + " -m pip install -U " + " ".join(f'"{name}"' for name in HF_PACKAGES),
+                "fallback_argv": None,
+                "fallback_display": "",
+                "next_action": "",
+            }
         if system == "Darwin" and "brew" in managers:
             plan["fallback_argv"] = ["brew", "install", "huggingface-cli"]
             plan["fallback_display"] = "brew install huggingface-cli"

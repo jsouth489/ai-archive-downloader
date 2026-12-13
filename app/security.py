@@ -24,6 +24,7 @@ LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 UNPROTECTED_PATHS = frozenset({"/api/health"})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 AGENT_PATH_PREFIX = "/api/agent/"
+SESSION_COOKIE = "archive_session"
 
 
 def new_api_token() -> str:
@@ -62,7 +63,14 @@ def origin_host(origin: str) -> str | None:
 
 
 class LocalGuard:
-    """ASGI middleware that enforces the Host, Origin and token checks."""
+    """ASGI middleware that enforces the Host, Origin and token checks.
+
+    While team mode is on (``app.state.team`` is a TeamService whose ``enabled`` is
+    true), API calls also pass with a signed-in session cookie, each request is
+    checked against the role table in app.team, and every change is written to the
+    audit log (``app.state.audit``). The launch token then works only from this
+    computer. While team mode is off, nothing here changes.
+    """
 
     def __init__(self, app: ASGIApp, allowed_hosts: frozenset[str], token: str, agent_token=None):
         self.app = app
@@ -75,7 +83,13 @@ class LocalGuard:
             await self.app(scope, receive, send)
             return
         headers = {key.decode("latin-1").lower(): value.decode("latin-1") for key, value in scope.get("headers") or []}
-        problem = self.check(scope.get("method", "GET"), scope.get("path", ""), headers)
+        method = scope.get("method", "GET")
+        path = scope.get("path", "")
+        team = _team_of(scope)
+        if team is not None and team.enabled:
+            await self._team_call(team, scope, receive, send, method, path, headers)
+            return
+        problem = self.check(method, path, headers)
         if problem:
             response = JSONResponse({"detail": problem}, status_code=403)
             await response(scope, receive, send)
@@ -83,13 +97,9 @@ class LocalGuard:
         await self.app(scope, receive, send)
 
     def check(self, method: str, path: str, headers: dict[str, str]) -> str | None:
-        if host_name(headers.get("host", "")) not in self.allowed_hosts:
-            return "This address is not allowed. Open the archive at http://127.0.0.1 or http://localhost."
-        origin = headers.get("origin")
-        if origin is not None:
-            host = origin_host(origin)
-            if host not in self.allowed_hosts and not (method.upper() in SAFE_METHODS and origin == "null"):
-                return "Requests from other sites are not allowed."
+        problem = self.check_site(method, headers)
+        if problem:
+            return problem
         if path.startswith("/api/") and path not in UNPROTECTED_PATHS:
             supplied = headers.get(TOKEN_HEADER, "")
             if supplied and secrets.compare_digest(supplied, self.token):
@@ -101,6 +111,119 @@ class LocalGuard:
                 return "Agent access is off or the agent token is wrong. Turn on agent queueing in Settings."
             return "Missing or wrong archive token. Reload the page to get a fresh one."
         return None
+
+    def check_site(self, method: str, headers: dict[str, str]) -> str | None:
+        if host_name(headers.get("host", "")) not in self.allowed_hosts:
+            return "This address is not allowed. Open the archive at http://127.0.0.1 or http://localhost."
+        origin = headers.get("origin")
+        if origin is not None:
+            host = origin_host(origin)
+            if host not in self.allowed_hosts and not (method.upper() in SAFE_METHODS and origin == "null"):
+                return "Requests from other sites are not allowed."
+        return None
+
+    def identify(self, team, scope: Scope, method: str, path: str, headers: dict[str, str]) -> tuple[dict | None, str | None, int]:
+        """Who is calling in team mode: (who, problem, status). ``who`` has actor and role."""
+        from app.team import role_for  # noqa: PLC0415 - keeps this module importable on its own
+
+        problem = self.check_site(method, headers)
+        if problem:
+            return None, problem, 403
+        needed = role_for(method, path)
+        client = _client_host(scope)
+        local = team.is_trusted_client(client) and not is_proxied(headers)
+        supplied = headers.get(TOKEN_HEADER, "")
+        if supplied and secrets.compare_digest(supplied, self.token):
+            if local:
+                return {"actor": "owner", "role": "admin"}, None, 200
+            return None, "The launch token works only on the computer that runs the archive. Sign in instead.", 403
+        if path.startswith(AGENT_PATH_PREFIX) and self.agent_token is not None:
+            agent = self.agent_token()
+            if agent and supplied and secrets.compare_digest(supplied, agent) and local:
+                return {"actor": "agent", "role": "operator"}, None, 200
+        if needed is None:
+            return {"actor": "", "role": ""}, None, 200
+        session = team.session(_cookie(headers, SESSION_COOKIE))
+        if session is None:
+            return None, "Sign in to use the archive.", 401
+        from app.team import allows  # noqa: PLC0415
+
+        if method.upper() not in SAFE_METHODS and origin_host(headers.get("origin", "")) not in self.allowed_hosts:
+            # SameSite=Strict already keeps the cookie off other sites; this also needs the page's own Origin.
+            return None, "Changes need to come from the archive page itself.", 403
+        if not allows(session["role"], needed):
+            return None, f"Your role ({session['role']}) cannot do this. Ask an admin.", 403
+        return {"actor": session["username"], "role": session["role"]}, None, 200
+
+    async def _team_call(self, team, scope: Scope, receive: Receive, send: Send, method: str, path: str, headers: dict[str, str]) -> None:
+        who, problem, status = self.identify(team, scope, method, path, headers)
+        audit = _audit_of(scope)
+        mutating = method.upper() not in SAFE_METHODS and path.startswith("/api/")
+        client = _client_host(scope) or ""
+        if problem:
+            if audit is not None and (mutating or status == 403):
+                audit.write("", f"{method} {path}", detail=f"refused: {problem}", client=client, status=status)
+            response = JSONResponse({"detail": problem}, status_code=status)
+            await response(scope, receive, send)
+            return
+        scope.setdefault("state", {})["team_user"] = who
+        if not mutating or audit is None or path == "/api/team/login":
+            await self.app(scope, receive, send)
+            return
+        seen = {"status": 0}
+
+        async def send_wrapper(message):
+            if message["type"] == "http.response.start":
+                seen["status"] = message["status"]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            audit.write(who["actor"], f"{method} {path}", role=who["role"], client=client, status=seen["status"] or 500)
+
+
+def _team_of(scope: Scope):
+    app = scope.get("app")
+    state = getattr(app, "state", None)
+    return getattr(state, "team", None) if state is not None else None
+
+
+def _audit_of(scope: Scope):
+    app = scope.get("app")
+    state = getattr(app, "state", None)
+    return getattr(state, "audit", None) if state is not None else None
+
+
+def _client_host(scope: Scope) -> str | None:
+    client = scope.get("client")
+    return client[0] if client else None
+
+
+def _cookie(headers: dict[str, str], name: str) -> str | None:
+    raw = headers.get("cookie", "")
+    for part in raw.split(";"):
+        key, _, value = part.strip().partition("=")
+        if key == name:
+            return value or None
+    return None
+
+
+PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip", "x-client-ip", "true-client-ip", "cf-connecting-ip")
+
+
+def is_proxied(headers) -> bool:
+    """True when a reverse proxy relayed the request, so a loopback address says nothing about the caller."""
+    return any(headers.get(name) for name in PROXY_HEADERS)
+
+
+def should_inject_token(team, client_host: str | None, headers=None) -> bool:
+    """Put the launch token in the page only for this computer while team mode is on."""
+    if team is None or not getattr(team, "enabled", False):
+        return True
+    if headers is not None and is_proxied(headers):
+        return False
+    return team.is_trusted_client(client_host)
 
 
 def inject_token(html: str, token: str) -> str:
