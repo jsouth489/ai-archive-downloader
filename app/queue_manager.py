@@ -40,6 +40,36 @@ class SpaceRequired(Exception):
         self.preflight = preflight
 
 
+PREFLIGHT_MEASURE_SECONDS = 2.0
+
+
+def _partial_bytes(base_dir: str, relpath: str, deadline: float) -> int | None:
+    """Bytes already on disk for one item, or None once the time budget runs out."""
+    from app.paths import join_path
+
+    try:
+        target = Path(join_path(base_dir, relpath))
+    except ValueError:
+        return 0
+    total = 0
+    try:
+        partial = Path(str(target) + ".partial")
+        if partial.is_file():
+            total += partial.stat().st_size
+        if target.is_file():
+            return total + target.stat().st_size
+        if not target.is_dir():
+            return total
+        for child in target.rglob("*"):
+            if time.monotonic() > deadline:
+                return None
+            if child.is_file():
+                total += child.stat().st_size
+    except OSError:
+        return None
+    return total
+
+
 class QueueError(Exception):
     def __init__(self, message: str):
         super().__init__(message)
@@ -190,6 +220,9 @@ class QueueManager:
 
     def preflight(self, item_ids: list[str]) -> dict:
         need = 0
+        already = 0
+        measured = True
+        deadline = time.monotonic() + PREFLIGHT_MEASURE_SECONDS
         records = self.state.snapshot()["items"]
         for item_id in item_ids:
             item = self._item(item_id)
@@ -198,21 +231,35 @@ class QueueManager:
             status = item_status(item, records.get(item_id))
             if status in DONE_STATUSES:
                 continue
-            need += int(item.get("size_bytes_est") or 0)
+            estimate = int(item.get("size_bytes_est") or 0)
+            need += estimate
+            if measured and item.get("relpath"):
+                on_disk = _partial_bytes(self.state.base_dir, item["relpath"], deadline)
+                if on_disk is None:
+                    measured = False
+                else:
+                    already += min(on_disk, estimate)
+        if not measured:
+            already = 0
+        need = max(0, need - already)
+        reserve = int(float(self.state.settings().get("min_free_gb") or 0) * 1_000_000_000)
         free = self.disk.free_bytes(self.state.base_dir)
+        base = {"need_bytes": need, "already_bytes": already, "reserve_bytes": reserve}
         if free is None:
             return {
                 "ok": True,
                 "free_bytes": None,
-                "need_bytes": need,
+                **base,
                 "message": "Free space could not be measured. The archive folder may be offline. You can still queue the pack.",
             }
-        ok = free >= need
+        ok = free >= need + reserve
         if ok:
-            message = "Free space covers this selection."
+            message = "Free space covers this selection and keeps the free-space reserve."
+        elif free >= need:
+            message = "This selection fits, but it would leave less than the free-space reserve you set in Settings."
         else:
             message = "Free space is lower than this selection's estimated size."
-        return {"ok": ok, "free_bytes": free, "need_bytes": need, "message": message}
+        return {"ok": ok, "free_bytes": free, **base, "message": message}
 
     def pause(self, item_id: str) -> None:
         with self._lock:
@@ -562,6 +609,7 @@ class QueueManager:
                 transient = progress.transient if progress.transient is not None else is_transient_error(progress.error or "")
                 auto = bool(transient) and attempts < int(settings.get("max_retries") or 0)
                 delay = backoff_seconds(attempts, float(settings.get("retry_base_seconds") or 5), float(settings.get("retry_cap_seconds") or 300))
+                delay = max(delay, float(getattr(progress, "retry_after", 0) or 0))
                 self.state.update_record(
                     item_id,
                     status="failed",

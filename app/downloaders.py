@@ -54,6 +54,7 @@ class Progress:
     error: str | None = None
     logs: list[str] = field(default_factory=list)
     record: dict = field(default_factory=dict)  # extra facts for the item's state record
+    retry_after: float = 0.0
 
 
 class Control:
@@ -241,6 +242,14 @@ class ImmediateProc:
 class RealDownloader:
     def __init__(self, runner=None):
         self.runner = runner or SubprocessRunner()
+        self._capped: list = []  # curl and aria2 children that got a share of the speed cap
+
+    def capped_share(self, limiter: RateLimiter) -> float:
+        """The cap split across the curl and aria2 downloads running now plus the one starting."""
+        if not limiter.enabled or limiter.bytes_per_sec <= 0:
+            return 0.0
+        self._capped = [proc for proc in self._capped if proc.running()]
+        return limiter.bytes_per_sec / (len(self._capped) + 1)
 
     def start(self, spec: DownloadSpec, limiter: RateLimiter, token: str | None) -> Handle:
         if spec.method == "http" and spec.http_engine == "aria2" and not aria2_binary():
@@ -274,6 +283,8 @@ class RealDownloader:
         except OSError:
             pass
         proc = self.runner.start(argv, env, cwd=None)
+        if spec.method == "http" and limiter.enabled and limiter.bytes_per_sec > 0:
+            self._capped.append(proc)
         return ProcDownloadHandle(spec, proc, token)
 
     def _argv(self, spec: DownloadSpec, limiter: RateLimiter) -> list[str]:
@@ -282,7 +293,7 @@ class RealDownloader:
         if spec.method == "git":
             return git_argv(spec)
         if spec.method == "http":
-            share = limiter.bytes_per_sec if limiter.enabled else 0
+            share = self.capped_share(limiter)
             if spec.http_engine == "aria2":
                 return aria2_argv(spec, share, spec.connections, aria2_binary() or "aria2c")
             return curl_argv(spec, share)
@@ -404,6 +415,28 @@ class PythonHttpHandle(Handle):
             self.progress.logs.append(redact(str(exc), self.token))
 
 
+def retry_after_seconds(value) -> float:
+    """Seconds from a Retry-After header (a number or an HTTP date), capped at one hour."""
+    if value in (None, ""):
+        return 0.0
+    text = str(value).strip()
+    try:
+        seconds = float(text)
+    except ValueError:
+        from email.utils import parsedate_to_datetime
+
+        try:
+            when = parsedate_to_datetime(text)
+        except (TypeError, ValueError):
+            return 0.0
+        from datetime import UTC, datetime
+
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+        seconds = (when - datetime.now(UTC)).total_seconds()
+    return max(0.0, min(3600.0, seconds))
+
+
 def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, progress: Progress) -> None:
     dest = Path(spec.dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -419,6 +452,11 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
         progress.failed = True
         progress.error = f"HTTP {exc.code}"
         progress.transient = exc.code in {408, 429, 500, 502, 503, 504}
+        if exc.code in {429, 503}:
+            wait = retry_after_seconds((exc.headers or {}).get("Retry-After") if exc.headers is not None else None)
+            if wait:
+                progress.retry_after = wait
+                progress.error += f", the server asked to wait {int(wait)} seconds"
         progress.logs.append(progress.error)
         return
     except URLError as exc:

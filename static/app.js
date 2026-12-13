@@ -1087,7 +1087,10 @@ function showSpace(detail) {
   const node = document.getElementById("space-result");
   const preflight = detail.preflight || detail;
   node.hidden = false;
-  node.textContent = (detail.message || preflight.message || "Check space") + " Need " + formatBytes(preflight.need_bytes) + ", free " + formatBytes(preflight.free_bytes) + ".";
+  let text = (detail.message || preflight.message || "Check space") + " Need " + formatBytes(preflight.need_bytes) + ", free " + formatBytes(preflight.free_bytes);
+  if (preflight.reserve_bytes) text += ", reserve kept free " + formatBytes(preflight.reserve_bytes);
+  if (preflight.already_bytes) text += ", already on disk " + formatBytes(preflight.already_bytes);
+  node.textContent = text + ".";
   document.getElementById("queue-anyway-row").hidden = false;
 }
 
