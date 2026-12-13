@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=10">
+  <link rel="stylesheet" href="/static/styles.css?v=12">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the main content</a>
@@ -105,6 +105,7 @@
               <label>Size (GB) <input id="add-repo-size" data-testid="add-repo-size" type="number" min="0" step="0.001"></label>
             </div>
             <label class="check"><input id="add-repo-gated" data-testid="add-repo-gated" type="checkbox"> Gated repo</label>
+            <p id="add-repo-kind" data-testid="add-repo-kind" class="badge" hidden></p>
             <p id="add-repo-warnings" data-testid="add-repo-warnings" class="help"></p>
             <fieldset>
               <legend>Snapshot or one file</legend>
@@ -324,6 +325,7 @@
           <div id="gguf-banner" class="banner" data-testid="gguf-trap" hidden></div>
           <div id="companion-banner" class="banner" data-testid="companion-warning" hidden></div>
           <div id="uncensored-banner" class="banner" data-testid="uncensored-warning" hidden></div>
+          <div id="overlap-banner" class="banner" data-testid="overlap-warning" hidden></div>
           <div id="category-bar" class="pills" data-testid="category-bar"></div>
           <div class="filters filters-4">
             <label>Project maker <select id="maker-filter" data-testid="maker-filter"></select></label>
@@ -343,7 +345,7 @@
               <option value="open_license">Open license</option>
             </select></label>
           </div>
-          <div class="filters filters-5">
+          <div class="filters filters-7">
             <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
             <label>Tier <select id="tier-filter" data-testid="tier-filter">
               <option value="all">All tiers</option>
@@ -370,6 +372,18 @@
               <option value="only">Uncensored only</option>
               <option value="hide">Hide uncensored</option>
             </select></label>
+            <label>Quantization <select id="quant-filter" data-testid="quant-filter">
+              <option value="all">Any</option>
+              <option value="Q2">Q2</option>
+              <option value="Q3">Q3</option>
+              <option value="Q4">Q4</option>
+              <option value="Q5">Q5</option>
+              <option value="Q6">Q6</option>
+              <option value="Q8">Q8</option>
+              <option value="FP8">FP8</option>
+              <option value="BF16">BF16</option>
+            </select></label>
+            <label>Fits in VRAM (GB) <input id="vram-filter" data-testid="vram-filter" type="number" min="0" step="1" placeholder="Any"></label>
           </div>
           <div class="row">
             <p id="filter-count" data-testid="filter-count" class="meta" role="status">Showing the catalog</p>
@@ -408,7 +422,7 @@
 
         <section data-view="manual" aria-labelledby="manual-title" hidden>
           <h2 class="view-title" id="manual-title">Manual installs</h2>
-          <p class="help">These installers have no stable file URL in the catalog. Download them from the official page and check them off when the copy is on the NAS.</p>
+          <p class="help">These installers have no stable file URL in the catalog. Download them from the official page, then copy each one into the archive here so it is kept with a hash. The app only copies the file and never runs it. The checkbox is your own note that it is done.</p>
           <div id="manual-list" data-testid="manual-list"></div>
         </section>
 
@@ -428,10 +442,11 @@
             </div>
             <div class="card">
               <h3>Archive manifest</h3>
-              <p class="help">Export a signed ARCHIVE-MANIFEST.json and SHA256SUMS into the archive folder. Offline verify checks every listed SHA256 and size without the network.</p>
+              <p class="help">Export a signed ARCHIVE-MANIFEST.json and SHA256SUMS into the archive folder. Offline verify checks every listed SHA256 and size without the network. Each item now carries an offline restore line that uses only the archived files, so export again after this upgrade.</p>
               <div class="row">
                 <button type="button" class="primary" id="export-manifest" data-testid="export-manifest" data-role-min="operator">Export Archive Manifest</button>
                 <button type="button" id="offline-verify" data-testid="offline-verify" data-role-min="operator">Offline Verify Mode</button>
+                <button type="button" id="offline-smoke" data-testid="offline-smoke" data-role-min="operator">Run offline smoke</button>
               </div>
               <pre id="manifest-result" data-testid="manifest-result" role="status"></pre>
             </div>
@@ -469,6 +484,31 @@
                 <button type="button" class="primary" id="drift-watch-run" data-testid="drift-watch-run" data-role-min="operator">Check now</button>
               </div>
               <p id="drift-watch-status" data-testid="drift-watch-status" class="meta" role="status"></p>
+            </div>
+            <div class="card">
+              <h3>Archive health check</h3>
+              <p class="help">On a schedule the app re-reads archived files one at a time and compares each hash with the last exported manifest. A changed or missing file is reported. Nothing is deleted or downloaded again. Set how often in Settings, under Checks.</p>
+              <div class="row">
+                <button type="button" class="primary" id="scrub-run" data-testid="scrub-run" data-role-min="operator">Check a batch now</button>
+              </div>
+              <p id="scrub-status" data-testid="scrub-status" class="meta" role="status"></p>
+            </div>
+            <div class="card">
+              <h3>Repair files</h3>
+              <p class="help">PAR2 repair files let the app rebuild a damaged file from spare data kept beside it. They need the optional par2 tool and are off until you set a size in Settings, under Checks. At 5 percent, a 10 TB archive writes about 500 GB of extra data, so start with one folder.</p>
+              <label>Folder in the archive
+                <input id="parity-folder" data-testid="parity-folder" type="text" placeholder="for example, the suite folder">
+              </label>
+              <div class="row">
+                <button type="button" class="primary" id="parity-build" data-testid="parity-build" data-role-min="operator">Build repair files</button>
+              </div>
+              <label>File to repair
+                <input id="parity-file" data-testid="parity-file" type="text" placeholder="a path from the archive health check">
+              </label>
+              <div class="row">
+                <button type="button" id="parity-repair" data-testid="parity-repair" data-role-min="operator">Repair this file</button>
+              </div>
+              <p id="parity-status" data-testid="parity-status" class="meta" role="status"></p>
             </div>
             <div class="card">
               <h3>New model alerts</h3>
@@ -525,6 +565,16 @@
                 <button type="button" id="mirror-cancel" data-testid="mirror-cancel" data-role-min="admin">Stop</button>
               </div>
               <pre id="mirror-result" data-testid="mirror-result" role="status"></pre>
+              <h4>On a schedule</h4>
+              <p class="help">The schedule copies to the folder above, waits while a download is running, and will not start on a manifest that this computer has not signed. Mirror now still works on an unsigned manifest.</p>
+              <div class="row">
+                <label>Every (hours, 0 is off) <input id="mirror-interval-hours" data-testid="mirror-interval-hours" type="number" min="0" max="2160" step="1"></label>
+                <label class="check"><input id="auto-export-manifest" data-testid="auto-export-manifest" type="checkbox"> Refresh and sign the manifest when the queue finishes</label>
+              </div>
+              <div class="row">
+                <button type="button" id="mirror-schedule-save" data-testid="mirror-schedule-save" data-role-min="admin">Save schedule</button>
+              </div>
+              <p id="mirror-schedule-status" data-testid="mirror-schedule-status" class="meta" role="status"></p>
             </div>
             <div class="card">
               <h3>Restore</h3>
@@ -641,6 +691,16 @@
               <label>Window end hour
                 <input id="schedule-end" data-testid="schedule-end" type="number" min="0" max="23" value="7">
               </label>
+              <fieldset class="span-2 schedule-days" data-testid="schedule-days">
+                <legend>Window days (a window past midnight belongs to the day it starts)</legend>
+                <label class="check"><input type="checkbox" name="schedule-day" value="0" data-testid="schedule-day-0" checked> Mon</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="1" data-testid="schedule-day-1" checked> Tue</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="2" data-testid="schedule-day-2" checked> Wed</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="3" data-testid="schedule-day-3" checked> Thu</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="4" data-testid="schedule-day-4" checked> Fri</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="5" data-testid="schedule-day-5" checked> Sat</label>
+                <label class="check"><input type="checkbox" name="schedule-day" value="6" data-testid="schedule-day-6" checked> Sun</label>
+              </fieldset>
               <label>Max attempts
                 <input id="max-retries" data-testid="max-retries" type="number" min="0" max="20" value="5">
               </label>
@@ -671,6 +731,12 @@
               </label>
               <label>Check upstream for changes every (hours, 0 is off)
                 <input id="drift-check-hours" data-testid="drift-check-hours" type="number" min="0" max="168" value="24">
+              </label>
+              <label>Re-check archived files every (hours, 0 is off)
+                <input id="scrub-interval-hours" data-testid="scrub-interval-hours" type="number" min="0" max="2160" value="168">
+              </label>
+              <label>Repair file size (percent of each folder, 0 is off)
+                <input id="parity-percent" data-testid="parity-percent" type="number" min="0" max="30" value="0">
               </label>
               <label class="check"><input id="updates-enabled" data-testid="updates-enabled" type="checkbox"> Auto-check for new models and updates</label>
               <label>Update interval hours
@@ -708,10 +774,11 @@
           </div>
           <div class="card">
             <h3>Access tokens and gated repos</h3>
-            <p class="help">Used for gated repos such as LTX-2.5. The token stays in memory only. It is not written to the NAS state file or to git.</p>
+            <p class="help">Used for gated repos such as LTX-2.5. By default the token stays in memory only. Tick Remember to keep it on this computer for the next start. The archive folder and the NAS never receive it. On Windows only the same Windows user can read it back, so a scheduled task must run as that user.</p>
             <p><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener" data-testid="hf-token-link">Get a token on Hugging Face</a></p>
             <div class="row">
               <input id="hf-token" data-testid="hf-token" type="password" autocomplete="off" placeholder="hf_..." aria-label="Hugging Face token">
+              <label class="check"><input id="remember-token" data-testid="remember-token" type="checkbox"> Remember token on this computer</label>
               <button type="button" class="primary" id="save-token" data-testid="save-token">Use token</button>
               <button type="button" id="clear-token" data-testid="clear-token">Forget token</button>
             </div>
@@ -721,6 +788,15 @@
             </div>
             <p id="verify-status" data-testid="verify-status" role="status"></p>
             <div id="gated-list" data-testid="gated-list"></div>
+            <h4>Civitai token</h4>
+            <p class="help">Optional. Some Civitai files need an account token. It has its own slot, is sent only to civitai.com, and never goes to Hugging Face, the archive folder or the NAS.</p>
+            <div class="row">
+              <input id="civitai-token" data-testid="civitai-token" type="password" autocomplete="off" placeholder="Civitai API key" aria-label="Civitai token">
+              <label class="check"><input id="remember-civitai-token" data-testid="remember-civitai-token" type="checkbox"> Remember on this computer</label>
+              <button type="button" id="save-civitai-token" data-testid="save-civitai-token">Use token</button>
+              <button type="button" id="clear-civitai-token" data-testid="clear-civitai-token">Forget token</button>
+            </div>
+            <p id="civitai-token-status" data-testid="civitai-token-status" role="status"></p>
           </div>
           <div class="card">
             <h3>AI agents</h3>
@@ -731,6 +807,23 @@
             <h3>Run models</h3>
             <label>LM Studio models folder (blank for the usual place)
               <input id="lmstudio-models-dir" data-testid="lmstudio-models-dir" type="text" placeholder="~/.lmstudio/models">
+            </label>
+          </div>
+          <div class="card">
+            <h3>Python wheels</h3>
+            <p class="help">Wheels are saved for the machine you will restore on, not this one. This machine's platform is not used unless it matches.</p>
+            <label>Python version
+              <select id="wheel-python" data-testid="wheel-python">
+                <option value="3.10">3.10</option><option value="3.11">3.11</option><option value="3.12">3.12</option><option value="3.13">3.13</option>
+              </select>
+            </label>
+            <label>Platform
+              <select id="wheel-platform" data-testid="wheel-platform">
+                <option value="win_amd64">Windows 64-bit</option>
+                <option value="manylinux2014_x86_64">Linux 64-bit</option>
+                <option value="macosx_11_0_arm64">macOS Apple silicon</option>
+                <option value="macosx_10_9_x86_64">macOS Intel</option>
+              </select>
             </label>
           </div>
           <div class="card">
@@ -749,6 +842,18 @@
               <button type="button" id="feed-revert" data-testid="feed-revert">Go back to the built-in catalog</button>
             </div>
             <p id="feed-status" data-testid="feed-status" class="meta" role="status"></p>
+          </div>
+          <div class="card">
+            <h3>App version</h3>
+            <p class="help">Checks this app's GitHub releases for a newer version. Nothing is downloaded or replaced, and the archive folder is not touched.</p>
+            <p id="app-update-status" data-testid="app-update-status" class="meta" role="status"></p>
+            <label>The app's GitHub repo (owner/name)
+              <input id="app-update-repo" data-testid="app-update-repo" type="text" autocomplete="off" placeholder="owner/name">
+            </label>
+            <div class="row">
+              <button type="button" class="primary" id="app-update-check" data-testid="app-update-check" data-role-min="operator">Check for app update</button>
+              <a id="app-update-link" data-testid="app-update-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open the release page</a>
+            </div>
           </div>
           <div class="card">
             <h3>Edition and license</h3>
@@ -933,6 +1038,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=10"></script>
+  <script src="/static/app.js?v=12"></script>
 </body>
 </html>

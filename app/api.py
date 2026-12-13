@@ -8,12 +8,12 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 from app.config import static_dir
 from app.custom_items import build_custom_item, find_duplicate
 from app.paths import resolve_under
-from app.util import read_json
+from app.util import REPO_TYPES, read_json
 
 
 class NoStoreStatic(StaticFiles):
@@ -26,7 +26,8 @@ class NoStoreStatic(StaticFiles):
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = static_dir()
 
-ALLOWED_METHODS = {"hf_snapshot", "hf_files", "git", "http"}
+ALLOWED_METHODS = {"hf_snapshot", "hf_files", "git", "http", "modelscope", "ollama"}
+METHOD_HELP = "Method must be a Hugging Face snapshot, Hugging Face files, git, http, ModelScope, or Ollama."
 ALLOWED_TIERS = {"core", "crown", "opt"}
 
 
@@ -55,6 +56,7 @@ class SettingsIn(BaseModel):
     schedule_start_hour: int | None = None
     schedule_end_hour: int | None = None
     schedule_override: bool | None = None
+    schedule_days: list[StrictInt] | None = None
     max_retries: int | None = None
     retry_base_seconds: float | None = None
     retry_cap_seconds: float | None = None
@@ -77,6 +79,27 @@ class SettingsIn(BaseModel):
     lmstudio_models_dir: str | None = None
     catalog_feed_url: str | None = None
     team_session_hours: int | None = None
+    wheel_python: str | None = None
+    wheel_platform: str | None = None
+    scrub_interval_hours: int | None = None
+    parity_percent: StrictInt | None = None
+    app_update_repo: str | None = None
+    auto_export_manifest: bool | None = None
+    mirror_interval_hours: int | None = None
+    mirror_target: str | None = None
+
+
+class ItemMetaIn(BaseModel):
+    note: str | None = None
+    tags: list[str] | None = None
+
+
+class CaptureIn(BaseModel):
+    path: str = Field(min_length=1, max_length=2000)
+
+
+class UrlOverrideIn(BaseModel):
+    url: str | None = Field(default=None, max_length=2000)
 
 
 class AgentQueueIn(BaseModel):
@@ -90,6 +113,8 @@ class BaseDirIn(BaseModel):
 
 class TokenIn(BaseModel):
     token: str = ""
+    remember: bool = False
+    provider: str = "hf"
 
 
 class ManualIn(BaseModel):
@@ -151,6 +176,12 @@ class BatchTextIn(BaseModel):
 PLAIN_HTTP_WARNING = "This is a plain http:// link, so the file is not protected in transit and may have no checksum to check it against."
 
 
+class OverlapDismissIn(BaseModel):
+    a: str
+    b: str
+    restore: bool = False
+
+
 class CustomIn(BaseModel):
     name: str
     suite: int
@@ -175,6 +206,11 @@ class CustomIn(BaseModel):
     confirm_plain_http: bool = False
     queue: bool = False
     confirm_space: bool = False
+    repo_type: str = "model"
+    hardware: dict | None = None
+    source: str | None = None
+    sha256: str | None = None
+    file_name: str | None = None
 
 
 def register_routes(app: FastAPI) -> None:
@@ -234,6 +270,11 @@ def _validate_settings(values: dict) -> None:
     for key in ("schedule_start_hour", "schedule_end_hour"):
         if key in values and not 0 <= int(values[key]) <= 23:
             raise HTTPException(400, "Schedule hours must be 0 through 23.")
+    if "schedule_days" in values:
+        days = values["schedule_days"]
+        if not isinstance(days, list) or len(days) > 7 or any(isinstance(day, bool) or not isinstance(day, int) or not 0 <= day <= 6 for day in days):
+            raise HTTPException(400, "Schedule days must be weekday numbers 0 (Monday) through 6 (Sunday).")
+        values["schedule_days"] = sorted(set(days))
     if "max_retries" in values and not 0 <= int(values["max_retries"]) <= 20:
         raise HTTPException(400, "Retries must be from 0 to 20.")
     if "http_engine" in values and values["http_engine"] not in {"auto", "python", "curl", "aria2"}:
@@ -244,6 +285,32 @@ def _validate_settings(values: dict) -> None:
         raise HTTPException(400, "Update check interval must be from 1 to 168 hours.")
     if "drift_check_hours" in values and not 0 <= int(values["drift_check_hours"]) <= 168:
         raise HTTPException(400, "Upstream check interval must be from 0 to 168 hours (0 turns it off).")
+    from app.wheels import PLATFORMS, PYTHONS
+
+    if "app_update_repo" in values:
+        from app.self_update import REPO_PATTERN
+
+        repo = str(values["app_update_repo"] or "").strip()
+        if repo and not REPO_PATTERN.match(repo):
+            raise HTTPException(400, "The app's GitHub repo must look like owner/name.")
+        values["app_update_repo"] = repo
+    if "parity_percent" in values and not 0 <= int(values["parity_percent"]) <= 30:
+        raise HTTPException(400, "Repair file size must be from 0 to 30 percent (0 turns it off).")
+    if "scrub_interval_hours" in values and not 0 <= int(values["scrub_interval_hours"]) <= 2160:
+        raise HTTPException(400, "Archive check interval must be from 0 to 2160 hours (0 turns it off).")
+
+    if "mirror_interval_hours" in values and not 0 <= int(values["mirror_interval_hours"]) <= 2160:
+        raise HTTPException(400, "Mirror interval must be from 0 to 2160 hours (0 turns it off).")
+    if "mirror_target" in values:
+        target = str(values["mirror_target"] or "").strip()
+        if len(target) > 1000 or any(ch in target for ch in "\r\n\0"):
+            raise HTTPException(400, "Enter one folder path for the mirror.")
+        if target and not (Path(target).is_absolute() or target.startswith("\\\\")):
+            raise HTTPException(400, "Use a full folder path for the mirror.")
+    if "wheel_python" in values and values["wheel_python"] not in PYTHONS:
+        raise HTTPException(400, "Wheel Python version must be one of " + ", ".join(PYTHONS) + ".")
+    if "wheel_platform" in values and values["wheel_platform"] not in PLATFORMS:
+        raise HTTPException(400, "Wheel platform must be one of " + ", ".join(PLATFORMS) + ".")
     if "team_session_hours" in values and not 1 <= int(values["team_session_hours"]) <= 720:
         raise HTTPException(400, "Sign-in length must be from 1 to 720 hours.")
     if "lmstudio_models_dir" in values and values["lmstudio_models_dir"]:
@@ -289,10 +356,15 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
     if body.tier not in ALLOWED_TIERS:
         raise HTTPException(400, "Tier must be core, crown, or opt.")
     if body.method not in ALLOWED_METHODS:
-        raise HTTPException(400, "Method must be a Hugging Face snapshot, Hugging Face files, git, or http.")
+        raise HTTPException(400, METHOD_HELP)
     src = body.src.strip()
-    if body.method in {"hf_snapshot", "hf_files", "git"} and not src:
+    if body.method in {"hf_snapshot", "hf_files", "git", "modelscope", "ollama"} and not src:
         raise HTTPException(400, "A repo id is required.")
+    source_problem = _source_src_problem(body.method, src) or _civitai_problem(body.model_dump())
+    if source_problem:
+        raise HTTPException(400, source_problem)
+    if body.repo_type not in REPO_TYPES:
+        raise HTTPException(400, "Repo type must be model, dataset, or space.")
     problem = _argument_problem(src, body.download_url, body.include)
     if problem:
         raise HTTPException(400, problem)
@@ -393,6 +465,44 @@ def _guard_command_settings(app: FastAPI, values: dict) -> None:
         )
 
 
+def _source_src_problem(method: str, src: str) -> str | None:
+    """A ModelScope or Ollama src has to parse the same way a pasted one does."""
+    from app.sources import modelscope, ollama
+    from app.sources.multifile import SourceError
+
+    try:
+        if method == "modelscope" and modelscope.parse("modelscope:" + src) != src:
+            return "A ModelScope repo id looks like org/name."
+        if method == "ollama" and ollama.parse("ollama:" + src) != src:
+            return "An Ollama model looks like library/name:tag."
+    except SourceError as exc:
+        return str(exc)
+    return None
+
+
+def _civitai_problem(item: dict) -> str | None:
+    """A Civitai item is an https download from civitai.com with a hex sha256, or nothing."""
+    import re
+
+    source = item.get("source")
+    if source in (None, ""):
+        return None
+    if source != "civitai":
+        return "Unknown download source."
+    from app.sources.civitai import DOWNLOAD
+
+    url = str(item.get("download_url") or item.get("src") or "")
+    if item.get("method") != "http" or not DOWNLOAD.fullmatch(url):
+        return "A Civitai file must use a civitai.com download link."
+    sha = item.get("sha256")
+    if sha not in (None, "") and not re.fullmatch(r"[A-Fa-f0-9]{64}", str(sha)):
+        return "The SHA256 must be 64 hex characters."
+    name = item.get("file_name")
+    if name not in (None, "") and (len(str(name)) > 200 or any(ch in str(name) for ch in "/\\")):
+        return "The file name cannot contain a folder."
+    return None
+
+
 def _argument_problem(src: str, download_url: str | None, include: list[str]) -> str | None:
     """Catch values that a command-line tool would read as an option."""
     if src.startswith("-") or any(ch.isspace() for ch in src):
@@ -411,20 +521,25 @@ def _imported_item_problem(item: dict) -> str | None:
 
     method = item.get("method")
     if method not in ALLOWED_METHODS:
-        return "Method must be a Hugging Face snapshot, Hugging Face files, git, or http."
+        return METHOD_HELP
     if item.get("tier", "opt") not in ALLOWED_TIERS:
         return "Tier must be core, crown, or opt."
     if item.get("category", "custom") not in CATEGORY_IDS:
         return "Unknown category."
     src = str(item.get("src") or "").strip()
     url = item.get("download_url")
-    if method in {"hf_snapshot", "hf_files", "git"} and not src:
+    if method in {"hf_snapshot", "hf_files", "git", "modelscope", "ollama"} and not src:
         return "A repo id is required."
+    source_problem = _source_src_problem(str(method), src) or _civitai_problem(item)
+    if source_problem:
+        return source_problem
     if method == "http" and not str(url or src).startswith(("http://", "https://")):
         return "A direct http(s) file URL is required."
     include = item.get("include") or []
     if not isinstance(include, list):
         return "File patterns must be a list."
+    if "repo_type" in item and item.get("repo_type") not in REPO_TYPES:
+        return "Repo type must be model, dataset, or space."
     problem = _argument_problem(src, str(url) if url else None, include)
     if problem:
         return problem

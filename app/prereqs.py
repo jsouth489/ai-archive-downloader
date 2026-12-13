@@ -9,16 +9,25 @@ import time
 
 
 class TokenStore:
-    """Process memory only. Never written to disk."""
+    """Process memory, plus an optional saved copy on this computer (never on the archive)."""
 
-    def __init__(self) -> None:
+    def __init__(self, vault=None) -> None:
         self._token: str | None = None
         self._lock = threading.Lock()
+        self.vault = vault
+        if vault is not None:
+            self._token = vault.load()
 
-    def set(self, token: str | None) -> None:
+    def set(self, token: str | None, remember: bool = False) -> None:
         with self._lock:
             cleaned = (token or "").strip()
             self._token = cleaned or None
+            if self.vault is None:
+                return
+            if remember and self._token:
+                self.vault.save(self._token)
+            else:
+                self.vault.forget()
 
     def get(self) -> str | None:
         with self._lock:
@@ -30,6 +39,9 @@ class TokenStore:
     def is_set(self) -> bool:
         return self.get() is not None
 
+    def remembered(self) -> bool:
+        return bool(self.vault is not None and self.vault.exists())
+
 
 # Known-good ranges. Raise them after testing a new release, so a broken upstream release cannot break installs.
 HF_PACKAGES = ("huggingface_hub[cli]>=2.7,<3", "hf_xet>=1.8,<2")
@@ -38,6 +50,8 @@ GIT_FIX = "winget install --id Git.Git -e"
 CURL_FIX = "curl ships with Windows 11. If it is missing: winget install curl"
 LOGIN_FIX = "hf auth login"
 DOCKER_FIX = "Install Docker Desktop if you want the optional image packs."
+GIT_LFS_FIX = "Git for Windows includes Git LFS. Elsewhere: brew install git-lfs, or apt install git-lfs. Then run git lfs install once."
+PAR2_FIX = "Optional, for repair files: brew install par2, or apt install par2. On Windows, put par2.exe from par2cmdline on your PATH."
 ARIA2_FIX = "Optional, for the aria2 download engine: winget install aria2.aria2, brew install aria2, or apt install aria2"
 
 
@@ -56,9 +70,12 @@ class PrereqChecker:
             self._cache = {
                 "hf": self._tool("hf", HF_FIX),
                 "git": self._tool("git", GIT_FIX),
+                # Only repos that store files with Git LFS need it, and those fail without it.
+                "git_lfs": {**self._tool("git-lfs", GIT_LFS_FIX), "optional": True},
                 "curl": self._tool("curl", CURL_FIX),
                 "docker": {**self._tool("docker", DOCKER_FIX), "optional": True},
                 "aria2": {**self._tool("aria2c", ARIA2_FIX), "optional": True},
+                "par2": {**self._tool("par2", PAR2_FIX), "optional": True},
             }
             self._cache_at = now
         result = dict(self._cache)

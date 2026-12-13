@@ -15,11 +15,15 @@ SKIP_NAMES = {
 
 def _skipped(path: Path) -> bool:
     name = path.name
+    if ".logs" in path.parts:
+        return True  # download logs on the archive are not part of any model
+    if ".parity" in path.parts:
+        return True  # repair files protect the model files and are not part of them
     if name in SKIP_NAMES:
         return True
     if name.endswith(".partial") or name.endswith(".download-complete.json"):
         return True
-    if name.endswith(".tmp"):
+    if name.endswith(".tmp") or name.endswith(".damaged"):
         return True
     return False
 

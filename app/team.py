@@ -57,11 +57,13 @@ ADMIN_READS = (
 # Changes an operator may make. Anything that is not listed needs an admin.
 OPERATOR_WRITES = (
     re.compile(r"^/api/queue(/(pause-all|resume-all|reorder))?$"),
-    re.compile(r"^/api/items/[^/]+/(pause|resume|retry|cancel|checksum|check-latest|diff|apply-update|scan|on-nas)$"),
+    re.compile(r"^/api/items/[^/]+/(pause|resume|retry|cancel|checksum|check-latest|diff|apply-update|scan|on-nas|meta)$"),
     re.compile(r"^/api/packs/[^/]+/checksums$"),
-    re.compile(r"^/api/(hash|manifest)/(generate|verify|export)$"),
+    re.compile(r"^/api/(hash|manifest)/(generate|verify|export|smoke)$"),
     re.compile(r"^/api/(drift-watch/run|revisions/check-drift|updates/check|presets/apply|search/rebuild)$"),
     re.compile(r"^/api/manual/[^/]+$"),
+    re.compile(r"^/api/parity/(build|repair)$"),
+    re.compile(r"^/api/app/update/check$"),
     re.compile(r"^/api/(bom|aibom|attestations?|proof|planner|plan|starter-packs)(/[^/]+)*/(export|verify|scan|build|plan|check)$"),
     re.compile(r"^/api/(planner|plan)$"),
     re.compile(r"^/api/(planner/queue|starter-packs/[^/]+/queue|policy/check|update-watch/run|restore/drill|transfer/verify)$"),

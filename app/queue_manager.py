@@ -12,7 +12,8 @@ from pathlib import Path
 
 from app.catalog import DONE_STATUSES, item_status, queue_warnings
 from app.checksums import checksum_outcome, local_path, verify_item
-from app.downloaders import build_spec, write_complete_marker
+from app.downloaders import build_spec, clear_complete_marker, read_complete_marker, write_complete_marker
+from app.logstore import LogStore
 from app.notifications import NotificationCenter
 from app.pickle_scan import scan_item
 from app.policy import evaluate as evaluate_policy
@@ -20,8 +21,16 @@ from app.policy import get_policy
 from app.revisions import resolve_local_revision
 from app.risk import scan_formats
 from app.schedule import window_is_open, window_message
+from app.second_opinion import disagrees
 from app.throttle import RateLimiter
-from app.util import backoff_seconds, is_transient_error
+from app.util import backoff_seconds, is_transient_error, redact
+
+RETRY_WORDS = {
+    "mismatch": "checksum mismatch",
+    "incomplete": "missing files",
+    "disagreement": "the two checks disagreed",
+    "error": "the archive folder could not be reached",
+}
 
 logger = logging.getLogger("archive.queue")
 
@@ -30,6 +39,36 @@ class SpaceRequired(Exception):
     def __init__(self, preflight: dict):
         super().__init__(preflight.get("message") or "Not enough free space")
         self.preflight = preflight
+
+
+PREFLIGHT_MEASURE_SECONDS = 2.0
+
+
+def _partial_bytes(base_dir: str, relpath: str, deadline: float) -> int | None:
+    """Bytes already on disk for one item, or None once the time budget runs out."""
+    from app.paths import join_path
+
+    try:
+        target = Path(join_path(base_dir, relpath))
+    except ValueError:
+        return 0
+    total = 0
+    try:
+        partial = Path(str(target) + ".partial")
+        if partial.is_file():
+            total += partial.stat().st_size
+        if target.is_file():
+            return total + target.stat().st_size
+        if not target.is_dir():
+            return total
+        for child in target.rglob("*"):
+            if time.monotonic() > deadline:
+                return None
+            if child.is_file():
+                total += child.stat().st_size
+    except OSError:
+        return None
+    return total
 
 
 class QueueError(Exception):
@@ -55,6 +94,7 @@ class QueueManager:
         self.clock = clock
         self.disk = disk
         self.token_getter = token_getter
+        self.civitai_token_getter = None  # set by create_app; only Civitai items get this token
         self.checksum_fetch = checksum_fetch
         self.notifications = notifications or NotificationCenter()
         # Optional callable(item, base_dir, token) that runs hf cache verify as an independent check.
@@ -63,6 +103,8 @@ class QueueManager:
         self._lock = threading.RLock()
         self._handles: dict = {}
         self._logs: dict[str, list[str]] = {}
+        self.logstore = LogStore(lambda: self.state.base_dir)
+        self._log_offline_noted = False
         self._samples: dict[str, tuple[float, int]] = {}
         self._limit_sig = None
         # Hashing a large model takes minutes, so it runs off the queue lock once the loop is running.
@@ -74,6 +116,7 @@ class QueueManager:
         self._thread: threading.Thread | None = None
         self._saw_work = False
         self._drain_announced = False
+        self.drain_hooks: list = []  # called once each time the queue finishes
         self._configure_limiter()
 
     def start_background(self) -> None:
@@ -124,6 +167,7 @@ class QueueManager:
         with self._lock:
             before = self._status_signature()
             self._poll()
+            self._resume_checks()
             self._refresh_disk()
             self._apply_window()
             self._promote_retries()
@@ -170,7 +214,7 @@ class QueueManager:
             for item_id in accepted:
                 if item_id not in queue:
                     queue.append(item_id)
-                self.state.update_record(item_id, status="queued", error=None, auto_retry=False, on_nas=False)
+                self.state.update_record(item_id, status="queued", error=None, auto_retry=False, on_nas=False, checksum_retries=0, policy_blocked=None)
             self.state.set_queue(queue)
             warnings = queue_warnings(self.catalog, self.custom.items(), accepted, self.state.snapshot()["items"])
             if accepted:
@@ -181,6 +225,9 @@ class QueueManager:
 
     def preflight(self, item_ids: list[str]) -> dict:
         need = 0
+        already = 0
+        measured = True
+        deadline = time.monotonic() + PREFLIGHT_MEASURE_SECONDS
         records = self.state.snapshot()["items"]
         for item_id in item_ids:
             item = self._item(item_id)
@@ -189,21 +236,35 @@ class QueueManager:
             status = item_status(item, records.get(item_id))
             if status in DONE_STATUSES:
                 continue
-            need += int(item.get("size_bytes_est") or 0)
+            estimate = int(item.get("size_bytes_est") or 0)
+            need += estimate
+            if measured and item.get("relpath"):
+                on_disk = _partial_bytes(self.state.base_dir, item["relpath"], deadline)
+                if on_disk is None:
+                    measured = False
+                else:
+                    already += min(on_disk, estimate)
+        if not measured:
+            already = 0
+        need = max(0, need - already)
+        reserve = int(float(self.state.settings().get("min_free_gb") or 0) * 1_000_000_000)
         free = self.disk.free_bytes(self.state.base_dir)
+        base = {"need_bytes": need, "already_bytes": already, "reserve_bytes": reserve}
         if free is None:
             return {
                 "ok": True,
                 "free_bytes": None,
-                "need_bytes": need,
+                **base,
                 "message": "Free space could not be measured. The archive folder may be offline. You can still queue the pack.",
             }
-        ok = free >= need
+        ok = free >= need + reserve
         if ok:
-            message = "Free space covers this selection."
+            message = "Free space covers this selection and keeps the free-space reserve."
+        elif free >= need:
+            message = "This selection fits, but it would leave less than the free-space reserve you set in Settings."
         else:
             message = "Free space is lower than this selection's estimated size."
-        return {"ok": ok, "free_bytes": free, "need_bytes": need, "message": message}
+        return {"ok": ok, "free_bytes": free, **base, "message": message}
 
     def pause(self, item_id: str) -> None:
         with self._lock:
@@ -234,8 +295,15 @@ class QueueManager:
                 raise QueueError("This item is pinned to a revision. Unpin it first, then update it.")
             if item_status(item, record) in {"downloading", "verifying"}:
                 raise QueueError("This item is downloading now. Update it once it finishes.")
-            if not plan.get("include"):
-                self.state.update_record(item_id, resolved_revision=plan.get("revision") or record.get("resolved_revision"), drift=False, update_plan=None)
+            needs_fetch = plan.get("fetch") if plan.get("method") else bool(plan.get("include"))
+            if not needs_fetch:
+                fields = {"drift": False, "update_plan": None}
+                if plan.get("method") == "http":
+                    if str(plan.get("revision") or "").startswith("sha256:"):
+                        fields["asset_digest"] = plan["revision"]
+                else:
+                    fields["resolved_revision"] = plan.get("revision") or record.get("resolved_revision")
+                self.state.update_record(item_id, **fields)
                 self.state.save()
                 return {"queued": [], "skipped": [], "warnings": [], "message": "Nothing to fetch. The archive already has every file."}
             self.state.update_record(item_id, update_plan=plan)
@@ -244,17 +312,29 @@ class QueueManager:
             except Exception:
                 self.state.update_record(item_id, update_plan=None)
                 raise
-            self._append_logs(item_id, [f"Update queued: {plan.get('files', len(plan['include']))} files at revision {plan.get('revision')}."])
+            if plan.get("method") == "git":
+                self._append_logs(item_id, [f"Update queued: fetch and check out {plan.get('revision')}."])
+            else:
+                self._append_logs(item_id, [f"Update queued: {plan.get('files', len(plan['include']))} files at revision {plan.get('revision')}."])
             return result
 
     def retry(self, item_id: str) -> None:
         with self._lock:
-            self.state.update_record(item_id, status="queued", auto_retry=False, error=None)
+            self.state.update_record(item_id, status="queued", auto_retry=False, error=None, checksum_retries=0, policy_blocked=None)
             queue = self.state.queue()
             if item_id not in queue:
                 queue.append(item_id)
                 self.state.set_queue(queue)
             self.state.save()
+
+    def relock(self, item_id: str) -> None:
+        """Queue a wheel capture again on purpose, so it downloads for the current target and writes a new lock."""
+        item = self._item(item_id)
+        if item is None:
+            raise QueueError("Unknown item.")
+        if item.get("method") != "pip":
+            raise QueueError("Only wheel downloads can be relocked.")
+        self.retry(item_id)
 
     def pause_all(self) -> None:
         with self._lock:
@@ -328,7 +408,11 @@ class QueueManager:
 
     def logs(self, item_id: str) -> list[str]:
         with self._lock:
-            return list(self._logs.get(item_id) or [])
+            lines = list(self._logs.get(item_id) or [])
+        if lines:
+            return lines
+        # After a restart memory is empty, so the log file on the archive has the last reason.
+        return self.logstore.tail(item_id)
 
     def resolve_pack(self, pack_id: str) -> list[str]:
         custom_items = self.custom.items()
@@ -438,6 +522,8 @@ class QueueManager:
                         int(settings["schedule_end_hour"]),
                         bool(settings["schedule_enabled"]),
                         bool(settings["schedule_override"]),
+                        self.clock.now().weekday(),
+                        settings.get("schedule_days"),
                     ),
                 },
                 "state_warning": self.state.warning,
@@ -526,6 +612,8 @@ class QueueManager:
             )
             if progress.paused or progress.cancelled:
                 continue
+            if getattr(progress, "record", None):
+                self.state.update_record(item_id, **progress.record)
             if progress.finished:
                 spec = self._handles[item_id].spec if hasattr(handle, "spec") else None
                 if spec is not None:
@@ -542,6 +630,7 @@ class QueueManager:
                 transient = progress.transient if progress.transient is not None else is_transient_error(progress.error or "")
                 auto = bool(transient) and attempts < int(settings.get("max_retries") or 0)
                 delay = backoff_seconds(attempts, float(settings.get("retry_base_seconds") or 5), float(settings.get("retry_cap_seconds") or 300))
+                delay = max(delay, float(getattr(progress, "retry_after", 0) or 0))
                 self.state.update_record(
                     item_id,
                     status="failed",
@@ -647,6 +736,30 @@ class QueueManager:
             if self._start(item_id):
                 running += 1
 
+    def _resume_checks(self) -> None:
+        """After a restart, run the check again for downloads that had finished. Never download them again."""
+        for item_id, record in list(self.state.snapshot()["items"].items()):
+            if record.get("resume_check") and record.get("status") == "verifying":
+                self.state.update_record(item_id, resume_check=None)
+                self._append_logs(item_id, ["The app stopped while checking this download. Checking it again."])
+                self._finish_download(item_id)
+            elif record.get("interrupted_download") and record.get("status") == "queued":
+                self.state.update_record(item_id, interrupted_download=None)
+                item = self._item(item_id)
+                if item is None:
+                    continue
+                try:
+                    spec = build_spec(dict(item), self.state.base_dir, self.state.settings())
+                except Exception:  # noqa: BLE001, S112 - _start reports a bad spec when it runs
+                    continue
+                if read_complete_marker(spec) is None:
+                    continue  # the transfer had not finished, so it resumes as usual
+                self._append_logs(item_id, ["The transfer had finished before the app stopped. Checking it instead of downloading again."])
+                self.state.update_record(item_id, error=None)
+                self._finish_download(item_id)
+            elif record.get("resume_check") or record.get("interrupted_download"):
+                self.state.update_record(item_id, resume_check=None, interrupted_download=None)
+
     def _start(self, item_id: str) -> bool:
         item = self._item(item_id)
         if item is None:
@@ -655,15 +768,24 @@ class QueueManager:
         record = self.state.snapshot()["items"].get(item_id) or {}
         if record.get("pinned_revision"):
             item["pinned_revision"] = record["pinned_revision"]
+        if record.get("upstream_url") and item.get("method") == "http":
+            item["download_url"] = record["upstream_url"]  # a release file updated earlier keeps its newer address
         plan = record.get("update_plan")
-        if isinstance(plan, dict) and plan.get("include") and plan.get("revision"):
+        if isinstance(plan, dict) and plan.get("method") == "git" and plan.get("revision"):
+            item["pinned_revision"] = plan["revision"]  # fetch, then check out exactly the commit that was reviewed
+        elif isinstance(plan, dict) and plan.get("method") == "docker" and plan.get("revision"):
+            item["pinned_revision"] = plan["revision"]  # pull by digest, so the saved image is the one reviewed
+        elif isinstance(plan, dict) and plan.get("method") == "http" and plan.get("url"):
+            item["download_url"] = plan["url"]
+        elif isinstance(plan, dict) and plan.get("include") and plan.get("revision"):
             # An upstream update fetches only the files the diff found, at that exact commit.
             item.update(include=list(plan["include"]), exclude=[], pinned_revision=plan["revision"])
         settings = self.state.settings()
         try:
             spec = build_spec(item, self.state.base_dir, settings)
-            token = self.token_getter() if self.token_getter else None
-            handle = self.downloader.start(spec, self.limiter, token)
+            # A new transfer has not finished yet, so an old marker must not say it has.
+            clear_complete_marker(spec)
+            handle = self.downloader.start(spec, self.limiter, self._download_token(item))
         except Exception as exc:  # noqa: BLE001
             record = self.state.snapshot()["items"].get(item_id) or {}
             self.state.update_record(
@@ -720,6 +842,8 @@ class QueueManager:
             int(settings.get("schedule_end_hour") or 0),
             bool(settings.get("schedule_enabled")),
             bool(settings.get("schedule_override")),
+            self.clock.now().weekday(),
+            settings.get("schedule_days"),
         )
 
     def _measure_speed(self, item_id: str, done: int, total: int | None) -> tuple[float, float | None]:
@@ -737,18 +861,37 @@ class QueueManager:
         remaining = max(0, int(total) - int(done))
         return speed, remaining / speed if remaining else 0
 
+    def _download_token(self, item: dict) -> str | None:
+        """Each source gets only its own token: Civitai's for Civitai files, Hugging Face's otherwise."""
+        if item.get("source") == "civitai":
+            return self.civitai_token_getter() if self.civitai_token_getter else None
+        if item.get("method") in {"modelscope", "ollama"}:
+            return None
+        return self.token_getter() if self.token_getter else None
+
     def _append_logs(self, item_id: str, lines: list[str]) -> None:
         if not lines:
             return
         bucket = self._logs.setdefault(item_id, [])
+        try:
+            secret = self.token_getter() if self.token_getter else None
+            other = self.civitai_token_getter() if self.civitai_token_getter else None
+        except Exception:  # noqa: BLE001 - a token lookup never blocks a log line
+            secret, other = None, None
+        fresh = []
         for line in lines:
             if not line:
                 continue
+            line = redact(redact(line, secret), other)
             if bucket and bucket[-1] == line:
                 continue
             bucket.append(line)
+            fresh.append(line)
         if len(bucket) > 300:
             self._logs[item_id] = bucket[-300:]
+        if fresh and not self.logstore.append(item_id, fresh) and not self._log_offline_noted:
+            self._log_offline_noted = True
+            self._logs[item_id].append(f"Log file could not be written to the archive, so this log is kept in memory only: {self.logstore.offline_error}")
 
     def _finish_download(self, item_id: str) -> None:
         item = self._item(item_id)
@@ -760,7 +903,7 @@ class QueueManager:
         if record.get("pinned_revision"):
             merged["pinned_revision"] = record["pinned_revision"]
         plan = record.get("update_plan")
-        if isinstance(plan, dict) and plan.get("revision"):
+        if isinstance(plan, dict) and plan.get("revision") and plan.get("method") != "http":
             merged["pinned_revision"] = plan["revision"]  # check the files against the commit just fetched
         verify = bool(self.state.settings().get("auto_verify_checksums", True))
         if self._verifier is not None:
@@ -776,10 +919,11 @@ class QueueManager:
         if verify:
             merged.setdefault("resolved_revision", (self.state.snapshot()["items"].get(item_id) or {}).get("resolved_revision"))
             result = self._check_checksums(merged)
-            self._record_second_opinion(item_id, self._run_second_opinion(merged, result))
-            self._apply_verification(item_id, result)
+            second = self._run_second_opinion(merged, result)
+            self._record_second_opinion(item_id, second)
+            self._apply_verification(item_id, result, second)
         else:
-            self._mark_completed(item_id)
+            self._complete_unless_blocked(item_id)
 
     def _background_finish(self, item_id: str, item: dict, verify: bool) -> None:
         """Runs on the verify worker. Network and hashing happen without the queue lock."""
@@ -803,35 +947,91 @@ class QueueManager:
                 self._record_pickle_scan(item_id, item, scan)
                 if verify:
                     self._record_second_opinion(item_id, second)
-                    self._apply_verification(item_id, result)
+                    self._apply_verification(item_id, result, second)
                 else:
-                    self._mark_completed(item_id)
+                    self._complete_unless_blocked(item_id)
                 self.state.save()
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
             logger.exception("background verify failed")
             with self._lock:
-                self.state.update_record(item_id, checksum_status="unverified", checksum_error="The checksum check stopped unexpectedly.")
-                self._mark_completed(item_id)
+                record = self.state.snapshot()["items"].get(item_id) or {}
+                if record.get("status") not in {"verifying", "completed"}:
+                    return  # cancelled while hashing, or already settled
+                # A crashed check proves nothing, so the item must not count as completed.
+                detail = f"The checksum check stopped unexpectedly ({exc.__class__.__name__}), so the download was not marked complete."
+                self.state.update_record(
+                    item_id,
+                    status="failed",
+                    error=detail,
+                    checksum_status="error",
+                    checksum_error=detail,
+                    auto_retry=False,
+                    speed_bps=0,
+                )
+                self._append_logs(item_id, [detail])
+                self._notify_failed(item_id, detail, "checksum_error")
+                self._after_terminal()
                 self.state.save()
 
     def _mark_completed(self, item_id: str) -> None:
         record = self.state.snapshot()["items"].get(item_id) or {}
         plan = record.get("update_plan")
-        if isinstance(plan, dict) and plan.get("revision"):
+        if isinstance(plan, dict) and plan.get("method") == "http":
+            fields = {"update_plan": None, "drift": False}
+            if plan.get("url"):
+                fields["upstream_url"] = plan["url"]
+            if str(plan.get("revision") or "").startswith("sha256:"):
+                fields["asset_digest"] = plan["revision"]
+            self.state.update_record(item_id, **fields)
+            self._append_logs(item_id, [f"Updated the release file to {plan.get('url') or plan.get('revision')}."])
+        elif isinstance(plan, dict) and plan.get("revision"):
             self.state.update_record(item_id, update_plan=None, resolved_revision=plan["revision"], drift=False)
             self._append_logs(item_id, [f"Updated to revision {plan['revision']}."])
         self.state.update_record(item_id, status="completed", error=None, auto_retry=False, speed_bps=0, eta_seconds=0)
+        self._scan_hardware(item_id)
         self._drop_from_queue(item_id)
         self._after_terminal()
 
-    def _apply_verification(self, item_id: str, result: dict) -> None:
-        outcome = self._verify_outcome(item_id, result)
+    def _scan_hardware(self, item_id: str) -> None:
+        """Read the GGUF header of a finished model (first megabyte only) for its quant and size."""
+        from app.hardware import scan_local
+        from app.planner import is_model
+
+        item = self._item(item_id)
+        if item is None or not is_model(item):
+            return
+        try:
+            found = scan_local(item, self.state.base_dir)
+        except Exception:  # noqa: BLE001 - a header read never fails a download
+            found = None
+        if found:
+            self.state.update_record(item_id, hardware=found)
+
+    def _apply_verification(self, item_id: str, result: dict, second: dict | None = None) -> None:
+        outcome = self._verify_outcome(item_id, result, second)
         if outcome == "retry":
             return
         if outcome == "failed":
             self._after_terminal()
             return
+        self._complete_unless_blocked(item_id)
+
+    def _complete_unless_blocked(self, item_id: str) -> None:
+        """Mark completed, unless the policy blocks a dangerous pickle that the scan found."""
+        record = self.state.snapshot()["items"].get(item_id) or {}
+        policy = get_policy(self.state.settings())
+        if record.get("pickle_scan") == "dangerous" and policy.get("block_pickle") and item_id not in set(policy.get("allow_ids") or []):
+            detail = "The pickle scan found code that runs on load, and the policy blocks dangerous pickle files, so this download was not marked complete."
+            self.state.update_record(item_id, status="failed", error=detail, policy_blocked="pickle", auto_retry=False, speed_bps=0)
+            self._append_logs(item_id, [detail])
+            self._notify_failed(item_id, detail, "policy_pickle")
+            self._after_terminal()
+            return
         self._mark_completed(item_id)
+
+    def _notify_failed(self, item_id: str, detail: str, reason: str) -> None:
+        item = self._item(item_id)
+        self._notify("item_failed", {"item_id": item_id, "name": (item or {}).get("name") or item_id, "error": detail, "reason": reason})
 
     def _capture_revision(self, item_id: str, item: dict) -> None:
         self._record_revision(item_id, self._lookup_revision(item, item_id))
@@ -858,8 +1058,12 @@ class QueueManager:
         fetch = self.checksum_fetch
         if fetch is None:
             from app.checksums import default_fetch as fetch  # noqa: PLC0415
+        base = self.state.base_dir
+        if not base or not Path(base).is_dir():
+            # A dropped share looks like missing files. Say so instead of calling them missing.
+            return {"error": "The archive folder could not be reached to check the files.", "local": True, "item": item}
         try:
-            return {"report": verify_item(item, self.state.base_dir, fetch, token, compute_local=True), "item": item}
+            return {"report": verify_item(item, base, fetch, token, compute_local=True), "item": item}
         except Exception as exc:  # noqa: BLE001
             return {"error": str(exc), "item": item}
 
@@ -921,21 +1125,80 @@ class QueueManager:
         """Return ok, retry, or failed. ok means the caller should mark the item completed."""
         return self._verify_outcome(item_id, self._check_checksums(item))
 
-    def _verify_outcome(self, item_id: str, result: dict) -> str:
+    def _verify_outcome(self, item_id: str, result: dict, second: dict | None = None) -> str:
         if result.get("error") is not None:
+            if result.get("local"):
+                return self._retry_check(item_id, "error", str(result["error"]), result.get("item"))
             self._append_logs(item_id, [f"Upstream checksum check skipped: {result['error']}"])
             self.state.update_record(item_id, checksum_status="unverified", checksum_error=result["error"])
             return "ok"
         report = result["report"]
         outcome = checksum_outcome(report)
-        if outcome["ok"]:
-            self.state.update_record(item_id, checksum_status=outcome["status"], checksum_error=None)
-            if outcome["status"] == "verified":
-                self._append_logs(item_id, ["Upstream checksum verified."])
-            else:
-                self._append_logs(item_id, ["No upstream checksum was available to compare."])
-            return "ok"
-        return self._handle_checksum_mismatch(item_id, outcome["mismatches"], result.get("item"))
+        if outcome["status"] == "mismatch":
+            return self._handle_checksum_mismatch(item_id, outcome["mismatches"], result.get("item"))
+        if outcome["status"] == "incomplete":
+            names = [str(row.get("path") or "") for row in outcome["missing"]]
+            shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+            detail = f"Files missing from the download: {shown}."
+            return self._retry_check(item_id, "incomplete", detail, result.get("item"))
+        second_status = str((second or {}).get("status") or "")
+        if disagrees(outcome["status"], second_status):
+            detail = "The second check (hf cache verify) disagrees with the checksum check: " + str((second or {}).get("detail") or "no detail")
+            return self._retry_check(item_id, "disagreement", detail, result.get("item"))
+        self.state.update_record(item_id, checksum_status=outcome["status"], checksum_error=None)
+        if outcome["status"] == "verified":
+            self._append_logs(item_id, ["Upstream checksum verified."])
+        else:
+            self._append_logs(item_id, ["No upstream checksum was available to compare."])
+        return "ok"
+
+    def _retry_check(self, item_id: str, kind: str, detail: str, item: dict | None = None, *, history: list | None = None) -> str:
+        """Queue the item again after a failed check, then fail it once the retries are used.
+
+        kind is the final checksum_status: mismatch, incomplete, disagreement or error.
+        Only a mismatch deletes files, and the caller does that before this runs.
+        """
+        settings = self.state.settings()
+        record = self.state.snapshot()["items"].get(item_id) or {}
+        used = int(record.get("checksum_retries") or 0)
+        limit = int(settings.get("checksum_max_retries") or 0)
+        extra = {"checksum_mismatch_history": history} if history is not None else {}
+        self._append_logs(item_id, [detail])
+        if used < limit:
+            attempt = used + 1
+            self.state.update_record(
+                item_id,
+                status="queued",
+                error=detail,
+                checksum_status="retrying",
+                checksum_retries=attempt,
+                checksum_error=detail,
+                auto_retry=False,
+                speed_bps=0,
+                eta_seconds=None,
+                **extra,
+            )
+            reason = RETRY_WORDS.get(kind, "a failed check")
+            self._append_logs(item_id, [f"Re-queued after {reason} ({attempt} of {limit})."])
+            queue = self.state.queue()
+            if item_id not in queue:
+                queue.append(item_id)
+                self.state.set_queue(queue)
+            return "retry"
+        self.state.update_record(
+            item_id,
+            status="failed",
+            error=detail,
+            checksum_status=kind,
+            checksum_retries=used,
+            checksum_error=detail,
+            auto_retry=False,
+            speed_bps=0,
+            **extra,
+        )
+        self._append_logs(item_id, ["Completion was blocked because the files did not pass the check."])
+        self._notify_failed(item_id, detail, "checksum_" + kind)
+        return "failed"
 
     def _remove_bad_files(self, item_id: str, item: dict | None, mismatches: list[dict]) -> None:
         """Delete files that failed the check so the retry downloads them again instead of keeping them."""
@@ -969,8 +1232,6 @@ class QueueManager:
     def _handle_checksum_mismatch(self, item_id: str, mismatches: list[dict], item: dict | None = None) -> str:
         settings = self.state.settings()
         record = self.state.snapshot()["items"].get(item_id) or {}
-        used = int(record.get("checksum_retries") or 0)
-        limit = int(settings.get("checksum_max_retries") or 0)
         history = list(record.get("checksum_mismatch_history") or [])
         parts = []
         stamp = datetime.now(UTC).replace(microsecond=0).isoformat()
@@ -981,50 +1242,9 @@ class QueueManager:
             parts.append(f"{path}: expected {expected} actual {actual}")
             history.append({"path": path, "expected": expected, "actual": actual, "at": stamp})
         detail = "Checksum mismatch: " + "; ".join(parts)
-        self._append_logs(item_id, [detail])
-        if used < limit:
-            attempt = used + 1
+        if int(record.get("checksum_retries") or 0) < int(settings.get("checksum_max_retries") or 0):
             self._remove_bad_files(item_id, item, mismatches)
-            self.state.update_record(
-                item_id,
-                status="queued",
-                error=detail,
-                checksum_status="retrying",
-                checksum_retries=attempt,
-                checksum_mismatch_history=history,
-                checksum_error=detail,
-                auto_retry=False,
-                speed_bps=0,
-                eta_seconds=None,
-            )
-            self._append_logs(item_id, [f"Re-queued after checksum mismatch ({attempt} of {limit})."])
-            queue = self.state.queue()
-            if item_id not in queue:
-                queue.append(item_id)
-                self.state.set_queue(queue)
-            return "retry"
-        self.state.update_record(
-            item_id,
-            status="failed",
-            error=detail,
-            checksum_status="mismatch",
-            checksum_retries=used,
-            checksum_mismatch_history=history,
-            checksum_error=detail,
-            auto_retry=False,
-            speed_bps=0,
-        )
-        item = self._item(item_id)
-        self._notify(
-            "item_failed",
-            {
-                "item_id": item_id,
-                "name": (item or {}).get("name") or item_id,
-                "error": detail,
-                "reason": "checksum_mismatch",
-            },
-        )
-        return "failed"
+        return self._retry_check(item_id, "mismatch", detail, item, history=history)
 
     def _has_active_work(self) -> bool:
         if self._handles:
@@ -1045,6 +1265,11 @@ class QueueManager:
             return
         self._drain_announced = True
         self._notify("queue_completed", {"message": "Queue completed. All items finished."})
+        for hook in list(self.drain_hooks):
+            try:
+                hook()
+            except Exception:
+                logger.exception("queue drain hook failed")
 
     def _notify(self, event: str, detail: dict) -> None:
         try:

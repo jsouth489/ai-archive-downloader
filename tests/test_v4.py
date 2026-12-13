@@ -12,7 +12,7 @@ from app.main import ROOT, create_app
 from app.manifest import export_manifest, verify_manifest
 from app.notifications import desktop_argv, shutdown_argv
 from app.revisions import resolve_local_revision
-from tests.conftest import AUTH, make_config
+from tests.conftest import AUTH, git_args, make_config
 from tests.hub import Hub
 
 STUB = b"offline-ai-archive\n"
@@ -201,7 +201,7 @@ def test_git_checkout_and_docker_digest_stay_single_process(tmp_path):
     assert handle.poll().finished is False
     assert handle.poll().finished is True
     assert runner.calls[0]["argv"][:2] == ["git", "clone"]
-    assert runner.calls[1]["argv"][:3] == ["git", "-C", spec.dest]
+    assert git_args(runner.calls[1]["argv"])[:3] == ["git", "-C", spec.dest]
     assert runner.calls[1]["argv"][-1] == PIN
     image = DownloadSpec(item_id="d", method="docker", dest="/tmp/img.tar", is_file=True, label="img", docker_image="org/name:latest", revision="sha256:" + BAD)
     assert docker_pull_ref(image) == "org/name@sha256:" + BAD
@@ -219,7 +219,7 @@ def test_manifest_export_and_offline_verify(tmp_path, clock, disk, monkeypatch):
         exported = client.post("/api/manifest/export")
         assert exported.status_code == 200
         body = exported.json()
-        assert body["format"] == "offline-ai-archive-manifest-v4"
+        assert body["format"] == "offline-ai-archive-manifest-v5"
         assert body["offline"] is True
         assert any(row["id"] == item["id"] and row["pinned_revision"] == PIN for row in body["items"])
         listed = next(row for row in body["items"] if row["id"] == item["id"])
@@ -379,8 +379,8 @@ def test_readme_matches_catalog_count_and_assets_are_versioned():
     assert "Batch Import" in readme
     assert "\u2014" not in readme and "\u2013" not in readme
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert "styles.css?v=10" in html
-    assert "app.js?v=10" in html
+    assert "styles.css?v=12" in html
+    assert "app.js?v=12" in html
     assert "?v=8" not in html
     assert "?v=7" not in html
     assert "?v=6" not in html
@@ -392,7 +392,7 @@ def test_readme_matches_catalog_count_and_assets_are_versioned():
 
 
 def test_static_cache_is_not_stored(client):
-    response = client.get("/static/app.js?v=10")
+    response = client.get("/static/app.js?v=12")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
 

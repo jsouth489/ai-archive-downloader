@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
 
-from app.api import ManualIn, _open_path, _require_item
+from app.api import CaptureIn, ItemMetaIn, ManualIn, UrlOverrideIn, _open_path, _require_item
 from app.commands import display_command
 from app.paths import join_path
+from app.toolchain import CaptureError, capture, url_override_problem
 from app.util import license_group
+
+CAPTURE_KEYS = ("captured_relpath", "captured_sha256", "captured_bytes", "captured_files", "url_override")
 
 
 def register(app: FastAPI) -> None:
@@ -33,6 +36,25 @@ def register(app: FastAPI) -> None:
         ok, detail = _open_path(info["path"])
         return {"ok": ok, "path": info["path"], "detail": detail}
 
+    @app.patch("/api/items/{item_id}/meta")
+    def item_meta(item_id: str, body: ItemMetaIn):
+        from app.item_meta import MetaError, clean_note, clean_tags
+
+        _require_item(app, item_id)
+        fields = {}
+        try:
+            if body.note is not None:
+                fields["user_note"] = clean_note(body.note) or None
+            if body.tags is not None:
+                fields["user_tags"] = clean_tags(body.tags) or None
+        except MetaError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if fields:
+            app.state.state.update_record(item_id, **fields)
+            app.state.state.save()
+        record = app.state.state.record(item_id)
+        return {"id": item_id, "user_note": record.get("user_note") or "", "user_tags": list(record.get("user_tags") or [])}
+
     @app.get("/api/items/{item_id}/logs")
     def logs(item_id: str):
         _require_item(app, item_id)
@@ -40,13 +62,40 @@ def register(app: FastAPI) -> None:
 
     @app.get("/api/manual")
     def manual():
-        checks = app.state.state.snapshot()["manual_checks"]
+        snapshot = app.state.state.snapshot()
+        checks = snapshot["manual_checks"]
+        records = snapshot["items"]
         rows = []
         for item in app.state.catalog.items.values():
             if item.get("method") != "manual":
                 continue
-            rows.append({**item, "checked": bool(checks.get(item["id"])), "license_group": license_group(item["license"])})
+            record = records.get(item["id"]) or {}
+            capture_fields = {key: record.get(key) for key in CAPTURE_KEYS if record.get(key) is not None}
+            rows.append({**item, **capture_fields, "checked": bool(checks.get(item["id"])), "license_group": license_group(item["license"])})
         return {"items": rows}
+
+    @app.post("/api/items/{item_id}/capture")
+    def capture_item(item_id: str, body: CaptureIn):
+        item = _require_item(app, item_id)
+        try:
+            fields = capture(item, body.path, app.state.state.base_dir)
+        except CaptureError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        app.state.state.update_record(item_id, **fields)
+        app.state.state.save()
+        return {"ok": True, **fields}
+
+    @app.post("/api/items/{item_id}/url-override")
+    def set_url_override(item_id: str, body: UrlOverrideIn):
+        item = _require_item(app, item_id)
+        if item.get("method") != "manual":
+            raise HTTPException(400, "Only manual installs take a saved download address.")
+        problem = url_override_problem(body.url)
+        if problem:
+            raise HTTPException(400, problem)
+        app.state.state.update_record(item_id, url_override=(body.url or "").strip() or None)
+        app.state.state.save()
+        return {"ok": True, "url_override": (body.url or "").strip() or None}
 
     @app.post("/api/manual/{item_id}")
     def set_manual(item_id: str, body: ManualIn):

@@ -26,12 +26,16 @@ from app.editions import load_plugins
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
 from app.notifications import NotificationCenter
+from app.parity import Parity
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
 from app.runtimes import Runtimes
+from app.scrub import Scrubber
 from app.search_index import SearchIndex
 from app.second_opinion import run_second_opinion
+from app.secretbox import CIVITAI_TOKEN_FILE, TokenVault
 from app.security import LocalGuard, build_allowed_hosts, new_api_token
+from app.self_update import SelfUpdate
 from app.state import StateStore
 from app.team import TeamService
 from app.update_watch import UpdateWatch
@@ -41,7 +45,8 @@ from app.util import read_json
 def create_app(config: AppConfig | None = None) -> FastAPI:
     config = config or AppConfig.from_env()
     catalog = Catalog.load(effective_catalog_path(config.catalog_path, config.data_dir))
-    tokens = TokenStore()
+    tokens = TokenStore(TokenVault(config.data_dir))
+    civitai_tokens = TokenStore(TokenVault(config.data_dir, filename=CIVITAI_TOKEN_FILE))
     started = [item["id"] for item in catalog.items.values() if item.get("started")]
     state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen)
     if config.settings:
@@ -84,6 +89,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         queue.notifications,
         config.data_dir,
     )
+    scrubber = Scrubber(state, lambda: catalog.all_items(custom.items()), queue.notifications, config.data_dir)
     agent = AgentAccess(config.data_dir, local_url(config.host, config.port), state.settings)
     updater = config.updater or CatalogUpdater(fetch=config.update_fetch)
     update_watch = UpdateWatch(
@@ -93,7 +99,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         queue.notifications,
         config.data_dir,
     )
-    meta = MetadataService(config.hf_api_base, config.github_api_base, tokens.get, config.metadata_client)
+    queue.civitai_token_getter = civitai_tokens.get
+    meta = MetadataService(config.hf_api_base, config.github_api_base, tokens.get, config.metadata_client, civitai_token_getter=civitai_tokens.get)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -101,13 +108,17 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         if config.autostart:
             queue.start_background()
             drift.start_background()
+            scrubber.start_background()
             update_watch.start_background()
+            app.state.autosync.start_background()
         if config.open_browser:
             url = f"http://{config.host}:{config.port}"
             threading.Timer(0.8, lambda: webbrowser.open(url)).start()
         yield
         drift.shutdown()
+        scrubber.shutdown()
         update_watch.shutdown()
+        app.state.autosync.shutdown()
         agent.close()
         queue.shutdown()
 
@@ -123,6 +134,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.api_token = api_token
     app.state.catalog = catalog
     app.state.tokens = tokens
+    app.state.civitai_tokens = civitai_tokens
     app.state.state = state
     app.state.custom = custom
     app.state.queue = queue
@@ -137,6 +149,9 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.hf_whoami = config.hf_whoami
     app.state.meta = meta
     app.state.drift = drift
+    app.state.scrub = scrubber
+    app.state.app_update = SelfUpdate(config.data_dir, lambda: state.settings().get("app_update_repo", ""), fetch=config.latest_fetch)
+    app.state.parity = Parity(lambda: state.base_dir, lambda: state.settings().get("parity_percent", 0), queue._has_active_work)
     app.state.agent = agent
     app.state.runtimes = Runtimes(config.data_dir, lambda: state.base_dir, state.settings)
     app.state.team = TeamService(config.data_dir, settings=state.settings)

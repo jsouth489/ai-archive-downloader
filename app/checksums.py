@@ -11,6 +11,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 from app.paths import join_path
+from app.util import hf_api_root
 
 HF_HOSTS = frozenset({"huggingface.co", "hf.co"})
 MAX_TREE_PAGES = 200
@@ -28,8 +29,40 @@ def _next_link(header: str | None) -> str | None:
     return match.group(1) if match else None
 
 
+_GHCR_MANIFEST = re.compile(r"^https://ghcr\.io/v2/([a-z0-9][a-z0-9._/-]*)/manifests/([A-Za-z0-9_][A-Za-z0-9._-]{0,127})$")
+MANIFEST_ACCEPT = ", ".join((
+    "application/vnd.oci.image.index.v1+json",
+    "application/vnd.docker.distribution.manifest.list.v2+json",
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.docker.distribution.manifest.v2+json",
+))
+
+
+def ghcr_manifest_digest(url: str) -> dict:
+    """The digest GHCR reports for a tag, read from the Docker-Content-Digest header.
+
+    Public images need an anonymous pull token first. Nothing here talks to Docker Hub.
+    """
+    match = _GHCR_MANIFEST.match(url)
+    if not match:
+        return {}
+    name = match.group(1)
+    token_url = f"https://ghcr.io/token?scope=repository:{quote(name, safe='/')}:pull"
+    with urlopen(Request(token_url, headers={"User-Agent": "offline-ai-archive/1.0"}), timeout=30) as response:  # noqa: S310
+        token = json.loads(response.read(MAX_TEXT_BYTES).decode("utf-8", errors="replace")).get("token") or ""
+    headers = {"User-Agent": "offline-ai-archive/1.0", "Accept": MANIFEST_ACCEPT}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = Request(url, headers=headers, method="HEAD")  # noqa: S310
+    with urlopen(request, timeout=30) as response:  # noqa: S310
+        digest = response.headers.get("Docker-Content-Digest") or ""
+    return {"digest": digest} if digest.startswith("sha256:") else {}
+
+
 def default_fetch(url: str, token: str | None = None):
     """GET JSON. A Hugging Face file listing is followed through every page."""
+    if url.startswith("https://ghcr.io/v2/"):
+        return ghcr_manifest_digest(url)
     rows: list = []
     pages = 0
     while url:
@@ -72,6 +105,14 @@ def upstream_files(item: dict, fetch, token: str | None = None) -> list[dict]:
     method = item.get("method") or ""
     if method.startswith("hf") and "/" in (item.get("src") or "") and not str(item.get("src")).startswith("http"):
         return _hf_files(item, fetch, token)
+    if item.get("source") == "civitai":
+        from app.sources import civitai
+
+        return civitai.upstream_files(item)
+    if method in {"modelscope", "ollama"}:
+        from app.sources import modelscope, ollama
+
+        return (modelscope if method == "modelscope" else ollama).upstream_files(item, fetch)
     url = item.get("download_url") or ""
     if "github.com/" in url and "/releases/download/" in url:
         return _github_asset(item, fetch)
@@ -102,10 +143,11 @@ def _kiwix_file(item: dict, url: str, fetch) -> list[dict]:
 def _hf_files(item: dict, fetch, token: str | None) -> list[dict]:
     repo = item["src"]
     ref = quote(tree_ref(item), safe="")
-    tree = fetch(f"https://huggingface.co/api/models/{repo}/tree/{ref}?recursive=1", token)
+    tree = fetch(f"https://huggingface.co/api/{hf_api_root(item)}/{repo}/tree/{ref}?recursive=1", token)
     if not isinstance(tree, list):
         return []
     patterns = list(item.get("include") or [])
+    skipped = list(item.get("exclude") or [])
     rows = []
     for entry in tree:
         if not isinstance(entry, dict) or entry.get("type") == "directory":
@@ -115,6 +157,8 @@ def _hf_files(item: dict, fetch, token: str | None) -> list[dict]:
             continue
         if patterns and not any(fnmatch(path, pattern) or fnmatch(Path(path).name, pattern) for pattern in patterns):
             continue
+        if skipped and any(fnmatch(path, pattern) or fnmatch(Path(path).name, pattern) for pattern in skipped):
+            continue  # the download leaves these out, so they are not owed
         lfs = entry.get("lfs") or {}
         sha = lfs.get("sha256") or ""
         oid = lfs.get("oid") or entry.get("oid") or ""
@@ -271,16 +315,28 @@ def verify_item(item: dict, base_dir: str, fetch, token: str | None = None, comp
             "local_sha256": local,
             "status": "local_only" if local else "unknown",
         })
-    return {"id": item.get("id"), "name": item.get("name"), "files": rows}
+    report = {"id": item.get("id"), "name": item.get("name"), "files": rows}
+    report["outcome"] = checksum_outcome(report)["status"]
+    return report
 
 
 def checksum_outcome(report: dict) -> dict:
-    """Classify a verify_item report. Only an upstream digest that disagrees fails."""
+    """Classify a verify_item report.
+
+    A digest that disagrees fails the item. So does a selected file that upstream lists with
+    a digest but that is not on disk: a partial snapshot must not pass because one file matched.
+    Files that only have a git blob id (small non-LFS files) never fail the item by themselves,
+    and a source that publishes no digests at all still completes as unverified.
+    """
     files = list((report or {}).get("files") or [])
     mismatches = [row for row in files if row.get("status") == "mismatch"]
+    missing = [row for row in files if row.get("status") == "source_ready"]
     matches = [row for row in files if row.get("status") == "match"]
     if mismatches:
         status = "mismatch"
+        ok = False
+    elif missing:
+        status = "incomplete"
         ok = False
     elif matches:
         status = "verified"
@@ -288,7 +344,7 @@ def checksum_outcome(report: dict) -> dict:
     else:
         status = "unverified"
         ok = True
-    return {"ok": ok, "status": status, "mismatches": mismatches, "matches": matches}
+    return {"ok": ok, "status": status, "mismatches": mismatches, "missing": missing, "matches": matches}
 
 
 class ChecksumCache:

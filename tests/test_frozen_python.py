@@ -39,8 +39,11 @@ def test_pip_downloads_never_run_the_packaged_app(monkeypatch):
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", r"C:\App\OfflineAIArchive.exe")
     monkeypatch.setattr("app.util.shutil.which", lambda name: "/opt/py/python3" if name == "python3" else None)
-    spec = type("Spec", (), {"packages": ["numpy"], "dest": "wheels"})()
-    assert downloaders.pip_argv(spec) == ["/opt/py/python3", "-m", "pip", "download", "numpy", "-d", "wheels"]
+    spec = type("Spec", (), {"packages": ["numpy"], "dest": "wheels", "wheel_python": "3.12", "wheel_platform": "win_amd64"})()
+    argv = downloaders.pip_argv(spec)
+    assert argv[:4] == ["/opt/py/python3", "-m", "pip", "download"]
+    assert argv[-3:] == ["numpy", "-d", "wheels"]
+    assert "--platform" in argv and "--only-binary=:all:" in argv
 
 
 def test_hf_install_plan_without_python_needs_action(monkeypatch):

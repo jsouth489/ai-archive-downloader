@@ -89,3 +89,12 @@ def app(tmp_path, clock, disk):
 def client(app):
     with TestClient(app, headers=AUTH) as test_client:
         yield test_client
+
+
+def git_args(argv: list[str]) -> list[str]:
+    """argv without the Windows-only "-c core.longpaths=true", so git tests read the same on every OS."""
+    out = list(argv)
+    for index in range(len(out) - 1):
+        if out[index] == "-c" and out[index + 1] == "core.longpaths=true":
+            return out[:index] + out[index + 2 :]
+    return out

@@ -158,3 +158,12 @@ def _wait(client):
             return status
         time.sleep(0.02)
     raise AssertionError("job did not finish")
+
+
+def test_drill_does_not_pass_a_mirror_signed_by_another_key(tmp_path, monkeypatch):
+    import app.restore as restore_module
+
+    data, base, mirror = _mirrored(tmp_path)
+    monkeypatch.setattr(restore_module, "verify_signature", lambda *_args, **_kw: {"status": "valid_untrusted", "message": "signed by a shipped key"})
+    report = drill(str(base), str(mirror), data)
+    assert not report["ok"]

@@ -76,7 +76,10 @@ def filter_items(
     section: str | None = None,
     q: str | None = None,
     uncensored: str | None = None,
+    tag: str | None = None,
 ) -> list[dict]:
+    from app.item_meta import has_tag, record_blob
+
     query = (q or "").strip().lower()
     selected = []
     for item in items:
@@ -104,7 +107,9 @@ def filter_items(
         current = item_status(item, records.get(item["id"]))
         if status and status not in {"all", ""} and current != status:
             continue
-        if query and query not in search_blob(item):
+        if query and query not in search_blob(item) and query not in record_blob(records.get(item["id"])):
+            continue
+        if tag and tag not in {"all", ""} and not has_tag(item, records.get(item["id"]), tag):
             continue
         selected.append(item)
     return selected

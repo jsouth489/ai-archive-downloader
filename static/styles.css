@@ -1,60 +1,38 @@
-/* Offline AI Archive, version 9 styles. System fonts only, no downloads, so the app works offline. */
+/* Offline AI Archive styles. System fonts only, no downloads, so the app works offline. */
 
+/* Dark navy with teal, cyan and blue accents. One scheme in every system theme. */
 :root {
-  color-scheme: light;
-  --bg: #f5f6f4;
-  --panel: #ffffff;
-  --panel-2: #eef1ee;
-  --field: #ffffff;
-  --line: #d3dad4;
-  --line-strong: #a9b5ac;
-  --text: #17211c;
-  --muted: #56645b;
-  --accent: #1f6f50;
-  --accent-ink: #ffffff;
-  --accent-soft: #e3f1ea;
-  --ok: #1d6b3f;
-  --ok-soft: #e4f3e9;
-  --warn: #8a5300;
-  --warn-soft: #fdf0dc;
-  --bad: #a3271b;
-  --bad-soft: #fbe6e2;
-  --focus: #1b64d6;
-  --shadow: 0 1px 2px rgba(20, 30, 25, 0.06), 0 6px 20px rgba(20, 30, 25, 0.06);
-  --radius: 10px;
+  color-scheme: dark;
+  --bg: #0b132a;
+  --panel: #0f1a38;
+  --panel-2: #142245;
+  --field: #08101f;
+  --line: #1e2b4d;
+  --line-strong: #31436f;
+  --text: #e6edf6;
+  --muted: #a1abbd;
+  --accent: #1fd1a3;
+  --accent-ink: #04211a;
+  --accent-soft: #0f3340;
+  --accent-2: #38b6d8;
+  --accent-3: #5b8def;
+  --ok: #34d6a6;
+  --ok-soft: #0d3132;
+  --warn: #f3bb63;
+  --warn-soft: #3a2e17;
+  --bad: #f49a8c;
+  --bad-soft: #3b1d24;
+  --focus: #6aa3ff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(2, 6, 20, 0.45);
+  --radius: 12px;
   --s1: 4px;
   --s2: 8px;
   --s3: 16px;
   --s4: 24px;
   --s5: 32px;
   --nav-width: 232px;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 15px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #0f1412;
-    --panel: #172019;
-    --panel-2: #1f2a23;
-    --field: #0f1613;
-    --line: #2f3d34;
-    --line-strong: #4a5d50;
-    --text: #e6eee9;
-    --muted: #a0b0a6;
-    --accent: #5cc493;
-    --accent-ink: #08150e;
-    --accent-soft: #1b3428;
-    --ok: #7fd3a1;
-    --ok-soft: #173225;
-    --warn: #f0b867;
-    --warn-soft: #3a2c14;
-    --bad: #f19a8b;
-    --bad-soft: #3a1c18;
-    --focus: #7fb0ff;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
-  }
 }
 
 * { box-sizing: border-box; }
@@ -142,7 +120,7 @@ nav.tabs {
   background: var(--panel);
   border-right: 1px solid var(--line);
 }
-.brand { font-weight: 700; font-size: 1rem; margin: 0 0 var(--s1); padding: 0 var(--s2); }
+.brand { background: linear-gradient(90deg, var(--accent), var(--accent-2) 55%, var(--accent-3)); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; font-size: 1rem; margin: 0 0 var(--s1); padding: 0 var(--s2); }
 .nav-group { display: flex; flex-direction: column; gap: 2px; }
 .nav-label { margin: 0 0 var(--s1); padding: 0 var(--s2); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
 nav.tabs button {
@@ -212,6 +190,7 @@ main section { margin-bottom: var(--s5); }
 .filters-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .filters-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .filters-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.filters-7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .pack-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .searchbar { display: flex; gap: var(--s2); align-items: flex-end; margin-bottom: 12px; }
 .searchbar > * { flex: 1; }
@@ -242,6 +221,10 @@ main section { margin-bottom: var(--s5); }
 .badge.started, .badge.ok { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
 .badge.bad { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
 .badge.uncensored { color: var(--bad); border-color: var(--bad); background: transparent; font-weight: 600; }
+.user-meta { margin-top: 4px; font-size: 0.9em; }
+.user-meta textarea, .user-meta input { display: block; width: 100%; margin: 4px 0; }
+.user-meta .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.badge.tag { background: transparent; }
 .status-counts { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s2) 0; }
 .prereqs, .stats { display: flex; gap: var(--s2); flex-wrap: wrap; padding: var(--s1) 0 var(--s2); }
 .prereq-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -328,7 +311,7 @@ table.data tr:last-child td { border-bottom: 0; }
 .seg button { border: 0; border-radius: 0; }
 
 /* Modals and drawers. The folder browser sits above the setup guide. */
-.modal { position: fixed; inset: 0; background: rgba(10, 15, 12, 0.55); display: flex; align-items: center; justify-content: center; z-index: 20; padding: var(--s3); }
+.modal { position: fixed; inset: 0; background: rgba(4, 8, 22, 0.7); display: flex; align-items: center; justify-content: center; z-index: 20; padding: var(--s3); }
 .modal-card { width: min(720px, 100%); max-height: 90vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: var(--s4); box-shadow: var(--shadow); }
 #folder-modal { z-index: 30; }
 .drawer { position: fixed; top: var(--s3); right: var(--s3); bottom: var(--s3); width: min(480px, calc(100% - 2 * var(--s3))); overflow: auto; z-index: 25; margin: 0; }
@@ -375,7 +358,7 @@ table.data tr:last-child td { border-bottom: 0; }
   .nav-bottom { margin-top: 0; border-top: 0; padding-top: 0; }
   nav.tabs button { width: auto; white-space: nowrap; }
   .content { padding: 0 var(--s3) var(--s5); }
-  .grid-2, .grid-3, .grid-4, .filters, .filters-3, .filters-4, .filters-5, .pack-grid, .item-row, .queue-row, .cards-2, .cards { grid-template-columns: 1fr; }
+  .grid-2, .grid-3, .grid-4, .filters, .filters-3, .filters-4, .filters-5, .filters-7, .pack-grid, .item-row, .queue-row, .cards-2, .cards { grid-template-columns: 1fr; }
   .top { flex-direction: column; align-items: stretch; }
   .searchbar { flex-direction: column; align-items: stretch; }
 }
@@ -383,3 +366,6 @@ table.data tr:last-child td { border-bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.schedule-days { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.schedule-days legend { font-size: 0.85em; padding: 0 4px; }

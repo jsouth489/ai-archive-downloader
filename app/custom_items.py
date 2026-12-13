@@ -143,11 +143,13 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
     if include and all(known.get(path, 0) > 0 for path in include):
         size_bytes = sum(known[path] for path in include)
         gb = size_bytes / 1_000_000_000
-        method = "hf_files"
-    elif snapshot and method in {"hf_snapshot", "hf_files"} and not include:
+        if method in {"hf_snapshot", "hf_files"}:
+            method = "hf_files"
+    elif snapshot and method in {"hf_snapshot", "hf_files", "modelscope", "ollama"} and not include:
         size_bytes = snapshot
         gb = snapshot / 1_000_000_000
-        method = "hf_snapshot"
+        if method in {"hf_snapshot", "hf_files"}:
+            method = "hf_snapshot"
     else:
         gb = float(payload.get("gb") or 0)
         size_bytes = int(round(gb * 1_000_000_000))
@@ -156,7 +158,8 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
         leaf_source = f"{leaf_source}-{Path(include[0]).stem}"
     leaf = sanitize_segment(str(leaf_source), "custom-model")
     if method == "http":
-        filename = sanitize_segment(Path(str(payload.get("download_url") or src)).name or "download.bin", "download.bin")
+        named = payload.get("file_name") or Path(str(payload.get("download_url") or src).split("?")[0]).name
+        filename = sanitize_segment(str(named) or "download.bin", "download.bin")
         relpath = f"{suite_dir}/custom/{leaf}/{filename}"
     else:
         relpath = f"{suite_dir}/custom/{leaf}"
@@ -194,6 +197,9 @@ def build_custom_item(payload: dict, suite_dir: str) -> dict:
         "pack_id": payload.get("pack_id"),
         "page_url": payload.get("page_url"),
         "known_files": files[:2000],
+        **_repo_type_field(payload, method),
+        **_hardware_field(payload),
+        **_source_field(payload, method),
         "created_at": payload.get("created_at") or now,
         "updated_at": now,
     }
@@ -204,9 +210,12 @@ def batch_identity(parsed) -> tuple[str, str, list[str]]:
     if parsed.kind == "hf":
         include = [parsed.preferred_file] if parsed.preferred_file else []
         method = "hf_files" if include else "hf_snapshot"
-        return method, parsed.src, include
-    if parsed.kind == "git":
-        return "git", parsed.src, []
+        src = {"dataset": f"datasets/{parsed.src}", "space": f"spaces/{parsed.src}"}.get(parsed.repo_type, parsed.src)
+        return method, src, include
+    if parsed.kind == "civitai":
+        return "http", parsed.download_url or parsed.src, []
+    if parsed.kind in {"git", "modelscope", "ollama"}:
+        return parsed.kind, parsed.src, []
     return "http", parsed.download_url or parsed.src, []
 
 
@@ -269,11 +278,50 @@ def find_duplicate(items: list[dict], method: str, src: str, include: list[str])
     for item in items:
         if item.get("method") != method:
             continue
-        if (item.get("src") or "") != src:
+        item_src = item.get("src") or ""
+        if item.get("repo_type") in {"dataset", "space"}:
+            item_src = item["repo_type"] + "s/" + item_src
+        if item_src != src:
             continue
         if sorted(item.get("include") or []) == wanted:
             return item
     return None
+
+
+def _hardware_field(payload: dict) -> dict:
+    """Keep only the plain values of an inspect hardware block."""
+    raw = payload.get("hardware")
+    if not isinstance(raw, dict):
+        return {}
+    kept: dict = {}
+    for key in ("params_b", "vram_gb"):
+        value = raw.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value < 100000:
+            kept[key] = round(float(value), 2)
+    quant = str(raw.get("quant") or "")[:24]
+    if quant and all(ch.isalnum() or ch in "_-" for ch in quant):
+        kept["quant"] = quant
+    if not kept:
+        return {}
+    kept["source"] = str(raw.get("source") or "inspect")[:24]
+    return {"hardware": kept}
+
+
+def _source_field(payload: dict, method: str) -> dict:
+    """A Civitai file keeps its source and the SHA256 Civitai published for it."""
+    import re
+
+    if method != "http" or payload.get("source") != "civitai":
+        return {}
+    sha = str(payload.get("sha256") or "").lower()
+    return {"source": "civitai", **({"sha256": sha} if re.fullmatch(r"[a-f0-9]{64}", sha) else {})}
+
+
+def _repo_type_field(payload: dict, method: str) -> dict:
+    value = str(payload.get("repo_type") or "model")
+    if method in {"hf_snapshot", "hf_files"} and value in {"dataset", "space"}:
+        return {"repo_type": value}
+    return {}
 
 
 def _kind_for(method: str) -> str:
@@ -281,6 +329,8 @@ def _kind_for(method: str) -> str:
         return "hf"
     if method == "git":
         return "gh"
+    if method in {"modelscope", "ollama"}:
+        return method
     return "web"
 
 

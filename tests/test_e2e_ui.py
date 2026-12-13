@@ -389,8 +389,8 @@ def test_filters_tabs_and_modals(page):
     tab, _errors, _failed, ui = page
     script = tab.locator("script[src*='app.js']").get_attribute("src")
     style = tab.locator("link[href*='styles.css']").get_attribute("href")
-    assert script and "v=10" in script
-    assert style and "v=10" in style
+    assert script and "v=12" in script
+    assert style and "v=12" in style
 
     tab.get_by_test_id("tab-catalog").click()
     expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 274 of 274")
@@ -817,6 +817,9 @@ def test_v9_setup_guide_can_be_skipped(browser, tmp_path):
         expect(tab.get_by_test_id("wizard-next")).to_be_disabled()
         tab.keyboard.press("Escape")
         expect(tab.get_by_test_id("wizard")).to_be_hidden()
+        # The guide loads the starter packs when it opens. A reload while that request is
+        # still running cancels it, which the browser reports as a failed request.
+        tab.wait_for_load_state("networkidle")
         tab.reload()
         expect(tab.get_by_test_id("home-checklist")).to_be_visible(timeout=15000)
         expect(tab.get_by_test_id("check-folder")).to_have_attribute("data-done", "false")

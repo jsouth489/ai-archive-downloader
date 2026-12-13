@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
-from app.api import STATIC, _command_allowed
+from app.api import STATIC, OverlapDismissIn, _command_allowed
 from app.catalog import filter_items, item_status
 from app.categories import CATEGORIES, SECTIONS, is_uncensored
 from app.config import DEFAULT_BASE_DIR
@@ -71,6 +71,9 @@ def register(app: FastAPI) -> None:
             payload["settings"] = settings
         payload["prereqs"] = app.state.prereqs.check()
         payload["token_set"] = app.state.tokens.is_set()
+        payload["token_remembered"] = app.state.tokens.remembered()
+        payload["civitai_token_set"] = app.state.civitai_tokens.is_set()
+        payload["civitai_token_remembered"] = app.state.civitai_tokens.remembered()
         return payload
 
     @app.get("/api/items")
@@ -86,7 +89,13 @@ def register(app: FastAPI) -> None:
         q: str | None = None,
         risk: str | None = None,
         uncensored: str | None = None,
+        quant: str | None = None,
+        vram_max: float | None = None,
+        tag: str | None = None,
     ):
+        from app.hardware import describe
+        from app.hardware import matches as hardware_matches
+
         catalog = app.state.catalog
         custom_items = app.state.custom.items()
         records = app.state.state.snapshot()["items"]
@@ -104,12 +113,16 @@ def register(app: FastAPI) -> None:
             section=section,
             q=q,
             uncensored=uncensored,
+            tag=tag,
         )
         rows = []
         for item in selected:
             record = records.get(item["id"])
             labels = item_risk(item, record)
             if risk and not matches(labels, risk):
+                continue
+            hardware = describe(item, record)
+            if (quant or vram_max is not None) and not (hardware and hardware_matches(hardware, quant, vram_max)):
                 continue
             rows.append(
                 {
@@ -129,9 +142,42 @@ def register(app: FastAPI) -> None:
                     "risk": labels,
                     "tags": list(item.get("tags") or []),
                     "uncensored": is_uncensored(item),
+                    "hardware": hardware,
+                    "user_note": (record or {}).get("user_note") or "",
+                    "user_tags": list((record or {}).get("user_tags") or []),
                 }
             )
         return {"items": rows, "count": len(rows)}
+
+    @app.get("/api/overlap")
+    def overlap(include_related: bool = True):
+        from app.overlap import find_groups
+
+        merged = app.state.catalog.all_items(app.state.custom.items())
+        records = app.state.state.snapshot()["items"]
+        groups = find_groups(merged, records, app.state.state.overlap_dismissed())
+        if not include_related:
+            groups = [group for group in groups if group["kind"] != "related"]
+        return {
+            "groups": groups,
+            "count": len(groups),
+            "extra_gb": round(sum(group["extra_gb"] for group in groups), 2),
+            "dismissed": len(app.state.state.overlap_dismissed()),
+        }
+
+    @app.post("/api/overlap/dismiss")
+    def dismiss_overlap(body: OverlapDismissIn):
+        from app.overlap import pair_key
+
+        known = {item["id"] for item in app.state.catalog.all_items(app.state.custom.items())}
+        if body.a not in known or body.b not in known or body.a == body.b:
+            raise HTTPException(404, "Pick two rows from the catalog.")
+        key = pair_key(body.a, body.b)
+        current = [pair for pair in app.state.state.overlap_dismissed() if pair != key]
+        if not body.restore:
+            current.append(key)
+        app.state.state.set_overlap_dismissed(current)
+        return {"pair": key, "dismissed": not body.restore}
 
     @app.get("/api/reports/licenses.csv")
     def license_report(scope: str = "archive"):

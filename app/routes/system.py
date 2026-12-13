@@ -1,4 +1,4 @@
-"""Prerequisites, folder browsing, catalog updates and the Hugging Face token."""
+"""Prerequisites, folder browsing, catalog updates and the Hugging Face and Civitai tokens."""
 
 from __future__ import annotations
 
@@ -79,17 +79,38 @@ def register(app: FastAPI) -> None:
             added.append(item["id"])
         return {"added": added}
 
+    def token_store(provider: str):
+        if provider == "hf":
+            return app.state.tokens
+        if provider == "civitai":
+            return app.state.civitai_tokens
+        raise HTTPException(400, "Provider must be hf or civitai.")
+
     @app.post("/api/auth/token")
     def set_token(body: TokenIn):
-        app.state.tokens.set(body.token)
+        store = token_store(body.provider)
+        try:
+            store.set(body.token, remember=body.remember)
+        except OSError as exc:
+            store.set(body.token)
+            app.state.prereqs.invalidate()
+            raise HTTPException(500, f"The token is set for this session but could not be saved: {exc}") from exc
         app.state.prereqs.invalidate()
-        return {"token_set": app.state.tokens.is_set()}
+        return {"provider": body.provider, "token_set": store.is_set(), "remembered": store.remembered()}
 
     @app.delete("/api/auth/token")
-    def clear_token():
-        app.state.tokens.clear()
+    def clear_token(provider: str = "hf"):
+        token_store(provider).clear()
         app.state.prereqs.invalidate()
-        return {"token_set": False}
+        return {"provider": provider, "token_set": False, "remembered": False}
+
+    @app.get("/api/app/update")
+    def app_update_status():
+        return app.state.app_update.status()
+
+    @app.post("/api/app/update/check")
+    def app_update_check():
+        return app.state.app_update.check()
 
     @app.get("/api/prereqs")
     def prereqs():
@@ -107,7 +128,7 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/prereqs/install")
     def install_tool(body: InstallIn):
-        if body.tool not in {"hf", "git", "curl", "docker", "aria2"}:
+        if body.tool not in {"hf", "git", "git_lfs", "curl", "docker", "aria2", "par2"}:
             raise HTTPException(400, "Choose hf, git, curl, or docker.")
         job = app.state.installer.start(body.tool)
         return job

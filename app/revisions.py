@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from app.paths import join_path
+from app.util import hf_api_root
 
 _SHA = re.compile(r"^(?:sha256:)?[A-Fa-f0-9]{7,64}$")
 
@@ -66,10 +67,10 @@ def _hf_resolved(item: dict, fetch, token: str | None) -> dict:
     sha = ""
     if fetch is not None and item.get("src"):
         repo = item["src"]
-        info = _call(fetch, f"https://huggingface.co/api/models/{repo}/revision/{ref}", token)
+        info = _call(fetch, f"https://huggingface.co/api/{hf_api_root(item)}/{repo}/revision/{ref}", token)
         sha = _sha_from(info)
         if not sha and ref == "main":
-            info = _call(fetch, f"https://huggingface.co/api/models/{repo}", token)
+            info = _call(fetch, f"https://huggingface.co/api/{hf_api_root(item)}/{repo}", token)
             sha = _sha_from(info)
     if not sha and is_revision(pinned):
         sha = pinned
@@ -80,10 +81,10 @@ def _hf_upstream(item: dict, fetch, token: str | None) -> dict:
     repo = item.get("src") or ""
     if "/" not in repo or repo.startswith("http"):
         return {"sha": "", "source": "huggingface", "error": "No Hugging Face repo id on this item."}
-    info = _call(fetch, f"https://huggingface.co/api/models/{repo}", token)
+    info = _call(fetch, f"https://huggingface.co/api/{hf_api_root(item)}/{repo}", token)
     sha = _sha_from(info)
     if not sha:
-        info = _call(fetch, f"https://huggingface.co/api/models/{repo}/revision/main", token)
+        info = _call(fetch, f"https://huggingface.co/api/{hf_api_root(item)}/{repo}/revision/main", token)
         sha = _sha_from(info)
     if not sha:
         return {"sha": "", "source": "huggingface", "error": "Hugging Face did not return a commit SHA."}
@@ -154,7 +155,15 @@ def _docker_upstream(item: dict, fetch) -> dict:
     image = (item.get("docker_image") or "").split("@")[0]
     if not image:
         return {"sha": "", "source": "docker", "error": "No Docker image on this item."}
-    name, tag = _docker_name_tag(image)
+    host, name, tag = docker_registry_parts(image)
+    if host == "ghcr.io":
+        info = _call(fetch, f"https://ghcr.io/v2/{name}/manifests/{tag}", None)
+        digest = str(info.get("digest") or "") if isinstance(info, dict) else ""
+        if not digest:
+            return {"sha": "", "source": "docker", "error": "GitHub Container Registry did not return an image digest."}
+        return {"sha": digest, "source": "docker"}
+    if host != "docker.io":
+        return {"sha": "", "source": "docker", "error": f"Drift checks do not cover the {host} registry yet."}
     info = _call(fetch, f"https://hub.docker.com/v2/repositories/{name}/tags/{tag}", None)
     digest = ""
     if isinstance(info, dict):
@@ -168,17 +177,27 @@ def _docker_upstream(item: dict, fetch) -> dict:
     return {"sha": digest, "source": "docker"}
 
 
-def _docker_name_tag(image: str) -> tuple[str, str]:
-    body = image
-    if body.startswith("docker.io/"):
-        body = body[len("docker.io/") :]
+def docker_registry_parts(image: str) -> tuple[str, str, str]:
+    """Split an image reference into registry host, repository name and tag."""
+    body = image.split("@")[0]
+    host = "docker.io"
+    first = body.split("/", 1)[0]
+    if "/" in body and ("." in first or ":" in first or first == "localhost"):
+        host, body = first.lower(), body.split("/", 1)[1]
+        if host in {"index.docker.io", "registry-1.docker.io"}:
+            host = "docker.io"
     tag = "latest"
     last = body.split("/")[-1]
     if ":" in last:
         body, tag = body.rsplit(":", 1)
-    if "/" not in body:
+    if host == "docker.io" and "/" not in body:
         body = "library/" + body
-    return body, tag or "latest"
+    return host, body, tag or "latest"
+
+
+def _docker_name_tag(image: str) -> tuple[str, str]:
+    _host, name, tag = docker_registry_parts(image)
+    return name, tag
 
 
 def _call(fetch, url: str, token: str | None):

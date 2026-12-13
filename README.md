@@ -31,8 +31,15 @@ offline-ai-archive --no-browser       # start without a browser
 offline-ai-archive --port 9000
 offline-ai-archive mcp                # MCP server for AI agents, on stdin and stdout
 offline-ai-archive verify /path/to/archive
+offline-ai-archive sync --archive "<archive folder>"   # download everything queued, then exit
+offline-ai-archive smoke --archive "<archive folder>" --offline   # local checks before the air-gap drill
+offline-ai-archive tray               # start with a tray icon: Open, Pause queue, Quit
 offline-ai-archive --version
 ```
+
+The tray icon needs the optional `pystray` and `Pillow` packages. Without them, or with no display, `tray` starts the app the usual way. The Windows build starts in tray mode when you double-click it.
+
+**Settings, App version** shows the running version and checks the app's GitHub releases for a newer one. It only reports and links the release page. Nothing is downloaded or replaced, and the archive folder is not touched.
 
 Put `--data-dir` before a subcommand: `offline-ai-archive --data-dir D:\archive-data mcp`.
 
@@ -54,7 +61,7 @@ Install Python 3.11 or newer, then run `start.bat` or `start.ps1` on Windows, or
 
 ### Building the installers
 
-Pushing a tag such as `v6.0.0` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
+Pushing a tag such as `v7.0.0` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
 
 To build the Windows installer yourself:
 
@@ -62,7 +69,7 @@ To build the Windows installer yourself:
 python -m pip install --require-hashes -r requirements.lock
 python -m pip install pyinstaller
 python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
-iscc /DAppVersion=6.0.0 packaging\windows\installer.iss
+iscc /DAppVersion=7.0.0 packaging\windows\installer.iss
 ```
 
 To sign the Windows build, add the repository secrets `WINDOWS_CERT_PFX` (the `.pfx` file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. With both set, the workflow signs the app and the installer with signtool and a timestamp. Without them the builds are published unsigned. An EV certificate on a hardware token needs a cloud signing service instead.
@@ -70,7 +77,7 @@ To sign the Windows build, add the repository secrets `WINDOWS_CERT_PFX` (the `.
 ## Quick start
 
 1. Start the app. It opens on **Home**, and the first time it shows **Set up your archive**.
-2. **Choose a folder.** Pick the drive or folder where the archive will live, such as `D:\AI Archive` or `\\nas\share\AI Archive`. Nothing is written until you pick one. You can also set `AI_ARCHIVE_BASE` before starting.
+2. **Choose a folder.** Pick the drive or folder where the archive will live, such as `D:\AI Archive` or `\\nas\share\AI Archive`. Nothing is written until you pick one. You can also set `AI_ARCHIVE_BASE` before starting. If Windows asks for the share's user name and password, that prompt comes from Windows, not from the app. Deep folders past the old 260 character limit work on Windows, and direct downloads only appear under their final name once the share has confirmed the whole file.
 3. **Pick what to get.** Choose a starter set (a survival kit, chat and coding on a GPU, images and video, a security lab, a workstation or the full archive), or open **Plan a drive** to size a plan to your drive, your GPU memory and your RAM.
 4. **Download.** Start the downloads and watch them in **Queue**. Downloads resume after a restart or a dropped connection.
 5. **Verify and prove.** When they finish, open **Verify and prove** and export the archive manifest, the AI bill of materials and the attestations. They are signed, so the archive can be checked on any computer, even one with no network.
@@ -118,6 +125,7 @@ The sidebar groups the app the same way.
 **Backup and move:**
 
 - **Mirror to a second drive.** Copies every file in the signed manifest, skips matches, checks each copy and never deletes on the target.
+- **Repair files.** With the optional `par2` tool installed and a size set in Settings (0 is off, up to 30 percent), the app builds PAR2 repair data for a folder in `.parity/` beside it. A file the health check reports as changed can be rebuilt from it, and the damaged copy is kept until the rebuilt one matches its recorded hash. At 5 percent, a 10 TB archive needs about 500 GB more space.
 - **Restore.** A drill proves the mirror can stand in for the archive, then copies missing or damaged files back. A restore needs a manifest signed by this computer's key.
 - **Save space.** Finds identical files and hard-links them, checking each file again just before it changes.
 - **Transfer packs.** Splits the archive into signed, checksummed chunks for a USB drive or a one-way link, and rebuilds it on the far side.

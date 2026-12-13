@@ -41,6 +41,11 @@ def display_command(item: dict, base_dir: str) -> str:
     if method == "docker" and item.get("docker_image"):
         image = item["docker_image"]
         return header + f"\ndocker pull {image}\ndocker save -o {dest} {image}"
+    if method == "modelscope":
+        return header + f"\nmodelscope download --model {item['src']} --local_dir {dest}"
+    if method == "ollama":
+        pull = str(item["src"]).removeprefix("library/")
+        return header + f"\nollama pull {pull}\n# This app saves the blobs and manifest.json under {dest} without Ollama installed."
     if method == "manual":
         page = item.get("src") if str(item.get("src", "")).startswith("http") else "the vendor page in the catalog"
         return f"# Manual download. Open {page} and save the installer yourself."

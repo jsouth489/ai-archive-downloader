@@ -1,0 +1,112 @@
+"""P2-9: the offline smoke check runs only local checks and opens no socket."""
+
+import hashlib
+import io
+import json
+import socket
+import tarfile
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.cli import main
+from app.main import create_app
+from app.smoke import REPORT_NAME, run_smoke
+from app.wheels import write_lock
+from tests.conftest import AUTH, make_config
+
+DIGEST = "sha256:" + "b" * 64
+
+
+def _entry(base: Path, rel: str) -> dict:
+    data = (base / rel).read_bytes()
+    return {"path": rel, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+
+
+def _archive(base: Path, pointer: bool = False, docker_digest: str = DIGEST) -> Path:
+    (base / "01-llms" / "model").mkdir(parents=True)
+    (base / "01-llms" / "model" / "weights.gguf").write_bytes(b"weights")
+    repo = base / "05-tools" / "tool"
+    repo.mkdir(parents=True)
+    (repo / ".gitattributes").write_text("*.bin filter=lfs diff=lfs merge=lfs -text\n", encoding="utf-8")
+    body = b"version https://git-lfs.github.com/spec/v1\noid sha256:" + b"c" * 64 + b"\nsize 12\n" if pointer else b"real bytes"
+    (repo / "data.bin").write_bytes(body)
+    wheels = base / "06-python" / "wheels"
+    wheels.mkdir(parents=True)
+    (wheels / "demo-1.0-py3-none-any.whl").write_bytes(b"wheel")
+    write_lock(wheels, "3.12", "win_amd64")
+    tar_bytes = io.BytesIO()
+    with tarfile.open(fileobj=tar_bytes, mode="w") as archive:
+        info = tarfile.TarInfo("manifest.json")
+        payload = b"[]"
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+    (base / "07-images").mkdir()
+    (base / "07-images" / "app.tar").write_bytes(tar_bytes.getvalue())
+    (base / "08-installers").mkdir()
+    (base / "08-installers" / "setup.exe").write_bytes(b"installer")
+    items = [
+        {"id": "m", "method": "hf_snapshot", "status": "completed", "relpath": "01-llms/model", "files": [_entry(base, "01-llms/model/weights.gguf")]},
+        {"id": "g", "method": "git", "status": "completed", "relpath": "05-tools/tool", "files": [_entry(base, "05-tools/tool/data.bin")]},
+        {"id": "p", "method": "pip", "status": "completed", "relpath": "06-python/wheels", "files": [_entry(base, "06-python/wheels/demo-1.0-py3-none-any.whl")]},
+        {"id": "d", "method": "docker", "status": "completed", "relpath": "07-images/app.tar", "resolved_revision": docker_digest, "files": [_entry(base, "07-images/app.tar")]},
+        {"id": "i", "method": "manual", "status": "manual", "relpath": "08-installers/setup.exe", "files": [_entry(base, "08-installers/setup.exe")]},
+    ]
+    (base / "ARCHIVE-MANIFEST.json").write_text(json.dumps({"format": "offline-ai-archive-manifest-v5", "items": items}), encoding="utf-8")
+    return base
+
+
+@pytest.fixture
+def no_network(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("the smoke check opened a socket")
+
+    monkeypatch.setattr(socket, "socket", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+
+
+def test_a_good_archive_passes_without_the_network(tmp_path, no_network):
+    base = _archive(tmp_path / "nas")
+    result = run_smoke(str(base))
+    assert result["ok"], result
+    assert {check["name"]: check["checked"] for check in result["checks"]} == {
+        "manifest": 5, "lfs_pointers": 1, "wheel_locks": 1, "docker_tars": 1, "installers": 1,
+    }
+
+
+def test_an_lfs_pointer_fails(tmp_path, no_network):
+    result = run_smoke(str(_archive(tmp_path / "nas", pointer=True)))
+    lfs = next(check for check in result["checks"] if check["name"] == "lfs_pointers")
+    assert not result["ok"] and not lfs["ok"] and "data.bin" in lfs["problems"][0]
+
+
+def test_a_changed_wheel_and_a_missing_digest_fail(tmp_path, no_network):
+    base = _archive(tmp_path / "nas", docker_digest="")
+    (base / "06-python" / "wheels" / "demo-1.0-py3-none-any.whl").write_bytes(b"other")
+    result = run_smoke(str(base))
+    by_name = {check["name"]: check for check in result["checks"]}
+    assert not by_name["wheel_locks"]["ok"] and "does not match the lock" in by_name["wheel_locks"]["problems"][0]
+    assert not by_name["docker_tars"]["ok"] and "digest" in by_name["docker_tars"]["problems"][0]
+    assert not by_name["manifest"]["ok"]
+
+
+def test_cli_exit_codes_and_report(tmp_path, capsys, no_network):
+    base = _archive(tmp_path / "nas")
+    data = tmp_path / "appdata"
+    assert main(["--data-dir", str(data), "smoke", "--archive", str(base), "--offline", "--report"]) == 0
+    assert "Archive is consistent." in capsys.readouterr().out
+    assert json.loads((data / REPORT_NAME).read_text(encoding="utf-8"))["ok"] is True
+    assert not (base / REPORT_NAME).exists()
+    (base / "07-images" / "app.tar").write_bytes(b"")
+    assert main(["smoke", "--archive", str(base), "--offline"]) == 1
+    assert main(["smoke", "--archive", str(tmp_path / "missing"), "--offline"]) == 2
+
+
+def test_integrity_button_runs_the_same_check(tmp_path):
+    _archive(tmp_path / "nas")
+    app = create_app(make_config(tmp_path))
+    with TestClient(app, headers=AUTH) as client:
+        result = client.post("/api/manifest/smoke").json()
+    assert result["ok"] and len(result["checks"]) == 5
+    assert Path(app.state.config.data_dir, REPORT_NAME).is_file()

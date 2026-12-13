@@ -27,6 +27,7 @@ DEFAULT_SETTINGS = {
     "schedule_start_hour": 22,
     "schedule_end_hour": 7,
     "schedule_override": False,
+    "schedule_days": [0, 1, 2, 3, 4, 5, 6],  # weekday numbers, Monday is 0; empty means every day
     "max_retries": 5,
     "retry_base_seconds": 5.0,
     "retry_cap_seconds": 300.0,
@@ -49,6 +50,14 @@ DEFAULT_SETTINGS = {
     "lmstudio_models_dir": "",
     "catalog_feed_url": "",
     "team_session_hours": 12,
+    "scrub_interval_hours": 168,
+    "app_update_repo": "",  # owner/name of this app's GitHub repo, for the app update check
+    "parity_percent": 0,  # PAR2 repair data as a percent of each folder; 0 is off
+    "auto_export_manifest": False,
+    "mirror_interval_hours": 0,
+    "mirror_target": "",
+    "wheel_python": "3.12",
+    "wheel_platform": "win_amd64",
     "policy": {
         "block_license_kinds": [],
         "block_pickle": False,

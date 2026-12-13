@@ -116,6 +116,45 @@ def register(app: FastAPI) -> None:
     def drift_watch_status():
         return app.state.drift.status()
 
+    @app.get("/api/scrub/status")
+    def scrub_status():
+        return app.state.scrub.status()
+
+    @app.post("/api/scrub/run")
+    def scrub_run(max_files: int = 25):
+        return app.state.scrub.run_batch(max(1, min(int(max_files), 500)))
+
+    @app.get("/api/parity/status")
+    def parity_status(path: str = ""):
+        from app.parity import ParityError
+
+        try:
+            return app.state.parity.status(path)
+        except ParityError as exc:
+            raise HTTPException(exc.status, exc.message) from exc
+
+    @app.post("/api/parity/build")
+    def parity_build(body: HashIn):
+        from app.parity import ParityError
+
+        try:
+            return app.state.parity.build(body.path)
+        except ParityError as exc:
+            raise HTTPException(exc.status, exc.message) from exc
+        except OSError as exc:
+            raise HTTPException(400, f"Could not build repair files: {exc}") from exc
+
+    @app.post("/api/parity/repair")
+    def parity_repair(body: HashIn):
+        from app.parity import ParityError
+
+        try:
+            return app.state.parity.repair(body.path)
+        except ParityError as exc:
+            raise HTTPException(exc.status, exc.message) from exc
+        except OSError as exc:
+            raise HTTPException(400, f"Could not repair that file: {exc}") from exc
+
     @app.post("/api/drift-watch/run")
     def drift_watch_run():
         return app.state.drift.run_once()
@@ -155,25 +194,13 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/manifest/export")
     def manifest_export():
-        from app.manifest import export_manifest
-        from app.signing import SigningUnavailable, sign_archive
+        from app.autosync import export_and_sign
 
         items = app.state.catalog.all_items(app.state.custom.items())
-        records = app.state.state.snapshot()["items"]
         try:
-            from app.policy import get_policy, is_active, policy_manifest_entry
-
-            policy = get_policy(app.state.state.settings())
-            payload = export_manifest(app.state.state.base_dir, items, records, policy_manifest_entry(policy) if is_active(policy) else None)
+            return export_and_sign(app.state.state, items, app.state.config.data_dir)
         except OSError as exc:
             raise HTTPException(400, f"Could not write the archive manifest: {exc}") from exc
-        try:
-            signing = sign_archive(app.state.state.base_dir, app.state.config.data_dir)
-        except SigningUnavailable as exc:
-            signing = {"status": "unavailable", "message": str(exc)}
-        except OSError as exc:
-            signing = {"status": "error", "message": f"Could not sign the manifest: {exc}"}
-        return {**payload, "signing": signing}
 
     @app.get("/api/manifest/key")
     def manifest_key():
@@ -183,6 +210,15 @@ def register(app: FastAPI) -> None:
         if not found:
             raise HTTPException(404, "No signing key yet. Export a manifest to make one.")
         return found
+
+    @app.post("/api/manifest/smoke")
+    def manifest_smoke():
+        from app.smoke import run_smoke
+
+        try:
+            return run_smoke(app.state.state.base_dir, app.state.config.data_dir)
+        except FileNotFoundError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.post("/api/manifest/verify")
     def manifest_verify():

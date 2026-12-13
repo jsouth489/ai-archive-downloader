@@ -8,8 +8,10 @@ from fastapi import FastAPI, HTTPException
 
 from app.api import ApplyPresetIn, BaseDirIn, PresetIn, SettingsIn, _guard_command_settings, _imported_item_problem, _validate_settings
 from app.config import DEFAULT_SETTINGS
+from app.item_meta import MetaError, clean_note, clean_tags
 from app.policy import validate_policy
 from app.queue_manager import SpaceRequired
+from app.toolchain import url_override_problem
 from app.util import atomic_write_json, read_json
 
 
@@ -66,6 +68,7 @@ def register(app: FastAPI) -> None:
             "queue": state["queue"],
             "manual_checks": state["manual_checks"],
             "presets": state["presets"],
+            "overlap_dismissed": state.get("overlap_dismissed") or [],
             "custom_items": {
                 "items": app.state.custom.items(),
                 "packs": app.state.custom.packs(),
@@ -99,6 +102,20 @@ def register(app: FastAPI) -> None:
                 for key in ("status", "bytes_done", "bytes_total", "error", "attempts", "on_nas", "auto_retry"):
                     if key in record:
                         current[key] = record[key]
+                for key in ("captured_relpath", "captured_sha256", "captured_bytes", "captured_files"):
+                    if key in record:
+                        current[key] = record[key]
+                try:
+                    if "user_note" in record:
+                        current["user_note"] = clean_note(record["user_note"]) or None
+                    if "user_tags" in record:
+                        current["user_tags"] = clean_tags(record["user_tags"]) or None
+                except MetaError:
+                    pass  # a bad note or tag list in an old file is skipped, the rest still imports
+                if "url_override" in record and not url_override_problem(record["url_override"]):
+                    current["url_override"] = record["url_override"] or None
+        if isinstance(payload.get("overlap_dismissed"), list):
+            state.set_overlap_dismissed(state.overlap_dismissed() + payload["overlap_dismissed"])
         custom_payload = payload.get("custom_items")
         rejected: list[dict] = []
         if isinstance(custom_payload, dict):
