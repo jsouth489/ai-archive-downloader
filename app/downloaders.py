@@ -734,7 +734,10 @@ class GitCheckoutHandle(Handle):
 
 
 class DockerHandle(Handle):
-    """docker pull, then docker save, using the injected runner. One stream, then one save."""
+    """docker pull, record the image digest, then docker save to a .partial file and rename it.
+
+    A save that is killed part way leaves the earlier good tar at the final name untouched.
+    """
 
     def __init__(self, spec: DownloadSpec, runner, env: dict):
         self.spec = spec
@@ -743,6 +746,8 @@ class DockerHandle(Handle):
         self.control = Control()
         self.phase = "pull"
         self.ref = docker_pull_ref(spec)
+        self.digest = ""
+        self.partial = str(spec.dest) + ".partial"
         self.logs = [f"docker pull {self.ref}"]
         self.proc = runner.start(["docker", "pull", safe_arg(self.ref, "image reference")], env)
 
@@ -762,19 +767,50 @@ class DockerHandle(Handle):
             return Progress(paused=True, logs=logs, bytes_total=self.spec.bytes_total or None)
         if self.proc.running():
             return Progress(bytes_total=self.spec.bytes_total or None, logs=logs)
-        if self.proc.returncode() != 0:
+        if self.proc.returncode() != 0 and self.phase != "inspect":
             error = "\n".join(logs[-8:]) or "docker failed"
             return Progress(failed=True, transient=is_transient_error(error), error=error, logs=logs)
         if self.phase == "pull":
+            self.phase = "inspect"
+            self.logs.append("docker image inspect (RepoDigests)")
+            argv = ["docker", "image", "inspect", "--format", "{{index .RepoDigests 0}}", safe_arg(self.ref, "image reference")]
+            self.proc = self.runner.start(argv, self.env)
+            return Progress(bytes_total=self.spec.bytes_total or None, logs=list(self.logs))
+        if self.phase == "inspect":
+            self.digest = repo_digest(getattr(self.proc, "logs", []))
+            if self.digest:
+                self.logs.append(f"Image digest {self.digest}")
             self.phase = "save"
             Path(self.spec.dest).parent.mkdir(parents=True, exist_ok=True)
-            self.logs.append(f"docker save -o {self.spec.dest}")
-            self.proc = self.runner.start(
-                ["docker", "save", "-o", self.spec.dest, self.ref],
-                self.env,
-            )
-            return Progress(bytes_total=self.spec.bytes_total or None, logs=self.logs)
-        return Progress(finished=True, bytes_done=self.spec.bytes_total or 1, bytes_total=self.spec.bytes_total or 1, logs=logs + ["finished"])
+            try:
+                Path(self.partial).unlink(missing_ok=True)
+            except OSError:
+                pass
+            self.logs.append(f"docker save -o {self.partial}")
+            self.proc = self.runner.start(["docker", "save", "-o", self.partial, self.ref], self.env)
+            return Progress(bytes_total=self.spec.bytes_total or None, logs=list(self.logs))
+        try:
+            if Path(self.partial).exists():
+                os.replace(self.partial, self.spec.dest)
+            elif not Path(self.spec.dest).exists():
+                raise OSError("docker save did not write the image file")
+        except OSError as exc:
+            error = f"Could not move the saved image into place: {exc}"
+            return Progress(failed=True, transient=True, error=error, logs=logs + [error])
+        record = {"resolved_revision": self.digest, "revision_source": "docker"} if self.digest else {}
+        done = logs + ([f"Saved image {self.digest}"] if self.digest else []) + ["finished"]
+        return Progress(finished=True, bytes_done=self.spec.bytes_total or 1, bytes_total=self.spec.bytes_total or 1, logs=done, record=record)
+
+
+def repo_digest(lines) -> str:
+    """The sha256 digest from docker image inspect output such as name@sha256:abc."""
+    for line in lines or []:
+        text = str(line).strip()
+        if "@sha256:" in text:
+            digest = text.split("@", 1)[1].split()[0]
+            if len(digest) == 71:
+                return digest
+    return ""
 
 
 def complete_marker_path(spec: DownloadSpec) -> Path:

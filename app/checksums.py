@@ -28,8 +28,40 @@ def _next_link(header: str | None) -> str | None:
     return match.group(1) if match else None
 
 
+_GHCR_MANIFEST = re.compile(r"^https://ghcr\.io/v2/([a-z0-9][a-z0-9._/-]*)/manifests/([A-Za-z0-9_][A-Za-z0-9._-]{0,127})$")
+MANIFEST_ACCEPT = ", ".join((
+    "application/vnd.oci.image.index.v1+json",
+    "application/vnd.docker.distribution.manifest.list.v2+json",
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.docker.distribution.manifest.v2+json",
+))
+
+
+def ghcr_manifest_digest(url: str) -> dict:
+    """The digest GHCR reports for a tag, read from the Docker-Content-Digest header.
+
+    Public images need an anonymous pull token first. Nothing here talks to Docker Hub.
+    """
+    match = _GHCR_MANIFEST.match(url)
+    if not match:
+        return {}
+    name = match.group(1)
+    token_url = f"https://ghcr.io/token?scope=repository:{quote(name, safe='/')}:pull"
+    with urlopen(Request(token_url, headers={"User-Agent": "offline-ai-archive/1.0"}), timeout=30) as response:  # noqa: S310
+        token = json.loads(response.read(MAX_TEXT_BYTES).decode("utf-8", errors="replace")).get("token") or ""
+    headers = {"User-Agent": "offline-ai-archive/1.0", "Accept": MANIFEST_ACCEPT}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = Request(url, headers=headers, method="HEAD")  # noqa: S310
+    with urlopen(request, timeout=30) as response:  # noqa: S310
+        digest = response.headers.get("Docker-Content-Digest") or ""
+    return {"digest": digest} if digest.startswith("sha256:") else {}
+
+
 def default_fetch(url: str, token: str | None = None):
     """GET JSON. A Hugging Face file listing is followed through every page."""
+    if url.startswith("https://ghcr.io/v2/"):
+        return ghcr_manifest_digest(url)
     rows: list = []
     pages = 0
     while url:
