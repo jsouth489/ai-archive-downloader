@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=9">
+  <link rel="stylesheet" href="/static/styles.css?v=10">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the main content</a>
@@ -258,6 +258,7 @@
             </fieldset>
             <div class="row">
               <label class="check"><input type="checkbox" id="plan-one-variant" data-testid="plan-one-variant" checked> One version of each model</label>
+              <label class="check"><input type="checkbox" id="plan-uncensored" data-testid="plan-uncensored"> Include uncensored models (picking the Uncensored suite as a goal includes them too)</label>
               <label class="check"><input type="checkbox" id="plan-use-free" data-testid="plan-use-free"> Use the free space on my archive folder instead</label>
             </div>
             <div class="row">
@@ -322,6 +323,7 @@
           </div>
           <div id="gguf-banner" class="banner" data-testid="gguf-trap" hidden></div>
           <div id="companion-banner" class="banner" data-testid="companion-warning" hidden></div>
+          <div id="uncensored-banner" class="banner" data-testid="uncensored-warning" hidden></div>
           <div id="category-bar" class="pills" data-testid="category-bar"></div>
           <div class="filters filters-4">
             <label>Project maker <select id="maker-filter" data-testid="maker-filter"></select></label>
@@ -341,7 +343,7 @@
               <option value="open_license">Open license</option>
             </select></label>
           </div>
-          <div class="filters filters-4">
+          <div class="filters filters-5">
             <label>Suite <select id="suite-filter" data-testid="suite-filter"></select></label>
             <label>Tier <select id="tier-filter" data-testid="tier-filter">
               <option value="all">All tiers</option>
@@ -363,6 +365,11 @@
               <option value="manual">Manual</option>
             </select></label>
             <label>License <select id="license-filter" data-testid="license-filter"></select></label>
+            <label>Uncensored <select id="uncensored-filter" data-testid="uncensored-filter">
+              <option value="all">Show all models</option>
+              <option value="only">Uncensored only</option>
+              <option value="hide">Hide uncensored</option>
+            </select></label>
           </div>
           <div class="row">
             <p id="filter-count" data-testid="filter-count" class="meta" role="status">Showing the catalog</p>
@@ -926,6 +933,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=9"></script>
+  <script src="/static/app.js?v=10"></script>
 </body>
 </html>

@@ -317,6 +317,8 @@ function renderPacks() {
     const badges = el("div", {});
     if (pack.giant) badges.append(el("span", { class: "badge giant", text: "Own pack" }));
     if (pack.custom) badges.append(el("span", { class: "badge", text: "Custom" }));
+    const packItems = (pack.item_ids || []).map((id) => state.items.find((row) => row.id === id)).filter(Boolean);
+    if (packItems.length && packItems.every((row) => isUncensored(row))) badges.append(el("span", { class: "badge uncensored", "data-testid": "pack-uncensored-" + pack.id, text: "Uncensored" }));
     card.append(badges);
     card.append(el("p", { class: "meta", text: "Suite " + (pack.suite || "mix") + ", " + pack.items_done + " of " + pack.items_total + ", " + pack.gb + " GB" }));
     const bar = el("div", { class: "bar" });
@@ -372,14 +374,21 @@ function passesFilters(item, ignore) {
   if (!skip.status && status !== "all" && statusOf(item) !== status) return false;
   const risk = document.getElementById("risk-filter") ? document.getElementById("risk-filter").value : "all";
   if (!skip.risk && risk !== "all" && !riskMatches(item.risk, risk)) return false;
+  const uncensored = document.getElementById("uncensored-filter") ? document.getElementById("uncensored-filter").value : "all";
+  if (!skip.uncensored && uncensored === "only" && !isUncensored(item)) return false;
+  if (!skip.uncensored && uncensored === "hide" && isUncensored(item)) return false;
   if (!skip.search && query) {
     const hay = [item.name, item.src, item.note, item.license, item.download_url, item.maker, item.model_family]
-      .concat(item.related_makers || [], item.related_models || [])
+      .concat(item.related_makers || [], item.related_models || [], item.tags || [])
       .join(" ")
       .toLowerCase();
     if (!hay.includes(query)) return false;
   }
   return true;
+}
+
+function isUncensored(item) {
+  return (item.tags || []).includes("uncensored");
 }
 
 function riskMatches(risk, wanted) {
@@ -429,6 +438,12 @@ function renderBanners(visible) {
     companion.hidden = false;
     companion.textContent = "Companion files. " + state.meta.warnings["7"];
   } else companion.hidden = true;
+  const uncensoredBanner = document.getElementById("uncensored-banner");
+  const showUncensored = suite === "11" || visible.some((item) => isUncensored(item));
+  if (uncensoredBanner && showUncensored && state.meta && state.meta.warnings["11"]) {
+    uncensoredBanner.hidden = false;
+    uncensoredBanner.textContent = "Uncensored models. " + state.meta.warnings["11"];
+  } else if (uncensoredBanner) uncensoredBanner.hidden = true;
 }
 
 function filtersNarrowed() {
@@ -445,6 +460,7 @@ function filtersNarrowed() {
     || document.getElementById("status-filter").value !== "all"
     || document.getElementById("license-filter").value !== "all"
     || (document.getElementById("risk-filter") && document.getElementById("risk-filter").value !== "all")
+    || (document.getElementById("uncensored-filter") && document.getElementById("uncensored-filter").value !== "all")
     || search.length > 0;
 }
 
@@ -506,6 +522,7 @@ function renderItemRow(item) {
     if (item.companion_group) title.append(el("span", { class: "badge", text: "Companion set" }));
     if (item.bundles_companions) title.append(el("span", { class: "badge", text: "Includes encoder and VAE" }));
     if (item.custom) title.append(el("span", { class: "badge", text: "Custom" }));
+    if (isUncensored(item)) title.append(el("span", { class: "badge uncensored", "data-testid": "uncensored-badge-" + item.id, title: "Refusals removed (abliterated or fine-tuned to comply). Third-party build: read the model card first.", text: "Uncensored" }));
     riskBadges(item).forEach((badge) => title.append(badge));
     title.append(el("div", { class: "meta", text: item.src }));
     row.append(title);
@@ -1145,13 +1162,13 @@ document.getElementById("add-repo-pack").addEventListener("change", () => {
   const field = document.getElementById("add-repo-new-pack");
   field.hidden = document.getElementById("add-repo-pack").value !== "__new__";
 });
-["suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter"].forEach((id) => {
+["suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter", "uncensored-filter"].forEach((id) => {
   document.getElementById(id).addEventListener("change", renderCatalog);
 });
 document.getElementById("search").addEventListener("input", renderCatalog);
 document.getElementById("clear-filters").addEventListener("click", () => {
   state.category = "all";
-  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter"].forEach((id) => {
+  ["maker-filter", "model-filter", "section-filter", "suite-filter", "tier-filter", "status-filter", "license-filter", "risk-filter", "uncensored-filter"].forEach((id) => {
     const node = document.getElementById(id);
     if (node) node.value = "all";
   });
@@ -2617,6 +2634,7 @@ byId("starter-list").addEventListener("click", (event) => {
   byId("plan-vram").value = pack.vram_gb ?? "";
   byId("plan-ram").value = pack.ram_gb ?? "";
   byId("plan-one-variant").checked = pack.one_variant !== false;
+  byId("plan-uncensored").checked = !(pack.exclude_tags || []).includes("uncensored");
   ["core", "crown", "opt"].forEach((tier) => {
     byId("plan-tier-" + tier).checked = (pack.tiers || ["core"]).includes(tier);
   });
@@ -2632,12 +2650,15 @@ function planBody() {
     const raw = byId(id).value.trim();
     return raw === "" ? null : Number(raw);
   };
+  const goals = [...byId("plan-goals").querySelectorAll("input:checked")].map((input) => input.value);
+  const wantsUncensored = byId("plan-uncensored").checked || goals.includes("suite:11");
   return {
     drive_gb: number("plan-drive-gb"),
     vram_gb: number("plan-vram"),
     ram_gb: number("plan-ram"),
     reserve_pct: number("plan-reserve") ?? 5,
-    goals: [...byId("plan-goals").querySelectorAll("input:checked")].map((input) => input.value),
+    goals,
+    exclude_tags: wantsUncensored ? [] : ["uncensored"],
     tiers: ["core", "crown", "opt"].filter((tier) => byId("plan-tier-" + tier).checked),
     one_variant: byId("plan-one-variant").checked,
     use_free_space: byId("plan-use-free").checked,

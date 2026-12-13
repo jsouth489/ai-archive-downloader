@@ -1,6 +1,6 @@
 # Offline AI Archive
 
-A local app that builds and looks after an offline archive of open AI models, runtimes, tools and knowledge bases. It downloads a 172-item catalog (or your own repos) into a folder you choose, on this computer, an external drive or a NAS share. It checks every file, signs what it holds, and helps you move it, back it up and run it with no network.
+A local app that builds and looks after an offline archive of open AI models, runtimes, tools and knowledge bases. It downloads a 274-item catalog (or your own repos) into a folder you choose, on this computer, an external drive or a NAS share. It checks every file, signs what it holds, and helps you move it, back it up and run it with no network.
 
 The app runs on your computer at http://127.0.0.1:8765 and only answers that address unless you say otherwise.
 
@@ -90,6 +90,7 @@ The sidebar groups the app the same way.
 
 - **Packs** queues a numbered pack or single items. A pack with pickle files, gated repos or restricted licenses says so before it starts.
 - **Catalog** groups items by category and by maker, with filters for suite, tier, status, license and safety labels. A GGUF from a quantizer is filed under the model's maker, with its encoders, VAEs and companion files. Mark anything you copied by hand as On NAS so the queue skips it.
+- **Uncensored models** live in suite 11 (folder `11-uncensored`): every public OBLITERATUS model, the OBLITERATUS and Heretic tools that make them, and the most used abliterated and uncensored builds from other makers. Each row carries the Uncensored tag, which shows as a badge, and the Uncensored filter in the Catalog shows only them or hides them. The drive planner and the starter packs leave them out unless you tick Include uncensored models or pick the full archive.
 - **Add Repo / Model** takes a Hugging Face repo, GitHub repo or direct file URL. Inspect fetches the name, license, gated flag, size and file list so you can take a full snapshot or one GGUF. **Batch Import** takes one per line. Custom repos are kept in `data/custom_items.json` and mirrored to `custom_items.json` in the archive.
 - **Search** searches model cards, READMEs and the catalog offline. The index is a SQLite database in the data folder, never in the archive.
 - **Updates** checks the signed catalog feed and new releases from the major model makers on a schedule you set. Nothing is added or downloaded until you apply an update.
@@ -192,7 +193,7 @@ GitHub Actions runs lint and tests on Windows and Ubuntu with Python 3.11 and 3.
 
 ```
 <your archive folder>/
-  01-llms/ ... 10-glue/
+  01-llms/ ... 10-glue/, 11-uncensored/
   ATTESTATIONS/
   custom_items.json
   _archive_state.json

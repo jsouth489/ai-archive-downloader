@@ -8,7 +8,7 @@ from app.main import ROOT
 CATALOG_PATH = ROOT / "data" / "catalog.json"
 HF_OR_GH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
 HTTP_URL = re.compile(r"^https://[^\s]+$")
-EXPECTED_COUNTS = {1: 23, 2: 24, 3: 14, 4: 9, 5: 12, 6: 13, 7: 20, 8: 14, 9: 24, 10: 19}
+EXPECTED_COUNTS = {1: 23, 2: 24, 3: 14, 4: 9, 5: 12, 6: 13, 7: 20, 8: 14, 9: 24, 10: 19, 11: 102}
 SOLO_SRCS = {
     "Qwen/Qwen4-35B-A3B",
     "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -34,10 +34,10 @@ def catalog():
 def test_catalog_has_every_verified_item():
     data = catalog()
     items = data["items"]
-    assert len(items) == 172
-    assert data["item_count"] == 172
-    assert len({item["id"] for item in items}) == 172
-    assert len({item["catalog_key"] for item in items}) == 172
+    assert len(items) == 274
+    assert data["item_count"] == 274
+    assert len({item["id"] for item in items}) == 274
+    assert len({item["catalog_key"] for item in items}) == 274
     assert data["unverified"] == []
     assert all(item.get("category") for item in items)
     counts = {}
@@ -76,7 +76,13 @@ def test_started_gated_manual_and_solo_packs():
     data = catalog()
     items = data["items"]
     assert not [item for item in items if item["started"]], "no item should ship marked as started"
-    assert {item["src"] for item in items if item["gated"]} == {"Lightricks/LTX-2.5"}
+    assert {item["src"] for item in items if item["gated"] and item["suite"] != 11} == {"Lightricks/LTX-2.5"}
+    assert {item["src"] for item in items if item["gated"] and item["suite"] == 11} == {
+        "orcarouter/Qwen3.8-27B-Uncensored-GGUF",
+        "orcarouter/Qwen4-35B-A3B-abliterated-GGUF",
+        "orcarouter/Inkling-2-Mini-abliterated-GGUF",
+        "orcarouter/Flint-abliterated-GGUF",
+    }
     manual = [item["name"] for item in items if item["method"] == "manual"]
     assert len(manual) == 5
     assert not any(name.startswith("7-Zip") for name in manual)

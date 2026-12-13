@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from app.api import STATIC, _command_allowed
 from app.catalog import filter_items, item_status
-from app.categories import CATEGORIES, SECTIONS
+from app.categories import CATEGORIES, SECTIONS, is_uncensored
 from app.config import DEFAULT_BASE_DIR
 from app.queue_manager import QueueError
 from app.reports import license_rows, to_csv
@@ -85,6 +85,7 @@ def register(app: FastAPI) -> None:
         section: str | None = None,
         q: str | None = None,
         risk: str | None = None,
+        uncensored: str | None = None,
     ):
         catalog = app.state.catalog
         custom_items = app.state.custom.items()
@@ -102,6 +103,7 @@ def register(app: FastAPI) -> None:
             model=model,
             section=section,
             q=q,
+            uncensored=uncensored,
         )
         rows = []
         for item in selected:
@@ -125,6 +127,8 @@ def register(app: FastAPI) -> None:
                     "second_opinion": (record or {}).get("second_opinion") or "",
                     "second_opinion_detail": (record or {}).get("second_opinion_detail") or "",
                     "risk": labels,
+                    "tags": list(item.get("tags") or []),
+                    "uncensored": is_uncensored(item),
                 }
             )
         return {"items": rows, "count": len(rows)}

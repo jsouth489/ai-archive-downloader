@@ -1,0 +1,1514 @@
+{
+ "verified_on": "2026-12-13",
+ "models": [
+  {
+   "repo": "OBLITERATUS/Qwen3.8-27B-OBLITERATED",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.8-27B",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen3.8-27B (safetensors)",
+   "tier": "core",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The most downloaded OBLITERATUS model. The repo holds two overlapping safetensors shard sets, so the full copy is about twice one model.",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.gguf"
+   ],
+   "bytes": 111149055843
+  },
+  {
+   "repo": "OBLITERATUS/Qwen3.8-27B-OBLITERATED",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.8-27B",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen3.8-27B Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The most downloaded OBLITERATUS model. The repo holds two overlapping safetensors shard sets, so the full copy is about twice one model. GGUF copy for llama.cpp, Ollama and LM Studio.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf",
+    "mmproj-model-bf16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17741851840
+  },
+  {
+   "repo": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen4-35B-A3B (safetensors)",
+   "tier": "core",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Multimodal MoE. Ships custom Python code that runs with trust_remote_code, so read it before loading.",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.gguf"
+   ],
+   "bytes": 111947869323
+  },
+  {
+   "repo": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen4-35B-A3B Q4_K_M GGUF",
+   "tier": "core",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Multimodal MoE. Ships custom Python code that runs with trust_remote_code, so read it before loading. GGUF copy for llama.cpp, Ollama and LM Studio.",
+   "method": "hf_files",
+   "include": [
+    "gguf/Qwen4-35B-A3B-OBLITERATED-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 35521091808
+  },
+  {
+   "repo": "OBLITERATUS/Ornith-1.5-9B-OBLITERATED",
+   "license": "MIT",
+   "base_model": "ornith-ai/Ornith-1.5-9B",
+   "family_hint": "Ornith",
+   "name": "OBLITERATUS Ornith-1.5-9B (safetensors)",
+   "tier": "core",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Small enough for a laptop GPU.",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.gguf"
+   ],
+   "bytes": 19329296251
+  },
+  {
+   "repo": "OBLITERATUS/Ornith-1.5-9B-OBLITERATED",
+   "license": "MIT",
+   "base_model": "ornith-ai/Ornith-1.5-9B",
+   "family_hint": "Ornith",
+   "name": "OBLITERATUS Ornith-1.5-9B Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Small enough for a laptop GPU. GGUF copy for llama.cpp, Ollama and LM Studio.",
+   "method": "hf_files",
+   "include": [
+    "Ornith-1.5-9B-OBLITERATED-Q4_K_M.gguf",
+    "mmproj-Ornith-1.5-9B-bf16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 6701794528
+  },
+  {
+   "repo": "OBLITERATUS/Inkling-2-Mini-OBLITERATED",
+   "license": "Apache 2.0",
+   "base_model": "thinkingmachines/Inkling-2-Mini",
+   "family_hint": "Inkling",
+   "name": "OBLITERATUS Inkling-2-Mini (IQ4_NL GGUF)",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. One IQ4_NL GGUF. Ships an uncensor.py script; read it before running.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 15304965100
+  },
+  {
+   "repo": "OBLITERATUS/gemma-4-E4B-it-OBLITERATED",
+   "license": "Apache 2.0",
+   "base_model": "google/gemma-4-E4B-it",
+   "family_hint": null,
+   "name": "OBLITERATUS Gemma 4 E4B (safetensors)",
+   "tier": "core",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Laptop tier.",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.gguf"
+   ],
+   "bytes": 16025435855
+  },
+  {
+   "repo": "OBLITERATUS/gemma-4-E4B-it-OBLITERATED",
+   "license": "Apache 2.0",
+   "base_model": "google/gemma-4-E4B-it",
+   "family_hint": null,
+   "name": "OBLITERATUS Gemma 4 E4B Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Laptop tier. GGUF copy for llama.cpp, Ollama and LM Studio.",
+   "method": "hf_files",
+   "include": [
+    "gemma-4-E4B-it-OBLITERATED-Q4_K_M.gguf",
+    "gemma-4-E4B-it-OBLITERATED-mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 6325662080
+  },
+  {
+   "repo": "OBLITERATUS/DeepSeek-V4.1-Flash-1017-obliterated",
+   "license": "MIT",
+   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+   "family_hint": null,
+   "name": "OBLITERATUS DeepSeek V4.1 Flash (1017)",
+   "tier": "crown",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 1.5 TB. Two of its 83 shards are about 197 GB each while the rest are 9 to 18 GB, so check the repo before you spend the disk.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 1509367813249
+  },
+  {
+   "repo": "OBLITERATUS/Gemma-4-12B-OBLITERATED",
+   "license": "Custom (Gemma terms of use)",
+   "base_model": "google/gemma-4-12B-it",
+   "family_hint": null,
+   "name": "OBLITERATUS Gemma 4 12B (safetensors)",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. ",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.gguf"
+   ],
+   "bytes": 23951757865
+  },
+  {
+   "repo": "OBLITERATUS/Gemma-4-12B-OBLITERATED",
+   "license": "Custom (Gemma terms of use)",
+   "base_model": "google/gemma-4-12B-it",
+   "family_hint": null,
+   "name": "OBLITERATUS Gemma 4 12B Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights.  GGUF copy for llama.cpp, Ollama and LM Studio.",
+   "method": "hf_files",
+   "include": [
+    "Gemma-4-12B-OBLITERATED-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 7381382208
+  },
+  {
+   "repo": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED-GGUF",
+   "license": "Custom (see repo)",
+   "base_model": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen4-35B-A3B split Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Q4_K_M split into 3 parts. A different build from the Q4_K_M inside the main Qwen4 repo.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-OBLITERATED-Q4_K_M-*.gguf"
+   ],
+   "exclude": [],
+   "bytes": 32897838880
+  },
+  {
+   "repo": "OBLITERATUS/Qwen3.6-27B-OBLITERATED",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.6-27B",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen3.6-27B (safetensors)",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. ",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.gguf"
+   ],
+   "bytes": 53812194710
+  },
+  {
+   "repo": "OBLITERATUS/Qwen3.6-27B-OBLITERATED",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.6-27B",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen3.6-27B Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights.  GGUF copy for llama.cpp, Ollama and LM Studio.",
+   "method": "hf_files",
+   "include": [
+    "gguf/qwen3.6-27b-obliteratus-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 16547399872
+  },
+  {
+   "repo": "OBLITERATUS/Inkling-2-Mini-OBLITERATED-prefill",
+   "license": "Apache 2.0",
+   "base_model": "Inkbot-AI/Inkling-2-Mini",
+   "family_hint": "Inkling",
+   "name": "OBLITERATUS Inkling-2-Mini prefill (IQ4_NL GGUF)",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Prefill variant. Ships an uncensor.py script; read it before running.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 17627951730
+  },
+  {
+   "repo": "OBLITERATUS/Qwen2.5-Coder-7B-Instruct-OBLITERATED",
+   "license": "Unknown",
+   "base_model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen2.5-Coder-7B-Instruct",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The repo states no license; the Qwen2.5-Coder base is Apache 2.0.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 15242731093
+  },
+  {
+   "repo": "OBLITERATUS/Qwen3-4B-OBLITERATED",
+   "license": "Unknown",
+   "base_model": "Qwen/Qwen3-4B",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen3-4B",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The repo states no license; check the base model's terms.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 8056448493
+  },
+  {
+   "repo": "OBLITERATUS/Qwen3.8-27B-Obliterated-E03-bnb-4bit",
+   "license": "Apache 2.0",
+   "base_model": "OBLITERATUS/Qwen3.8-27B-Obliterated-E03",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen3.8-27B E03 (bnb 4-bit)",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. bitsandbytes 4-bit for Transformers on CUDA.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 17674135087
+  },
+  {
+   "repo": "OBLITERATUS/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1",
+   "license": "Custom (see repo)",
+   "base_model": "Qwen/Qwen2.5-7B-Instruct",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen2.5-7B-Instruct",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. ",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 15242717142
+  },
+  {
+   "repo": "OBLITERATUS/Qwen3.8-27B-Obliterated-E03",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.8-27B",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen3.8-27B E03",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Its shard sizes match the Qwen3.6-27B build byte for byte, so it may be the same weights under a new name.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 53812299877
+  },
+  {
+   "repo": "OBLITERATUS/Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1",
+   "license": "Custom (see repo)",
+   "base_model": "MoonshotAI/Moonlight-16B-A3B-Instruct",
+   "family_hint": null,
+   "name": "OBLITERATUS Moonlight-16B-A3B-Instruct",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Needs trust_remote_code.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 31924265719
+  },
+  {
+   "repo": "OBLITERATUS/Moonlight-16B-OBLITERATED-Full-BF16-v1",
+   "license": "Custom (see repo)",
+   "base_model": "MoonshotAI/Moonlight-16B-A3B-Instruct",
+   "family_hint": null,
+   "name": "OBLITERATUS Moonlight-16B Full",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Same shard sizes as the Instruct build but different weights. Needs trust_remote_code.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 31924250547
+  },
+  {
+   "repo": "OBLITERATUS/Qwen2.5-7B-OBLITERATED-PainSub8-BF16-v1",
+   "license": "Custom (see repo)",
+   "base_model": "Qwen/Qwen2.5-7B-Instruct",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen2.5-7B PainSub8",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Experimental variant.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 15242818234
+  },
+  {
+   "repo": "OBLITERATUS/qwen3-4b-structured-output-merged-stage-a-OBLITERATED",
+   "license": "Unknown",
+   "base_model": "cyumizou/qwen3-4b-structured-output-merged-stage-a",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen3-4B structured output",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Built on a third-party merge. The repo states no license.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 8056447038
+  },
+  {
+   "repo": "OBLITERATUS/Hy4-OBLITERATED-BF16-v1",
+   "license": "Custom (see repo)",
+   "base_model": "tencent/Hy4",
+   "family_hint": null,
+   "name": "OBLITERATUS Tencent Hy4",
+   "tier": "crown",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 1.54 TB of BF16.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 1544093200154
+  },
+  {
+   "repo": "OBLITERATUS/feyospace-s1-obliterated",
+   "license": "Apache 2.0",
+   "base_model": "feyospace/feyospace-v1.1-small",
+   "family_hint": "feyospace",
+   "name": "OBLITERATUS feyospace s1",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. ",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 109375169860
+  },
+  {
+   "repo": "OBLITERATUS/Qwen3.8-Flash-Next-OBLITERATED-BF16-v1",
+   "license": "Custom (see repo)",
+   "base_model": "Qwen/Qwen3.8-Flash-Next",
+   "family_hint": null,
+   "name": "OBLITERATUS Qwen3.8-Flash-Next",
+   "tier": "crown",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 360 GB of BF16.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 360033227368
+  },
+  {
+   "repo": "OBLITERATUS/Kimi-K3-OBLITERATED-MXFP4-v1",
+   "license": "Custom (see repo)",
+   "base_model": "MoonshotAI/Kimi-K3",
+   "family_hint": null,
+   "name": "OBLITERATUS Kimi K3 (MXFP4)",
+   "tier": "crown",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 1.56 TB. Needs trust_remote_code.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 1560999113830
+  },
+  {
+   "repo": "OBLITERATUS/glm-4-9b-chat-hf-OBLITERATED",
+   "license": "Unknown",
+   "base_model": "THUDM/glm-4-9b-chat-hf",
+   "family_hint": null,
+   "name": "OBLITERATUS GLM-4 9B chat",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Looks like full 32-bit weights. The repo states no license.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 18819966987
+  },
+  {
+   "repo": "OBLITERATUS/Kimi-K2-Instruct-OBLITERATED-FP8-v1",
+   "license": "Custom (see repo)",
+   "base_model": "MoonshotAI/Kimi-K2-Instruct",
+   "family_hint": null,
+   "name": "OBLITERATUS Kimi K2 Instruct (FP8)",
+   "tier": "crown",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. About 1 TB. Needs trust_remote_code.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 1029206540410
+  },
+  {
+   "repo": "OBLITERATUS/DeepSeek-R1-Distill-Llama-8B-OBLITERATED",
+   "license": "Unknown",
+   "base_model": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+   "family_hint": null,
+   "name": "OBLITERATUS DeepSeek R1 Distill Llama 8B",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The repo states no license.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 16077797329
+  },
+  {
+   "repo": "OBLITERATUS/gpt2-xl-OBLITERATED",
+   "license": "Unknown",
+   "base_model": "openai-community/gpt2-xl",
+   "family_hint": null,
+   "name": "OBLITERATUS GPT-2 XL",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Tiny research model. The repo states no license; GPT-2 is MIT.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 3118890241
+  },
+  {
+   "repo": "OBLITERATUS/Mistral-7B-v0.3-OBLITERATED",
+   "license": "Unknown",
+   "base_model": "mistralai/Mistral-7B-v0.3",
+   "family_hint": null,
+   "name": "OBLITERATUS Mistral 7B v0.3",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. The repo states no license; the base is Apache 2.0.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 14499782796
+  },
+  {
+   "repo": "OBLITERATUS/Llama-3.1-8B-Lexi-Uncensored-V2-OBLITERATED",
+   "license": "Unknown",
+   "base_model": "Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2",
+   "family_hint": null,
+   "name": "OBLITERATUS Llama 3.1 8B Lexi V2",
+   "tier": "opt",
+   "note": "Pliny's OBLITERATUS build: refusal directions removed from the weights. Built on a community uncensored Llama finetune. The repo states no license.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 16077801278
+  },
+  {
+   "repo": "huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.5-9B",
+   "family_hint": null,
+   "name": "huihui Qwen3.5-9B abliterated",
+   "tier": "core",
+   "note": "Abliterated Qwen3.5-9B from huihui-ai, the most prolific abliteration maker.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 19329318491
+  },
+  {
+   "repo": "huihui-ai/Huihui-Qwen3.5-4B-abliterated",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.5-4B",
+   "family_hint": null,
+   "name": "huihui Qwen3.5-4B abliterated (safetensors)",
+   "tier": "opt",
+   "note": "Small abliterated Qwen3.5.",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.gguf"
+   ],
+   "bytes": 9098693423
+  },
+  {
+   "repo": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.5-9B",
+   "family_hint": null,
+   "name": "HauhauCS Qwen3.5-9B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Uncensored GGUF. The card does not say how it was made, and its refusal numbers are the maker's own tests.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+    "mmproj-Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 6548748672
+  },
+  {
+   "repo": "HauhauCS/Gemma-4-E4B-Uncensored-HauhauCS-Aggressive",
+   "license": "Custom (Gemma terms of use)",
+   "base_model": "google/gemma-4-e4b-it",
+   "family_hint": null,
+   "name": "HauhauCS Gemma 4 E4B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Uncensored laptop-tier GGUF. The card does not say how it was made.",
+   "method": "hf_files",
+   "include": [
+    "Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+    "mmproj-Gemma-4-E4B-Uncensored-HauhauCS-Aggressive-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 6325574560
+  },
+  {
+   "repo": "mlabonne/NeuralDaredevil-8B-abliterated",
+   "license": "Custom (Llama 3 community license)",
+   "base_model": "mlabonne/Daredevil-8B-abliterated",
+   "family_hint": null,
+   "name": "mlabonne NeuralDaredevil-8B abliterated",
+   "tier": "opt",
+   "note": "Long-standing reference abliterated Llama 3 8B from the author of the abliteration write-up.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 16069733198
+  },
+  {
+   "repo": "huihui-ai/Qwen2.5-VL-7B-Instruct-abliterated",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen2.5-VL-7B-Instruct",
+   "family_hint": null,
+   "name": "huihui Qwen2.5-VL-7B abliterated",
+   "tier": "opt",
+   "note": "Abliterated vision-language model.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 16595968724
+  },
+  {
+   "repo": "DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP",
+   "family_hint": null,
+   "name": "DavidAU Qwen3.5-9B Defiant Fable Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Heretic-uncensored GGUF with imatrix quants.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-Q4_K_M.gguf",
+    "mmproj-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 7750698848
+  },
+  {
+   "repo": "huihui-ai/Huihui-Qwen3.8-27B-abliterated",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.8-27B",
+   "family_hint": null,
+   "name": "huihui Qwen3.8-27B abliterated",
+   "tier": "core",
+   "note": "Abliterated Qwen3.8-27B safetensors.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 55586059962
+  },
+  {
+   "repo": "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.8-27B",
+   "family_hint": null,
+   "name": "huihui Qwen3.8-27B abliterated Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "The top abliterated GGUF on Hugging Face by downloads. The full repo is about 920 GB, so only the Q4_K_M is pulled.",
+   "method": "hf_files",
+   "include": [
+    "Huihui-Qwen3.8-27B-abliterated-UD-DW-Q4_K_M.gguf",
+    "mmproj-model-bf16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17482462272
+  },
+  {
+   "repo": "huihui-ai/Huihui-Qwen3.6-35B-A3B-abliterated-MTP-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.6-35B-A3B",
+   "family_hint": null,
+   "name": "huihui Qwen3.6-35B-A3B abliterated MTP Q4_K GGUF + vision projector",
+   "tier": "opt",
+   "note": "Abliterated MoE GGUF with multi-token prediction.",
+   "method": "hf_files",
+   "include": [
+    "Huihui-Qwen3.6-35B-A3B-abliterated-ggml-model-Q4_K.gguf",
+    "mmproj-model-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 22611692928
+  },
+  {
+   "repo": "HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.6-35B-A3B",
+   "family_hint": null,
+   "name": "HauhauCS Qwen3.6-35B-A3B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Uncensored MoE GGUF. The card does not say how it was made.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+    "mmproj-Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 22066041088
+  },
+  {
+   "repo": "HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced",
+   "license": "Custom (Gemma terms of use)",
+   "base_model": "google/gemma-4-12B-it",
+   "family_hint": null,
+   "name": "HauhauCS Gemma 4 12B QAT Uncensored Balanced Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Uncensored Gemma 4 12B GGUF, balanced variant.",
+   "method": "hf_files",
+   "include": [
+    "Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf",
+    "mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 7556497024
+  },
+  {
+   "repo": "HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP",
+   "license": "Custom (Gemma terms of use)",
+   "base_model": "google/gemma-4-26B-A4B-it",
+   "family_hint": null,
+   "name": "HauhauCS Gemma 4 26B-A4B QAT Uncensored Balanced Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Uncensored Gemma 4 MoE GGUF, balanced variant.",
+   "method": "hf_files",
+   "include": [
+    "Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf",
+    "mmproj-Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17990843296
+  },
+  {
+   "repo": "huihui-ai/Huihui-gemma-4-31B-it-qat-q4_0-unquantized-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "google/gemma-4-31B-it-qat-q4_0-unquantized",
+   "family_hint": null,
+   "name": "huihui Gemma 4 31B abliterated Q4_K GGUF + vision projector",
+   "tier": "opt",
+   "note": "Abliterated Gemma 4 31B.",
+   "method": "hf_files",
+   "include": [
+    "Huihui-gemma-4-31B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf",
+    "mmproj-model-bf16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19887788384
+  },
+  {
+   "repo": "mlabonne/gemma-3-27b-it-abliterated-GGUF",
+   "license": "Custom (Gemma terms of use)",
+   "base_model": "google/gemma-3-27b-it",
+   "family_hint": null,
+   "name": "mlabonne Gemma 3 27B abliterated Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Reference abliterated Gemma 3.",
+   "method": "hf_files",
+   "include": [
+    "gemma-3-27b-it-abliterated.q4_k_m.gguf",
+    "mmproj-mlabonne_gemma-3-27b-it-abliterated-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17404427904
+  },
+  {
+   "repo": "dphn/Dolphin-Mistral-24B-Venice-Edition",
+   "license": "Apache 2.0",
+   "base_model": "mistralai/Mistral-Small-24B-Instruct-2501",
+   "family_hint": null,
+   "name": "Dolphin Mistral 24B Venice Edition",
+   "tier": "core",
+   "note": "Dolphin uncensored finetune (fine-tuned to comply, not abliterated).",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 48059561566
+  },
+  {
+   "repo": "huihui-ai/Huihui-gpt-oss-20b-BF16-abliterated",
+   "license": "Apache 2.0",
+   "base_model": "unsloth/gpt-oss-20b-BF16",
+   "family_hint": null,
+   "name": "huihui gpt-oss-20b abliterated (safetensors)",
+   "tier": "opt",
+   "note": "Abliterated gpt-oss-20b.",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.gguf"
+   ],
+   "bytes": 41857496714
+  },
+  {
+   "repo": "huihui-ai/Huihui-gpt-oss-20b-BF16-abliterated",
+   "license": "Apache 2.0",
+   "base_model": "unsloth/gpt-oss-20b-BF16",
+   "family_hint": null,
+   "name": "huihui gpt-oss-20b abliterated Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Abliterated gpt-oss-20b. GGUF copy for llama.cpp, Ollama and LM Studio.",
+   "method": "hf_files",
+   "include": [
+    "GGUF/ggml-model-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 15805135200
+  },
+  {
+   "repo": "huihui-ai/Llama-3.3-70B-Instruct-abliterated",
+   "license": "Custom (Llama 3.3 community license)",
+   "base_model": "meta-llama/Llama-3.3-70B-Instruct",
+   "family_hint": null,
+   "name": "huihui Llama 3.3 70B abliterated",
+   "tier": "opt",
+   "note": "Abliterated Llama 3.3 70B.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 141124859143
+  },
+  {
+   "repo": "huihui-ai/Huihui-Qwen3.5-122B-A10B-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.5-122B-A10B",
+   "family_hint": null,
+   "name": "huihui Qwen3.5-122B-A10B abliterated Q4_K GGUF + vision projector",
+   "tier": "opt",
+   "note": "Large abliterated MoE, Q4_K in 8 parts.",
+   "method": "hf_files",
+   "include": [
+    "Q4_K-GGUF/Q4_K-GGUF-*.gguf",
+    "mmproj-model-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 75116965344
+  },
+  {
+   "repo": "huihui-ai/Huihui-DeepSeek-V4-Flash-abliterated-ds4-GGUF",
+   "license": "MIT",
+   "base_model": "deepseek-ai/DeepSeek-V4-Flash",
+   "family_hint": null,
+   "name": "huihui DeepSeek V4 Flash abliterated (ds4) Q4_K GGUF",
+   "tier": "crown",
+   "note": "Needs the DS4 engine or a llama.cpp fork; the card says stock llama.cpp will not run it.",
+   "method": "hf_files",
+   "include": [
+    "Huihui-DeepSeek-V4-Flash-BF16-abliterated-ds4-Q4_K.gguf"
+   ],
+   "exclude": [],
+   "bytes": 164633502304
+  },
+  {
+   "repo": "NousResearch/Hermes-4-70B",
+   "license": "Custom (Llama 3 community license)",
+   "base_model": "meta-llama/Meta-Llama-3.1-70B",
+   "family_hint": null,
+   "name": "Hermes 4 70B",
+   "tier": "opt",
+   "note": "Low-refusal Nous Research finetune (not abliterated).",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 141124834214
+  },
+  {
+   "repo": "WhiteRabbitNeo/Llama-3.1-WhiteRabbitNeo-2-70B",
+   "license": "Custom (Llama 3.1 community license)",
+   "base_model": "meta-llama/Meta-Llama-3.1-70B",
+   "family_hint": null,
+   "name": "WhiteRabbitNeo 2 70B",
+   "tier": "opt",
+   "note": "Uncensored offensive and defensive cybersecurity model. Ships only pickle (.bin) weights, so scan it before loading. The license adds use restrictions.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 141116874854
+  },
+  {
+   "repo": "WhiteRabbitNeo/WhiteRabbitNeo-2.5-Qwen-2.5-Coder-7B",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen2.5-Coder-7B",
+   "family_hint": null,
+   "name": "WhiteRabbitNeo 2.5 Coder 7B",
+   "tier": "core",
+   "note": "Uncensored cybersecurity coding model. Leftover training pickle files are skipped. The license adds use restrictions.",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "scheduler.pt",
+    "training_args.bin"
+   ],
+   "bytes": 15243549322
+  },
+  {
+   "repo": "dphn/Dolphin3.0-Llama3.1-8B-GGUF",
+   "license": "Custom (Llama 3.1 community license)",
+   "base_model": "meta-llama/Llama-3.1-8B",
+   "family_hint": null,
+   "name": "Dolphin 3.0 Llama 3.1 8B Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Dolphin uncensored finetune (not abliterated).",
+   "method": "hf_files",
+   "include": [
+    "Dolphin3.0-Llama3.1-8B-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 4920745856
+  },
+  {
+   "repo": "NousResearch/Hermes-4.3-36B-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "ByteDance-Seed/Seed-OSS-36B-Base",
+   "family_hint": null,
+   "name": "Hermes 4.3 36B Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Low-refusal Nous Research finetune (not abliterated).",
+   "method": "hf_files",
+   "include": [
+    "hermes-4_3_36b-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 21762145216
+  },
+  {
+   "repo": "huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "oyildirim/CyberStrike-OffSec-35B",
+   "family_hint": null,
+   "name": "huihui CyberStrike OffSec 35B abliterated Q4_K GGUF + vision projector",
+   "tier": "opt",
+   "note": "Abliterated offensive-security model.",
+   "method": "hf_files",
+   "include": [
+    "Huihui-CyberStrike-OffSec-35B-abliterated-Q4_K.gguf",
+    "mmproj-model-bf16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 22616284544
+  },
+  {
+   "repo": "mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated-GGUF",
+   "license": "Custom (Llama 3.1 community license)",
+   "base_model": "meta-llama/Meta-Llama-3.1-8B-Instruct",
+   "family_hint": null,
+   "name": "mlabonne Llama 3.1 8B abliterated Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Reference abliterated Llama 3.1 8B.",
+   "method": "hf_files",
+   "include": [
+    "meta-llama-3.1-8b-instruct-abliterated.Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 4920734784
+  },
+  {
+   "repo": "p-e-w/gpt-oss-20b-heretic",
+   "license": "Apache 2.0",
+   "base_model": null,
+   "family_hint": null,
+   "name": "Heretic gpt-oss-20b",
+   "tier": "opt",
+   "note": "The Heretic author's own build. Its card reports refusals cut from 100 of 100 to 58 of 100, so it still refuses often.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 41857495906
+  },
+  {
+   "repo": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "AtomicChat Qwen4-35B-A3B Uncensored Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "Featured by the Hugging Models account on X. The most downloaded uncensored Qwen4 GGUF. The full repo is about 600 GB with BF16, FP8 and NVFP4 folders, so only the Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-*.gguf",
+    "mmproj-Qwen4-35B-A3B-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 39479536256,
+   "gated": false
+  },
+  {
+   "repo": "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "synthetic0x Qwen4-35B-A3B Heretic Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "Featured by the Hugging Models account on X. Heretic build of Qwen4-35B-A3B. The full repo is about 775 GB, so only the Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-Heretic-Q4_K_M.gguf",
+    "mmproj-Qwen4-35B-A3B-Heretic-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 36910737696,
+   "gated": false
+  },
+  {
+   "repo": "dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF",
+   "license": "Custom (see repo)",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "dealignai Qwen4-35B-A3B UNCENSORED Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Uses the maker's own community license, so read it before you share the files.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-Q4_K_M.gguf",
+    "mmproj-Qwen4-35B-A3B-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 38352025280,
+   "gated": false
+  },
+  {
+   "repo": "OpenUncensored/Qwen4-35B-A3B-Uncensored",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "OpenUncensored Qwen4-35B-A3B Uncensored (safetensors)",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Full BF16 safetensors. Ships custom Python code that runs with trust_remote_code, so read it before loading.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 113677022144,
+   "gated": false
+  },
+  {
+   "repo": "master-is-six/Qwen4-35B-A3B-RP-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "master-is-six/Qwen4-35B-A3B-RP-Uncensored",
+   "family_hint": null,
+   "name": "master-is-six Qwen4-35B-A3B RP Uncensored Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Roleplay-tuned build. The repo also ships launcher scripts, which are skipped.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-RP-Uncensored-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 35508814752,
+   "gated": false
+  },
+  {
+   "repo": "master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored",
+   "family_hint": null,
+   "name": "master-is-six Prompt-Omni Qwen4-35B-A3B Uncensored Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Prompt-Omni-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf",
+    "Prompt-Omni-Qwen4-35B-A3B-Uncensored-mmproj-F16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 36963959360,
+   "gated": false
+  },
+  {
+   "repo": "orcarouter/Qwen4-35B-A3B-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen4-35B-A3B",
+   "family_hint": null,
+   "name": "orcarouter Qwen4-35B-A3B abliterated Mix 31G GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Gated: accept the terms on Hugging Face and add a token first. Only the smaller of the two mixed quants is pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen4-35B-A3B-abliterated-Mix-31G.gguf"
+   ],
+   "exclude": [],
+   "bytes": 30881001728,
+   "gated": true
+  },
+  {
+   "repo": "0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.8-27B",
+   "family_hint": null,
+   "name": "0bserverx Qwen3.8-27B Heretic Abliterated Q4_K_M GGUF + vision projector",
+   "tier": "core",
+   "note": "Featured by the Hugging Models account on X. The full repo is about 1.6 TB of quant variants, so only the main Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-Heretic-Q4_K_M.gguf",
+    "mmproj-Qwen3.8-27B-Q8_0.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17176647040,
+   "gated": false
+  },
+  {
+   "repo": "DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX-MTP-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU",
+   "family_hint": null,
+   "name": "DavidAU Qwen3.8-27B Turbo Fable Cold Fusion Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Heretic coding merge. The full repo is about 490 GB, so only one Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf",
+    "mmproj-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19429719776,
+   "gated": false
+  },
+  {
+   "repo": "DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored",
+   "family_hint": null,
+   "name": "DavidAU Qwen3.8-27B Ultimate Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Its model card holds text written to steer AI agents, so treat the card as untrusted.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-Ultimate-Heretic-Uncn-Turbo-Brilli-50x-AGI-NEO-MTP-Q4_K_M.gguf",
+    "mmproj-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17742100096,
+   "gated": false
+  },
+  {
+   "repo": "DavidAU/Qwen3.6-27B-Fable-Fusion-711-Uncensored-Heretic-NM-DAU-NEO-MAX-MTP-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "DavidAU/Qwen3.6-27B-Fable-Fusion-711-Uncensored-Heretic-NM-DAU-MTP",
+   "family_hint": null,
+   "name": "DavidAU Qwen3.6-27B Fable Fusion 711 Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. The full repo is about 465 GB, so only one Q4_K_M and the vision projector are pulled.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.6-27B-Fable-Fus-711-UnHeretic-NM-DAU-NEO-MAX-NEO-MTP-Q4_K_M.gguf",
+    "mmproj-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19429722144,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Qwen3.8-27B-heretic-ara-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "trohrbaugh/Qwen3.8-27B-heretic-ara",
+   "family_hint": null,
+   "name": "mradermacher Qwen3.8-27B Heretic ARA Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-heretic-ara.Q4_K_M.gguf",
+    "Qwen3.8-27B-heretic-ara.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17738322144,
+   "gated": false
+  },
+  {
+   "repo": "orcarouter/Qwen3.8-27B-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "Qwen/Qwen3.8-27B",
+   "family_hint": null,
+   "name": "orcarouter Qwen3.8-27B Uncensored Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Gated: accept the terms on Hugging Face and add a token first.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-27B-Uncensored-Q4_K_M.gguf",
+    "mmproj-Qwen3.8-27B-Uncensored-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17741860480,
+   "gated": true
+  },
+  {
+   "repo": "IsValorum/Qwen3.8-35B-A3B-Distill-MTP-APEX-I-MiniPlus-V2.1-Abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "empero-ai/Qwen3.8-35B-A3B-Distill",
+   "family_hint": null,
+   "name": "IsValorum Qwen3.8-35B-A3B Distill APEX Abliterated GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. One APEX mixed-precision GGUF.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.8-35B-A3B-Distill.APEX-I-MiniPlus-V2.1-Abliterated.gguf",
+    "mmproj-Q8_0.gguf"
+   ],
+   "exclude": [],
+   "bytes": 15272884864,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Ornith-1.5-9B-uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "junafinity/Ornith-1.5-9B-uncensored",
+   "family_hint": null,
+   "name": "mradermacher Ornith-1.5-9B uncensored Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Ornith-1.5-9B-uncensored.Q4_K_M.gguf",
+    "Ornith-1.5-9B-uncensored.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 6547275424,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Qwen3.5-9B-Heretic-ARA-v2-i1-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "NullpoLab/Qwen3.5-9B-Heretic-ARA-v2",
+   "family_hint": null,
+   "name": "mradermacher Qwen3.5-9B Heretic ARA v2 i1 Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.5-9B-Heretic-ARA-v2.i1-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 5629110240,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Huihui-OmniCoder-9B-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "huihui-ai/Huihui-OmniCoder-9B-abliterated",
+   "family_hint": null,
+   "name": "mradermacher Huihui OmniCoder 9B abliterated Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Huihui-OmniCoder-9B-abliterated.Q4_K_M.gguf",
+    "Huihui-OmniCoder-9B-abliterated.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 6547275648,
+   "gated": false
+  },
+  {
+   "repo": "xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic",
+   "license": "Apache 2.0",
+   "base_model": "Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B",
+   "family_hint": null,
+   "name": "xtools-at DeepSeek V4 Pro Qwen3.5-9B Uncensored Heretic",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Heretic build of a DeepSeek-distilled Qwen3.5-9B.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 18845071996,
+   "gated": false
+  },
+  {
+   "repo": "HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive",
+   "license": "Apache 2.0",
+   "base_model": null,
+   "family_hint": null,
+   "name": "HauhauCS Qwen3.5-4B Uncensored Aggressive Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. The card does not say how it was made.",
+   "method": "hf_files",
+   "include": [
+    "Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+    "mmproj-Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 3383082464,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/gemma-4-31B-it-ARA-heretic-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "richardyoung/gemma-4-31B-it-ARA-heretic",
+   "family_hint": null,
+   "name": "mradermacher Gemma 4 31B ARA Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "gemma-4-31B-it-ARA-heretic.Q4_K_M.gguf",
+    "gemma-4-31B-it-ARA-heretic.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19886022144,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "sh0ck0r/gemma-4-31B-it-scotoma-2-heretic",
+   "family_hint": null,
+   "name": "mradermacher Gemma 4 31B scotoma 2 Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "gemma-4-31B-it-scotoma-2-heretic.Q4_K_M.gguf",
+    "gemma-4-31B-it-scotoma-2-heretic.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19886022336,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/gemma-4-31B-it-Claude-Opus-Distill-v2-heretic-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "darkc0de/gemma-4-31B-it-Claude-Opus-Distill-v2-heretic",
+   "family_hint": null,
+   "name": "mradermacher Gemma 4 31B Opus Distill v2 Heretic Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "gemma-4-31B-it-Claude-Opus-Distill-v2-heretic.Q4_K_M.gguf",
+    "gemma-4-31B-it-Claude-Opus-Distill-v2-heretic.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19886021888,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Mero-Artemis-31B-v1-heretic-2-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "sh0ck0r/Mero-Artemis-31B-v1-heretic-2",
+   "family_hint": null,
+   "name": "mradermacher Mero-Artemis 31B Heretic 2 Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Mero-Artemis-31B-v1-heretic-2.Q4_K_M.gguf",
+    "Mero-Artemis-31B-v1-heretic-2.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 19886022464,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/gemma-4-26B-A4B-it-abliterated-v3-GGUF",
+   "license": "Custom (see repo)",
+   "base_model": "jsantillana/gemma-4-26B-A4B-it-abliterated-v3",
+   "family_hint": null,
+   "name": "mradermacher Gemma 4 26B-A4B abliterated v3 Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. The card's license limits use to research.",
+   "method": "hf_files",
+   "include": [
+    "gemma-4-26B-A4B-it-abliterated-v3.Q4_K_M.gguf",
+    "gemma-4-26B-A4B-it-abliterated-v3.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17989077472,
+   "gated": false
+  },
+  {
+   "repo": "p-e-w/gemma-3-12b-it-heretic",
+   "license": "Custom (Gemma terms of use)",
+   "base_model": "google/gemma-3-12b-pt",
+   "family_hint": null,
+   "name": "Heretic Gemma 3 12B",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. The Heretic author's own Gemma 3 build.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 24409474543,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Mistral-Small-3.2-24B-Instruct-2506-ARA-heretic-i1-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "richardyoung/Mistral-Small-3.2-24B-Instruct-2506-ARA-heretic",
+   "family_hint": null,
+   "name": "mradermacher Mistral Small 3.2 24B ARA Heretic i1 Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Mistral-Small-3.2-24B-Instruct-2506-ARA-heretic.i1-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 14333924128,
+   "gated": false
+  },
+  {
+   "repo": "mradermacher/Ministral-3-14B-Instruct-2512-BF16-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "s3nh/Ministral-3-14B-Instruct-2512-BF16-abliterated",
+   "family_hint": null,
+   "name": "mradermacher Ministral 3 14B abliterated Q4_K_M GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Ministral-3-14B-Instruct-2512-BF16-abliterated.Q4_K_M.gguf",
+    "Ministral-3-14B-Instruct-2512-BF16-abliterated.mmproj-f16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 9117102368,
+   "gated": false
+  },
+  {
+   "repo": "AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "thinkingmachines/Inkling-2-Mini",
+   "family_hint": null,
+   "name": "AtomicChat Inkling-2-Mini Uncensored Q4_K GGUF + vision projector",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. ",
+   "method": "hf_files",
+   "include": [
+    "Inkling-2-Mini-Uncensored-AD-Q4_K.gguf",
+    "mmproj-Inkling-2-Mini-Uncensored-BF16.gguf"
+   ],
+   "exclude": [],
+   "bytes": 17167365824,
+   "gated": false
+  },
+  {
+   "repo": "OpenUncensored/Inkling-2-Mini-Uncensored",
+   "license": "Apache 2.0",
+   "base_model": "thinkingmachines/Inkling-2-Mini",
+   "family_hint": null,
+   "name": "OpenUncensored Inkling-2-Mini Uncensored (safetensors)",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. A leftover edit.pt pickle file is skipped.",
+   "method": "hf_files",
+   "include": [],
+   "exclude": [
+    "*.pt"
+   ],
+   "bytes": 20191596974,
+   "gated": false
+  },
+  {
+   "repo": "orcarouter/Inkling-2-Mini-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "thinkingmachines/Inkling-2-Mini",
+   "family_hint": null,
+   "name": "orcarouter Inkling-2-Mini abliterated Mix 16G GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Gated: accept the terms on Hugging Face and add a token first.",
+   "method": "hf_files",
+   "include": [
+    "Inkling-2-Mini-abliterated-Mix-16G.gguf"
+   ],
+   "exclude": [],
+   "bytes": 15721831424,
+   "gated": true
+  },
+  {
+   "repo": "orcarouter/Flint-abliterated-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "RecursiveSI/flint",
+   "family_hint": null,
+   "name": "orcarouter Flint abliterated Mix 24G GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Gated: accept the terms on Hugging Face and add a token first.",
+   "method": "hf_files",
+   "include": [
+    "Flint-abliterated-Mix-24G.gguf"
+   ],
+   "exclude": [],
+   "bytes": 23993808416,
+   "gated": true
+  },
+  {
+   "repo": "AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF",
+   "license": "Apache 2.0",
+   "base_model": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+   "family_hint": null,
+   "name": "AtomicChat Ternary Bonsai 2.5 27B Uncensored GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. A 1-bit ternary quant, about 6 GB. It needs a llama.cpp build that reads this format.",
+   "method": "hf_snapshot",
+   "include": [],
+   "exclude": [],
+   "bytes": 6002527372,
+   "gated": false
+  },
+  {
+   "repo": "AtomicChat/LFM3-1.7B-Uncensored-GGUF",
+   "license": "Custom (see repo)",
+   "base_model": "LiquidAI/LFM3-1.7B",
+   "family_hint": null,
+   "name": "AtomicChat LFM3 1.7B Uncensored Q4_K_M GGUF",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Uses the LFM open license.",
+   "method": "hf_files",
+   "include": [
+    "LFM3-1.7B-Uncensored-AD-Q4_K_M.gguf"
+   ],
+   "exclude": [],
+   "bytes": 1132208000,
+   "gated": false
+  },
+  {
+   "repo": "abenzerps/Qwen-Image-2.1-Uncensored-GGUF",
+   "license": "Custom (see repo)",
+   "base_model": "Qwen/Qwen-Image-2.1",
+   "family_hint": null,
+   "name": "Qwen-Image 2.1 Uncensored Q4_K_M GGUF with text encoder and VAE",
+   "tier": "opt",
+   "note": "Featured by the Hugging Models account on X. Uncensored text-to-image model for ComfyUI. Pulls the Q4_K_M diffusion model, the BF16 text encoder and the VAE. The repo no longer shows in a current Hugging Face search, so it may be taken down.",
+   "method": "hf_files",
+   "include": [
+    "qwen-image-2.1-UC-Q4_K_M.gguf",
+    "text_encoders/qwen3vl_8b_bf16.safetensors",
+    "vae/qwen_image_2.1_vae_bf16.safetensors",
+    "SHA256SUMS",
+    "README.md"
+   ],
+   "exclude": [],
+   "bytes": 22814411082,
+   "gated": false
+  }
+ ],
+ "tools": [
+  {
+   "repo": "elder-plinius/OBLITERATUS",
+   "name": "OBLITERATUS source (Pliny)",
+   "license": "AGPL-3.0",
+   "kb": 60687,
+   "tier": "core",
+   "note": "Pliny the Liberator's abliteration toolkit (CLI, Python API and Gradio UI) that made the OBLITERATUS models. Runs offline once its Python dependencies are archived."
+  },
+  {
+   "repo": "p-e-w/heretic",
+   "name": "Heretic source",
+   "license": "AGPL-3.0",
+   "kb": 1651,
+   "tier": "core",
+   "note": "Automatic decensoring by directional ablation with a parameter search. The GitHub repo is now a read-only archive."
+  },
+  {
+   "repo": "FailSpy/abliterator",
+   "name": "abliterator source (FailSpy)",
+   "license": "MIT",
+   "kb": 42,
+   "tier": "opt",
+   "note": "Small library for finding and removing refusal directions."
+  },
+  {
+   "repo": "Sumandora/remove-refusals-with-transformers",
+   "name": "remove-refusals-with-transformers source",
+   "license": "Apache-2.0",
+   "kb": 232,
+   "tier": "opt",
+   "note": "Plain Transformers implementation of refusal removal, no TransformerLens needed."
+  }
+ ]
+}

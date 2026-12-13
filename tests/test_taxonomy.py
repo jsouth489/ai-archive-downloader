@@ -225,10 +225,13 @@ def _items():
 
 def test_every_catalog_item_has_the_reviewed_mapping():
     items = _items()
-    assert len(items) == 172
+    assert len(items) == 274
     assert len(EXPECTED) == 172
     for item in items:
-        assert EXPECTED[item["name"]] == (item["maker"], item["model_family"], item["section"], item["category"])
+        if item["suite"] != 11:
+            assert EXPECTED[item["name"]] == (item["maker"], item["model_family"], item["section"], item["category"])
+        else:
+            assert "uncensored" in item["tags"], item["name"]
         fresh = assign_taxonomy(item)
         assert fresh["maker"] == item["maker"]
         assert fresh["model_family"] == item["model_family"]
@@ -265,7 +268,7 @@ def test_dropdown_facets_have_no_empty_options_and_filters_combine():
         assert filter_items(items, {}, model=family), family
     for section in sections:
         assert filter_items(items, {}, section=section), section
-    assert len(filter_items(items, {})) == 172
+    assert len(filter_items(items, {})) == 274
     assert filter_items(items, {}, maker="DeepSeek", model="FLUX.2") == []
 
     qwen = [item["name"] for item in filter_items(items, {}, maker="Qwen")]
@@ -290,13 +293,15 @@ def test_dropdown_facets_have_no_empty_options_and_filters_combine():
         "FLUX.2 klein 4B VAE",
         "FLUX.2 klein 4B canonical repo",
     ]
-    both = [item["name"] for item in filter_items(items, {}, maker="Qwen", model="Qwen4")]
-    assert both == [
+    both = filter_items(items, {}, maker="Qwen", model="Qwen4")
+    assert [item["name"] for item in both if item["suite"] != 11] == [
         "Qwen4-35B-A3B (BF16 safetensors)",
         "Qwen4-35B-A3B FP8",
         "Qwen4-35B-A3B Q4_K_M GGUF + vision projector",
         "Qwen4-35B-A3B abliterated Q4_K_M (community)",
     ]
+    assert all("uncensored" in item["tags"] for item in both if item["suite"] == 11)
+    assert "OBLITERATUS Qwen4-35B-A3B (safetensors)" in [item["name"] for item in both]
     assert [item["name"] for item in filter_items(items, {}, q="bartowski")] == ["Nanbeige4.3-33B Q4_K_M GGUF"]
     unsloth = [item["name"] for item in filter_items(items, {}, q="unsloth")]
     assert "Gemma 4 31B Q4_K_M GGUF" in unsloth
@@ -317,15 +322,15 @@ def test_hyphen_and_version_spellings_do_not_fall_through():
 
 def test_static_assets_are_cache_busted_at_v7():
     html = INDEX.read_text(encoding="utf-8")
-    assert 'styles.css?v=9' in html
-    assert 'app.js?v=9' in html
+    assert 'styles.css?v=10' in html
+    assert 'app.js?v=10' in html
     assert "\u2014" not in html
     assert "\u2013" not in html
 
 
 def test_api_maker_model_and_section_filters(client):
     qwen = client.get("/api/items", params={"maker": "Qwen", "model": "Qwen4"}).json()
-    assert qwen["count"] == 4
+    assert qwen["count"] == 14
     assert all(item["model_family"] == "Qwen4" for item in qwen["items"])
     flux = client.get("/api/items", params={"model": "FLUX.2", "section": "configs_companions"}).json()
     assert flux["count"] == 2
