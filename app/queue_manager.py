@@ -13,6 +13,7 @@ from pathlib import Path
 from app.catalog import DONE_STATUSES, item_status, queue_warnings
 from app.checksums import checksum_outcome, local_path, verify_item
 from app.downloaders import build_spec, clear_complete_marker, read_complete_marker, write_complete_marker
+from app.logstore import LogStore
 from app.notifications import NotificationCenter
 from app.pickle_scan import scan_item
 from app.policy import evaluate as evaluate_policy
@@ -22,7 +23,7 @@ from app.risk import scan_formats
 from app.schedule import window_is_open, window_message
 from app.second_opinion import disagrees
 from app.throttle import RateLimiter
-from app.util import backoff_seconds, is_transient_error
+from app.util import backoff_seconds, is_transient_error, redact
 
 RETRY_WORDS = {
     "mismatch": "checksum mismatch",
@@ -101,6 +102,8 @@ class QueueManager:
         self._lock = threading.RLock()
         self._handles: dict = {}
         self._logs: dict[str, list[str]] = {}
+        self.logstore = LogStore(lambda: self.state.base_dir)
+        self._log_offline_noted = False
         self._samples: dict[str, tuple[float, int]] = {}
         self._limit_sig = None
         # Hashing a large model takes minutes, so it runs off the queue lock once the loop is running.
@@ -404,7 +407,11 @@ class QueueManager:
 
     def logs(self, item_id: str) -> list[str]:
         with self._lock:
-            return list(self._logs.get(item_id) or [])
+            lines = list(self._logs.get(item_id) or [])
+        if lines:
+            return lines
+        # After a restart memory is empty, so the log file on the archive has the last reason.
+        return self.logstore.tail(item_id)
 
     def resolve_pack(self, pack_id: str) -> list[str]:
         custom_items = self.custom.items()
@@ -854,14 +861,24 @@ class QueueManager:
         if not lines:
             return
         bucket = self._logs.setdefault(item_id, [])
+        try:
+            secret = self.token_getter() if self.token_getter else None
+        except Exception:  # noqa: BLE001 - a token lookup never blocks a log line
+            secret = None
+        fresh = []
         for line in lines:
             if not line:
                 continue
+            line = redact(line, secret)
             if bucket and bucket[-1] == line:
                 continue
             bucket.append(line)
+            fresh.append(line)
         if len(bucket) > 300:
             self._logs[item_id] = bucket[-300:]
+        if fresh and not self.logstore.append(item_id, fresh) and not self._log_offline_noted:
+            self._log_offline_noted = True
+            self._logs[item_id].append(f"Log file could not be written to the archive, so this log is kept in memory only: {self.logstore.offline_error}")
 
     def _finish_download(self, item_id: str) -> None:
         item = self._item(item_id)

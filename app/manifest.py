@@ -67,7 +67,7 @@ def _files_for(base: Path, rel: str) -> list[dict]:
         for child in sorted(target.rglob("*")):
             if not child.is_file():
                 continue
-            if child.name in SKIP_NAMES or child.name.endswith(".download-complete.json"):
+            if child.name in SKIP_NAMES or child.name.endswith(".download-complete.json") or ".logs" in child.relative_to(target).parts:
                 continue
             paths.append(child)
     rows = []

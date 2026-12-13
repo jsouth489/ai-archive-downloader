@@ -15,6 +15,8 @@ SKIP_NAMES = {
 
 def _skipped(path: Path) -> bool:
     name = path.name
+    if ".logs" in path.parts:
+        return True  # download logs on the archive are not part of any model
     if name in SKIP_NAMES:
         return True
     if name.endswith(".partial") or name.endswith(".download-complete.json"):
