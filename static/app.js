@@ -130,6 +130,7 @@ function showTab(name) {
   document.querySelectorAll("main section").forEach((section) => {
     section.hidden = section.dataset.view !== name;
   });
+  if (name === "integrity" && typeof loadDriftWatch === "function") loadDriftWatch();
 }
 
 function renderStats() {
@@ -715,6 +716,10 @@ function fillSettingsOnce() {
   if (updates) updates.checked = !!settings.updates_enabled;
   const interval = document.getElementById("updates-interval");
   if (interval && settings.updates_interval_hours) interval.value = settings.updates_interval_hours;
+  const driftHours = document.getElementById("drift-check-hours");
+  if (driftHours && settings.drift_check_hours != null) driftHours.value = settings.drift_check_hours;
+  const agentQueue = document.getElementById("agent-queue-enabled");
+  if (agentQueue) agentQueue.checked = !!settings.agent_queue_enabled;
   const autoVerify = document.getElementById("auto-verify-checksums");
   if (autoVerify) autoVerify.checked = settings.auto_verify_checksums !== false;
   const secondOpinion = document.getElementById("second-opinion-verify");
@@ -1155,6 +1160,8 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     aria2_connections: Number(document.getElementById("aria2-connections").value || 4),
     updates_enabled: document.getElementById("updates-enabled").checked,
     updates_interval_hours: Number(document.getElementById("updates-interval").value),
+    drift_check_hours: Number(document.getElementById("drift-check-hours").value),
+    agent_queue_enabled: document.getElementById("agent-queue-enabled").checked,
     auto_verify_checksums: document.getElementById("auto-verify-checksums").checked,
     second_opinion_verify: document.getElementById("second-opinion-verify").checked,
     checksum_max_retries: Number(document.getElementById("checksum-max-retries").value),
@@ -1281,6 +1288,37 @@ document.getElementById("notify-test").addEventListener("click", async () => {
     document.getElementById("notify-status").textContent = result.summary || "Test notification finished.";
   } catch (err) {
     document.getElementById("notify-status").textContent = err.message;
+  }
+});
+function describeDriftWatch(status) {
+  if (!status.enabled) return "Scheduled checks are off." + (status.last_run_at ? " Last check " + new Date(status.last_run_at).toLocaleString() + "." : "");
+  const parts = [];
+  if (status.last_run_at) {
+    parts.push("Last check " + new Date(status.last_run_at).toLocaleString() + ": " + status.checked + " items, " + status.changed.length + " changed upstream.");
+  } else {
+    parts.push("No check has run yet.");
+  }
+  if (status.error) parts.push("The last check failed: " + status.error);
+  if (status.next_run_at) parts.push("Next check " + new Date(status.next_run_at).toLocaleString() + ".");
+  return parts.join(" ");
+}
+async function loadDriftWatch() {
+  const line = document.getElementById("drift-watch-status");
+  try {
+    line.textContent = describeDriftWatch(await api("/api/drift-watch"));
+  } catch (err) {
+    line.textContent = err.message;
+  }
+}
+document.getElementById("drift-watch-run").addEventListener("click", async () => {
+  const line = document.getElementById("drift-watch-status");
+  line.textContent = "Checking upstream...";
+  try {
+    const status = await api("/api/drift-watch/run", { method: "POST" });
+    line.textContent = describeDriftWatch(status);
+    refreshSoon();
+  } catch (err) {
+    line.textContent = err.message;
   }
 });
 document.getElementById("export-manifest").addEventListener("click", () => exportManifest("manifest-result"));

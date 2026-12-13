@@ -106,74 +106,19 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/revisions/check-drift")
     def check_drift(body: DriftIn):
-        from app.revisions import baseline_revision, upstream_head
+        items = [_require_item(app, item_id) for item_id in body.item_ids] if body.item_ids else None
+        result = app.state.drift.check(items)
+        for row in result["items"]:
+            row.pop("unreadable", None)
+        return result
 
-        catalog_items = app.state.catalog.all_items(app.state.custom.items())
-        records = app.state.state.snapshot()["items"]
-        if body.item_ids:
-            selected = []
-            for item_id in body.item_ids:
-                item = _require_item(app, item_id)
-                selected.append(item)
-        else:
-            selected = []
-            for item in catalog_items:
-                record = records.get(item["id"]) or {}
-                if baseline_revision(item, record):
-                    selected.append(item)
-        fetch = app.state.checksum_fetch
-        token = app.state.tokens.get()
-        rows = []
-        for item in selected:
-            record = app.state.state.snapshot()["items"].get(item["id"]) or {}
-            pinned = (record.get("pinned_revision") or item.get("pinned_revision") or "").strip()
-            resolved = (record.get("resolved_revision") or "").strip()
-            baseline = pinned or resolved
-            if not baseline:
-                rows.append(
-                    {
-                        "id": item["id"],
-                        "name": item.get("name"),
-                        "drift": False,
-                        "baseline": "",
-                        "upstream_revision": "",
-                        "message": "No pinned or archived revision yet.",
-                    }
-                )
-                continue
-            upstream = upstream_head(item, fetch, token)
-            upstream_sha = (upstream.get("sha") or "").strip()
-            if not upstream_sha:
-                rows.append(
-                    {
-                        "id": item["id"],
-                        "name": item.get("name"),
-                        "drift": False,
-                        "baseline": baseline,
-                        "pinned_revision": pinned,
-                        "resolved_revision": resolved,
-                        "upstream_revision": record.get("upstream_revision") or "",
-                        "message": upstream.get("error") or "Upstream revision could not be read.",
-                    }
-                )
-                continue
-            drifted = upstream_sha != baseline
-            app.state.state.update_record(item["id"], upstream_revision=upstream_sha, drift=drifted)
-            message = "Upstream moved." if drifted else "Upstream matches the archived revision."
-            rows.append(
-                {
-                    "id": item["id"],
-                    "name": item.get("name"),
-                    "drift": drifted,
-                    "baseline": baseline,
-                    "pinned_revision": pinned,
-                    "resolved_revision": resolved,
-                    "upstream_revision": upstream_sha,
-                    "message": message,
-                }
-            )
-        app.state.state.save()
-        return {"items": rows, "drifted": sum(1 for row in rows if row.get("drift"))}
+    @app.get("/api/drift-watch")
+    def drift_watch_status():
+        return app.state.drift.status()
+
+    @app.post("/api/drift-watch/run")
+    def drift_watch_run():
+        return app.state.drift.run_once()
 
     def _diff(item_id: str) -> dict:
         from app.upstream_diff import DiffError, diff_item

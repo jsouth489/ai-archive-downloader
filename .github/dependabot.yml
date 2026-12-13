@@ -1,0 +1,15 @@
+# Dependabot keeps the GitHub Actions in .github/workflows current.
+# Python packages are pinned with hashes in requirements.lock, which Dependabot
+# does not read, so the weekly "Dependencies" workflow checks those instead.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

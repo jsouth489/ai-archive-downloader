@@ -17,7 +17,9 @@ def register(app: FastAPI) -> None:
         values = body.model_dump(exclude_none=True)
         _validate_settings(values)
         _guard_command_settings(app, values)
-        return {"settings": app.state.queue.update_settings(values)}
+        saved = app.state.queue.update_settings(values)
+        app.state.agent.sync()
+        return {"settings": saved}
 
     @app.post("/api/base-dir")
     def save_base(body: BaseDirIn):
@@ -26,6 +28,7 @@ def register(app: FastAPI) -> None:
             raise HTTPException(400, "Enter a folder path.")
         app.state.state.set_base(path)
         app.state.custom.set_base(path)
+        app.state.agent.sync()
         stored = read_json(app.state.config.user_config_path) or {}
         stored["base_dir"] = path
         atomic_write_json(app.state.config.user_config_path, stored)
@@ -52,7 +55,8 @@ def register(app: FastAPI) -> None:
     def import_state(payload: dict):
         state = app.state.state
         if isinstance(payload.get("settings"), dict):
-            values = {key: value for key, value in payload["settings"].items() if key in state.settings()}
+            # An imported file can never turn on agent access; that takes the Settings switch.
+            values = {key: value for key, value in payload["settings"].items() if key in state.settings() and key != "agent_queue_enabled"}
             _validate_settings(values)
             _guard_command_settings(app, values)
             app.state.queue.update_settings(values)

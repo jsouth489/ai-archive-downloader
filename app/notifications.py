@@ -133,6 +133,8 @@ class NotificationCenter:
             "free_bytes": detail.get("free_bytes"),
             "sent_at": _now(),
         }
+        if detail.get("names"):
+            payload["names"] = [str(name) for name in detail["names"]]
         result: dict = {"event": event, "payload": payload}
         if settings.get("desktop_notifications", True):
             result["desktop"] = self._desktop(title, body)
@@ -221,6 +223,15 @@ def _copy(event: str, detail: dict) -> tuple[str, str]:
     if event == "check_warning":
         name = detail.get("name") or detail.get("item_id") or "item"
         return "Offline AI Archive", f"The two checksum checks disagree for {name}. Look at it before you rely on it."
+    if event == "upstream_changed":
+        names = [str(name) for name in detail.get("names") or []]
+        count = int(detail.get("count") or len(names) or 1)
+        if count == 1:
+            label = names[0] if names else "1 item"
+            return "Offline AI Archive", f"Upstream changed for {label}. Your archived copy is older than the source."
+        shown = ", ".join(names[:3])
+        more = f" and {count - 3} more" if count > 3 else ""
+        return "Offline AI Archive", f"Upstream changed for {count} items: {shown}{more}. Your archived copies are older than the source."
     return "Offline AI Archive", detail.get("message") or event
 
 

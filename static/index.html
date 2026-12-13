@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=7">
+  <link rel="stylesheet" href="/static/styles.css?v=8">
 </head>
 <body>
   <header class="top">
@@ -277,6 +277,12 @@
         <button type="button" id="offline-verify" data-testid="offline-verify">Offline Verify Mode</button>
       </div>
       <pre id="manifest-result" data-testid="manifest-result"></pre>
+      <h3>Upstream change alerts</h3>
+      <p class="help">The app checks each pinned or archived item's upstream on a schedule and sends one alert (desktop and webhook) when it moves. It never downloads anything by itself. Set how often in Settings.</p>
+      <div class="row">
+        <button type="button" id="drift-watch-run" data-testid="drift-watch-run">Check now</button>
+      </div>
+      <p id="drift-watch-status" data-testid="drift-watch-status" class="meta"></p>
       <h3>License report</h3>
       <p class="help">Download a CSV of each item's license, license type, gated access and pickle risk, for a compliance review.</p>
       <div class="row">
@@ -330,6 +336,10 @@
         <label>Update interval hours
           <input id="updates-interval" data-testid="updates-interval" type="number" min="1" max="168" value="24">
         </label>
+        <label>Check upstream for changes every (hours, 0 is off)
+          <input id="drift-check-hours" data-testid="drift-check-hours" type="number" min="0" max="168" value="24">
+        </label>
+        <label class="check"><input id="agent-queue-enabled" data-testid="agent-queue-enabled" type="checkbox"> Let AI agents queue downloads (through the MCP server)</label>
         <label>Max attempts
           <input id="max-retries" data-testid="max-retries" type="number" min="0" max="20" value="5">
         </label>
@@ -436,6 +446,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>

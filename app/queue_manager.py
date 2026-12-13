@@ -314,6 +314,11 @@ class QueueManager:
             self._logs.pop(item_id, None)
             self.state.save()
 
+    def note(self, item_id: str, line: str) -> None:
+        """Add one line to an item's log, such as who queued it."""
+        with self._lock:
+            self._append_logs(item_id, [line])
+
     def logs(self, item_id: str) -> list[str]:
         with self._lock:
             return list(self._logs.get(item_id) or [])

@@ -1,0 +1,59 @@
+name: Dependencies
+
+# Every Monday: audit the locked packages for known vulnerabilities, and report
+# which packages have newer releases. Nothing is changed in the repository; the
+# refreshed lock file is attached to the run for review.
+on:
+  schedule:
+    - cron: "17 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install pip-audit
+      - run: pip-audit -r requirements.lock --require-hashes --disable-pip
+
+  updates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install uv
+      - name: Compile a refreshed lock
+        run: |
+          cp requirements.lock refreshed.lock
+          uv pip compile --universal --generate-hashes --python-version 3.11 --upgrade --quiet -o refreshed.lock requirements.txt
+      - name: List newer versions
+        run: |
+          grep -E '^[A-Za-z0-9_.-]+==' requirements.lock | sort > before.txt
+          grep -E '^[A-Za-z0-9_.-]+==' refreshed.lock | sort > after.txt
+          {
+            echo "## Python package updates"
+            if cmp -s before.txt after.txt; then
+              echo "Every locked package is on its newest release."
+            else
+              echo "| Package | Locked | Newest |"
+              echo "| --- | --- | --- |"
+              join -t= -a2 -e "(new)" -o 0,1.2,2.2 \
+                <(sed 's/==/=/; s/ .*//' before.txt | sort -t= -k1,1) \
+                <(sed 's/==/=/; s/ .*//' after.txt | sort -t= -k1,1) \
+                | awk -F= '$2 != $3 { print "| " $1 " | " $2 " | " $3 " |" }'
+              echo
+              echo "To take them: download the refreshed-lock artifact, replace requirements.lock with it, and open a pull request so CI runs the tests."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: refreshed-lock
+          path: refreshed.lock

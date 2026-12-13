@@ -83,7 +83,8 @@ The speed cap is exact for the built-in Python and curl HTTP downloads. Hugging 
 - **Mirror to a second drive.** In Integrity, pick a target folder and **Mirror now**. It copies every file in the manifest, skips files that already match, checks each copy's SHA256, and never deletes anything on the target. It refuses to start if the manifest signature does not match.
 - **aria2 engine.** Choose aria2 in Settings for plain file URLs, with 1 to 16 connections per file. If `aria2c` is not installed, that download falls back to the built-in Python downloader and says so in the log. The prerequisites bar can install aria2.
 - **License report.** Integrity has **Download License Report**: a CSV of each item's license, license type, gated access and pickle risk, for the items in your archive or the whole catalog.
-- **Agent access over MCP (read-only).** `app/mcp_server.py` lets an AI agent such as Claude Desktop list and look up what is in the archive. It cannot download, delete or change anything. Add it to the agent's MCP config:
+- **Upstream change alerts.** Every 24 hours by default, the app checks the upstream of each pinned or archived item and sends one desktop and webhook alert when it moves, naming the items. The same change never alerts twice. Change the interval, or set 0 to turn it off, in Settings with **Check upstream for changes every**. Integrity shows the last and next check and has **Check now**. The check never downloads anything.
+- **Agent access over MCP.** `app/mcp_server.py` lets an AI agent such as Claude Desktop list and look up what is in the archive. It cannot delete anything or change settings. Add it to the agent's MCP config:
 
 ```json
 {
@@ -96,6 +97,9 @@ The speed cap is exact for the built-in Python and curl HTTP downloads. Hugging 
   }
 }
 ```
+
+  Queueing is off by default. Turn on **Let AI agents queue downloads** in Settings and the `queue_items` tool can add up to 20 catalog items at a time to the queue, with the app running. The app then writes a separate agent token to `data/agent_token.json`, readable only by your user. That token opens the queue endpoint and nothing else, and the MCP server only sends it to `127.0.0.1`, `localhost` or `[::1]`. The usual free-space check still applies. Turning the switch off, or quitting the app, deletes the token. Each item's log says when an agent queued it, and an imported backup can never turn the switch on.
+- **Dependency checks.** Dependabot keeps the GitHub Actions current. Every Monday the Dependencies workflow audits `requirements.lock` for known vulnerabilities and lists packages with newer releases, with a refreshed lock file attached to the run. CI fails if `requirements.lock` and `requirements.txt` drift apart.
 
 ## Security
 
