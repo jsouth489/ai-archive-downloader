@@ -26,6 +26,7 @@ from app.editions import load_plugins
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
 from app.notifications import NotificationCenter
+from app.parity import Parity
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
 from app.runtimes import Runtimes
@@ -148,6 +149,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.meta = meta
     app.state.drift = drift
     app.state.scrub = scrubber
+    app.state.parity = Parity(lambda: state.base_dir, lambda: state.settings().get("parity_percent", 0), queue._has_active_work)
     app.state.agent = agent
     app.state.runtimes = Runtimes(config.data_dir, lambda: state.base_dir, state.settings)
     app.state.team = TeamService(config.data_dir, settings=state.settings)

@@ -88,7 +88,7 @@ class Scrubber:
             except ValueError:
                 continue
             try:
-                paths = [root] if root.is_file() else sorted(p for p in root.rglob("*") if p.is_file() and ".git" not in p.parts)
+                paths = [root] if root.is_file() else sorted(p for p in root.rglob("*") if p.is_file() and not {".git", ".parity"} & set(p.parts))
             except OSError:
                 continue
             for path in paths:

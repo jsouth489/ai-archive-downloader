@@ -82,6 +82,7 @@ class SettingsIn(BaseModel):
     wheel_python: str | None = None
     wheel_platform: str | None = None
     scrub_interval_hours: int | None = None
+    parity_percent: StrictInt | None = None
     auto_export_manifest: bool | None = None
     mirror_interval_hours: int | None = None
     mirror_target: str | None = None
@@ -285,6 +286,8 @@ def _validate_settings(values: dict) -> None:
         raise HTTPException(400, "Upstream check interval must be from 0 to 168 hours (0 turns it off).")
     from app.wheels import PLATFORMS, PYTHONS
 
+    if "parity_percent" in values and not 0 <= int(values["parity_percent"]) <= 30:
+        raise HTTPException(400, "Repair file size must be from 0 to 30 percent (0 turns it off).")
     if "scrub_interval_hours" in values and not 0 <= int(values["scrub_interval_hours"]) <= 2160:
         raise HTTPException(400, "Archive check interval must be from 0 to 2160 hours (0 turns it off).")
 

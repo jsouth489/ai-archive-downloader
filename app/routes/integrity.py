@@ -124,6 +124,37 @@ def register(app: FastAPI) -> None:
     def scrub_run(max_files: int = 25):
         return app.state.scrub.run_batch(max(1, min(int(max_files), 500)))
 
+    @app.get("/api/parity/status")
+    def parity_status(path: str = ""):
+        from app.parity import ParityError
+
+        try:
+            return app.state.parity.status(path)
+        except ParityError as exc:
+            raise HTTPException(exc.status, exc.message) from exc
+
+    @app.post("/api/parity/build")
+    def parity_build(body: HashIn):
+        from app.parity import ParityError
+
+        try:
+            return app.state.parity.build(body.path)
+        except ParityError as exc:
+            raise HTTPException(exc.status, exc.message) from exc
+        except OSError as exc:
+            raise HTTPException(400, f"Could not build repair files: {exc}") from exc
+
+    @app.post("/api/parity/repair")
+    def parity_repair(body: HashIn):
+        from app.parity import ParityError
+
+        try:
+            return app.state.parity.repair(body.path)
+        except ParityError as exc:
+            raise HTTPException(exc.status, exc.message) from exc
+        except OSError as exc:
+            raise HTTPException(400, f"Could not repair that file: {exc}") from exc
+
     @app.post("/api/drift-watch/run")
     def drift_watch_run():
         return app.state.drift.run_once()

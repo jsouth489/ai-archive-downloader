@@ -207,11 +207,13 @@ function renderPrereqs() {
     ["curl", "curl"],
     ["docker", "docker"],
     ["aria2", "aria2c"],
+    ["par2", "par2"],
   ];
   tools.forEach(([key, label]) => {
     const row = snap.prereqs[key];
     if (!row) return;
     if (key === "aria2" && !(snap.settings && snap.settings.http_engine === "aria2")) return;
+    if (key === "par2" && !(snap.settings && Number(snap.settings.parity_percent) > 0)) return;
     if (key === "git_lfs" && !(snap.prereqs.git && snap.prereqs.git.ok)) return;
     const ok = !!row.ok;
     const extra = row.optional ? " optional" : "";
@@ -920,6 +922,8 @@ function fillSettingsOnce() {
   if (driftHours && settings.drift_check_hours != null) driftHours.value = settings.drift_check_hours;
   const scrubHours = document.getElementById("scrub-interval-hours");
   if (scrubHours && settings.scrub_interval_hours != null) scrubHours.value = settings.scrub_interval_hours;
+  const parityPercent = document.getElementById("parity-percent");
+  if (parityPercent && settings.parity_percent != null) parityPercent.value = settings.parity_percent;
   const agentQueue = document.getElementById("agent-queue-enabled");
   if (agentQueue) agentQueue.checked = !!settings.agent_queue_enabled;
   const autoVerify = document.getElementById("auto-verify-checksums");
@@ -1447,6 +1451,7 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     updates_interval_hours: Number(document.getElementById("updates-interval").value),
     drift_check_hours: Number(document.getElementById("drift-check-hours").value),
     scrub_interval_hours: Number(document.getElementById("scrub-interval-hours").value),
+    parity_percent: Number(document.getElementById("parity-percent").value),
     agent_queue_enabled: document.getElementById("agent-queue-enabled").checked,
     auto_verify_checksums: document.getElementById("auto-verify-checksums").checked,
     second_opinion_verify: document.getElementById("second-opinion-verify").checked,
@@ -1634,6 +1639,24 @@ async function loadScrub() {
     line.textContent = err.message;
   }
 }
+async function parityAction(kind) {
+  const line = document.getElementById("parity-status");
+  const input = document.getElementById(kind === "build" ? "parity-folder" : "parity-file");
+  const path = input.value.trim();
+  if (kind === "repair" && !path) {
+    line.textContent = "Enter the path of the file to repair.";
+    return;
+  }
+  line.textContent = kind === "build" ? "Building repair files. Large folders take a while..." : "Repairing the file...";
+  try {
+    const result = await api("/api/parity/" + kind, jsonOptions({ path }));
+    line.textContent = result.message || "Done.";
+  } catch (err) {
+    line.textContent = err.message;
+  }
+}
+document.getElementById("parity-build").addEventListener("click", () => parityAction("build"));
+document.getElementById("parity-repair").addEventListener("click", () => parityAction("repair"));
 document.getElementById("scrub-run").addEventListener("click", async () => {
   const line = document.getElementById("scrub-status");
   line.textContent = "Checking archived files...";

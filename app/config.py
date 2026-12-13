@@ -51,6 +51,7 @@ DEFAULT_SETTINGS = {
     "catalog_feed_url": "",
     "team_session_hours": 12,
     "scrub_interval_hours": 168,
+    "parity_percent": 0,  # PAR2 repair data as a percent of each folder; 0 is off
     "auto_export_manifest": False,
     "mirror_interval_hours": 0,
     "mirror_target": "",

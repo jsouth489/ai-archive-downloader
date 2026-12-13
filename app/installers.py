@@ -72,6 +72,16 @@ def install_plan(tool: str, env: dict | None = None) -> dict:
         return _package_plan("curl", "", system, managers, cask=False)
     if tool == "aria2":
         return _package_plan("aria2", "aria2.aria2", system, managers, cask=False)
+    if tool == "par2":
+        if system == "Windows":
+            return {
+                "argv": [],
+                "display": "",
+                "fallback_argv": None,
+                "fallback_display": "",
+                "next_action": "Download par2cmdline from its GitHub releases page and put par2.exe on your PATH.",
+            }
+        return _package_plan("par2", "", system, managers, cask=False)
     if tool == "docker":
         plan = _package_plan("docker", "Docker.DockerDesktop", system, managers, cask=True)
         plan["next_action"] = "Open Docker Desktop once so it can finish its own setup."

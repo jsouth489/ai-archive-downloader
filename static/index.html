@@ -494,6 +494,23 @@
               <p id="scrub-status" data-testid="scrub-status" class="meta" role="status"></p>
             </div>
             <div class="card">
+              <h3>Repair files</h3>
+              <p class="help">PAR2 repair files let the app rebuild a damaged file from spare data kept beside it. They need the optional par2 tool and are off until you set a size in Settings, under Checks. At 5 percent, a 10 TB archive writes about 500 GB of extra data, so start with one folder.</p>
+              <label>Folder in the archive
+                <input id="parity-folder" data-testid="parity-folder" type="text" placeholder="for example, the suite folder">
+              </label>
+              <div class="row">
+                <button type="button" class="primary" id="parity-build" data-testid="parity-build" data-role-min="operator">Build repair files</button>
+              </div>
+              <label>File to repair
+                <input id="parity-file" data-testid="parity-file" type="text" placeholder="a path from the archive health check">
+              </label>
+              <div class="row">
+                <button type="button" id="parity-repair" data-testid="parity-repair" data-role-min="operator">Repair this file</button>
+              </div>
+              <p id="parity-status" data-testid="parity-status" class="meta" role="status"></p>
+            </div>
+            <div class="card">
               <h3>New model alerts</h3>
               <p class="help">Looks for new catalog entries and new upstream releases on a schedule. Turn it on in Settings, under Checks.</p>
               <div class="row">
@@ -717,6 +734,9 @@
               </label>
               <label>Re-check archived files every (hours, 0 is off)
                 <input id="scrub-interval-hours" data-testid="scrub-interval-hours" type="number" min="0" max="2160" value="168">
+              </label>
+              <label>Repair file size (percent of each folder, 0 is off)
+                <input id="parity-percent" data-testid="parity-percent" type="number" min="0" max="30" value="0">
               </label>
               <label class="check"><input id="updates-enabled" data-testid="updates-enabled" type="checkbox"> Auto-check for new models and updates</label>
               <label>Update interval hours

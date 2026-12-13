@@ -120,6 +120,7 @@ The sidebar groups the app the same way.
 **Backup and move:**
 
 - **Mirror to a second drive.** Copies every file in the signed manifest, skips matches, checks each copy and never deletes on the target.
+- **Repair files.** With the optional `par2` tool installed and a size set in Settings (0 is off, up to 30 percent), the app builds PAR2 repair data for a folder in `.parity/` beside it. A file the health check reports as changed can be rebuilt from it, and the damaged copy is kept until the rebuilt one matches its recorded hash. At 5 percent, a 10 TB archive needs about 500 GB more space.
 - **Restore.** A drill proves the mirror can stand in for the archive, then copies missing or damaged files back. A restore needs a manifest signed by this computer's key.
 - **Save space.** Finds identical files and hard-links them, checking each file again just before it changes.
 - **Transfer packs.** Splits the archive into signed, checksummed chunks for a USB drive or a one-way link, and rebuilds it on the far side.

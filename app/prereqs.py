@@ -51,6 +51,7 @@ CURL_FIX = "curl ships with Windows 11. If it is missing: winget install curl"
 LOGIN_FIX = "hf auth login"
 DOCKER_FIX = "Install Docker Desktop if you want the optional image packs."
 GIT_LFS_FIX = "Git for Windows includes Git LFS. Elsewhere: brew install git-lfs, or apt install git-lfs. Then run git lfs install once."
+PAR2_FIX = "Optional, for repair files: brew install par2, or apt install par2. On Windows, put par2.exe from par2cmdline on your PATH."
 ARIA2_FIX = "Optional, for the aria2 download engine: winget install aria2.aria2, brew install aria2, or apt install aria2"
 
 
@@ -74,6 +75,7 @@ class PrereqChecker:
                 "curl": self._tool("curl", CURL_FIX),
                 "docker": {**self._tool("docker", DOCKER_FIX), "optional": True},
                 "aria2": {**self._tool("aria2c", ARIA2_FIX), "optional": True},
+                "par2": {**self._tool("par2", PAR2_FIX), "optional": True},
             }
             self._cache_at = now
         result = dict(self._cache)
