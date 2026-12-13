@@ -50,6 +50,9 @@ DEFAULT_SETTINGS = {
     "catalog_feed_url": "",
     "team_session_hours": 12,
     "scrub_interval_hours": 168,
+    "auto_export_manifest": False,
+    "mirror_interval_hours": 0,
+    "mirror_target": "",
     "wheel_python": "3.12",
     "wheel_platform": "win_amd64",
     "policy": {

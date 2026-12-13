@@ -106,6 +106,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             drift.start_background()
             scrubber.start_background()
             update_watch.start_background()
+            app.state.autosync.start_background()
         if config.open_browser:
             url = f"http://{config.host}:{config.port}"
             threading.Timer(0.8, lambda: webbrowser.open(url)).start()
@@ -113,6 +114,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         drift.shutdown()
         scrubber.shutdown()
         update_watch.shutdown()
+        app.state.autosync.shutdown()
         agent.close()
         queue.shutdown()
 

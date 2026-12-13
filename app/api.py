@@ -80,6 +80,9 @@ class SettingsIn(BaseModel):
     wheel_python: str | None = None
     wheel_platform: str | None = None
     scrub_interval_hours: int | None = None
+    auto_export_manifest: bool | None = None
+    mirror_interval_hours: int | None = None
+    mirror_target: str | None = None
 
 
 class CaptureIn(BaseModel):
@@ -269,6 +272,14 @@ def _validate_settings(values: dict) -> None:
     if "scrub_interval_hours" in values and not 0 <= int(values["scrub_interval_hours"]) <= 2160:
         raise HTTPException(400, "Archive check interval must be from 0 to 2160 hours (0 turns it off).")
 
+    if "mirror_interval_hours" in values and not 0 <= int(values["mirror_interval_hours"]) <= 2160:
+        raise HTTPException(400, "Mirror interval must be from 0 to 2160 hours (0 turns it off).")
+    if "mirror_target" in values:
+        target = str(values["mirror_target"] or "").strip()
+        if len(target) > 1000 or any(ch in target for ch in "\r\n\0"):
+            raise HTTPException(400, "Enter one folder path for the mirror.")
+        if target and not (Path(target).is_absolute() or target.startswith("\\\\")):
+            raise HTTPException(400, "Use a full folder path for the mirror.")
     if "wheel_python" in values and values["wheel_python"] not in PYTHONS:
         raise HTTPException(400, "Wheel Python version must be one of " + ", ".join(PYTHONS) + ".")
     if "wheel_platform" in values and values["wheel_platform"] not in PLATFORMS:

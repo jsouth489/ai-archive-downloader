@@ -112,6 +112,7 @@ class QueueManager:
         self._thread: threading.Thread | None = None
         self._saw_work = False
         self._drain_announced = False
+        self.drain_hooks: list = []  # called once each time the queue finishes
         self._configure_limiter()
 
     def start_background(self) -> None:
@@ -1211,6 +1212,11 @@ class QueueManager:
             return
         self._drain_announced = True
         self._notify("queue_completed", {"message": "Queue completed. All items finished."})
+        for hook in list(self.drain_hooks):
+            try:
+                hook()
+            except Exception:
+                logger.exception("queue drain hook failed")
 
     def _notify(self, event: str, detail: dict) -> None:
         try:

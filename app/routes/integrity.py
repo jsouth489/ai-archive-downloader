@@ -163,25 +163,13 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/manifest/export")
     def manifest_export():
-        from app.manifest import export_manifest
-        from app.signing import SigningUnavailable, sign_archive
+        from app.autosync import export_and_sign
 
         items = app.state.catalog.all_items(app.state.custom.items())
-        records = app.state.state.snapshot()["items"]
         try:
-            from app.policy import get_policy, is_active, policy_manifest_entry
-
-            policy = get_policy(app.state.state.settings())
-            payload = export_manifest(app.state.state.base_dir, items, records, policy_manifest_entry(policy) if is_active(policy) else None)
+            return export_and_sign(app.state.state, items, app.state.config.data_dir)
         except OSError as exc:
             raise HTTPException(400, f"Could not write the archive manifest: {exc}") from exc
-        try:
-            signing = sign_archive(app.state.state.base_dir, app.state.config.data_dir)
-        except SigningUnavailable as exc:
-            signing = {"status": "unavailable", "message": str(exc)}
-        except OSError as exc:
-            signing = {"status": "error", "message": f"Could not sign the manifest: {exc}"}
-        return {**payload, "signing": signing}
 
     @app.get("/api/manifest/key")
     def manifest_key():

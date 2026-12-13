@@ -153,6 +153,7 @@ function showTab(name, keepHash) {
   }
   if (name === "integrity" && typeof loadDriftWatch === "function") loadDriftWatch();
   if (name === "integrity" && typeof loadScrub === "function") loadScrub();
+  if (name === "backup" && typeof loadMirrorSchedule === "function") loadMirrorSchedule();
   if (typeof onViewShown === "function") onViewShown(name);
 }
 
@@ -1633,6 +1634,39 @@ document.getElementById("mirror-start").addEventListener("click", async () => {
     box.textContent = err.message;
   }
 });
+async function loadMirrorSchedule() {
+  const line = document.getElementById("mirror-schedule-status");
+  try {
+    const status = await api("/api/mirror/status");
+    const schedule = status.schedule || {};
+    document.getElementById("mirror-interval-hours").value = schedule.interval_hours || 0;
+    document.getElementById("auto-export-manifest").checked = !!schedule.auto_export_manifest;
+    const target = document.getElementById("mirror-target");
+    if (schedule.target && !target.value) target.value = schedule.target;
+    const parts = [];
+    parts.push(schedule.enabled ? "Next scheduled copy: " + (schedule.next_run || "soon") + "." : "The schedule is off.");
+    if (schedule.last_run) parts.push("Last run " + schedule.last_run + ": " + (schedule.last_result || "") + (schedule.last_error ? " " + schedule.last_error : ""));
+    if (schedule.last_export) parts.push("Manifest last refreshed " + schedule.last_export + ". " + (schedule.last_export_result || ""));
+    line.textContent = parts.join(" ");
+  } catch (err) {
+    line.textContent = err.message;
+  }
+}
+
+document.getElementById("mirror-schedule-save").addEventListener("click", async () => {
+  try {
+    await api("/api/settings", jsonOptions({
+      mirror_interval_hours: Number(document.getElementById("mirror-interval-hours").value || 0),
+      mirror_target: document.getElementById("mirror-target").value.trim(),
+      auto_export_manifest: document.getElementById("auto-export-manifest").checked,
+    }));
+    flash("Mirror schedule saved.");
+    await loadMirrorSchedule();
+  } catch (err) {
+    document.getElementById("mirror-schedule-status").textContent = err.message;
+  }
+});
+
 document.getElementById("mirror-cancel").addEventListener("click", async () => {
   await api("/api/mirror/cancel", { method: "POST" });
   await pollMirror();

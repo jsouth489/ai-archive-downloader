@@ -547,6 +547,16 @@
                 <button type="button" id="mirror-cancel" data-testid="mirror-cancel" data-role-min="admin">Stop</button>
               </div>
               <pre id="mirror-result" data-testid="mirror-result" role="status"></pre>
+              <h4>On a schedule</h4>
+              <p class="help">The schedule copies to the folder above, waits while a download is running, and will not start on a manifest that this computer has not signed. Mirror now still works on an unsigned manifest.</p>
+              <div class="row">
+                <label>Every (hours, 0 is off) <input id="mirror-interval-hours" data-testid="mirror-interval-hours" type="number" min="0" max="2160" step="1"></label>
+                <label class="check"><input id="auto-export-manifest" data-testid="auto-export-manifest" type="checkbox"> Refresh and sign the manifest when the queue finishes</label>
+              </div>
+              <div class="row">
+                <button type="button" id="mirror-schedule-save" data-testid="mirror-schedule-save" data-role-min="admin">Save schedule</button>
+              </div>
+              <p id="mirror-schedule-status" data-testid="mirror-schedule-status" class="meta" role="status"></p>
             </div>
             <div class="card">
               <h3>Restore</h3>

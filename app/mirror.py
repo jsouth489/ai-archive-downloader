@@ -87,7 +87,7 @@ class MirrorJob:
             if len(errors) < MAX_ERRORS:
                 errors.append({"path": path, "message": message})
 
-    def start(self, base_dir: str, target: str, *, background: bool = True) -> dict:
+    def start(self, base_dir: str, target: str, *, background: bool = True, require_signed: bool = False) -> dict:
         destination = check_target(base_dir, target)
         base = Path(base_dir)
         manifest_path = base / MANIFEST_NAME
@@ -96,6 +96,8 @@ class MirrorJob:
         signature = verify_signature(str(base), self.data_dir)
         if signature["status"] == "invalid":
             raise MirrorError("The manifest signature does not match, so the mirror was not started: " + signature.get("message", ""))
+        if require_signed and signature["status"] != "valid":
+            raise MirrorError("A scheduled mirror needs a manifest signed by this computer's key. Export the manifest to sign it.")
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
