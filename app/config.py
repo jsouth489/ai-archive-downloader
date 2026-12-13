@@ -163,6 +163,8 @@ class AppConfig:
     hf_whoami: object | None = None
     settings: dict = field(default_factory=lambda: dict(DEFAULT_SETTINGS))
     allowed_hosts: tuple[str, ...] = ()
+    allow_network: bool = False
+    trusted_clients: tuple[str, ...] = ()
     api_token: str | None = None
     base_dir_chosen: bool = True
     second_opinion: object | None = None
@@ -193,5 +195,6 @@ class AppConfig:
             host=os.environ.get("AI_ARCHIVE_HOST", "127.0.0.1"),
             port=int(os.environ.get("AI_ARCHIVE_PORT", "8765")),
             open_browser=os.environ.get("AI_ARCHIVE_OPEN_BROWSER") == "1",
+            allow_network=os.environ.get("AI_ARCHIVE_ALLOW_NETWORK") == "1",
             base_dir_chosen=bool(chosen),
         )

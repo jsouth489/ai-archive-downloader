@@ -73,6 +73,8 @@ def check_host(host: str, allow_network: bool, env: dict | None = None) -> str:
         return host
     if allow_network or env.get("AI_ARCHIVE_ALLOW_NETWORK") == "1":
         return host
+    if str(env.get("AI_ARCHIVE_TRUSTED_CLIENTS", "")).strip():
+        return host  # a container: it listens on every address but answers only the listed callers
     raise CliError(
         f"Refusing to listen on {host}. The app should only be reachable from this computer. "
         "Use --allow-network (or AI_ARCHIVE_ALLOW_NETWORK=1) only behind a firewall or reverse proxy you control."
@@ -87,10 +89,12 @@ def _data_dir(value: str | None) -> Path:
     return path
 
 
-def network_warning(host: str, data_dir: Path) -> str | None:
+def network_warning(host: str, data_dir: Path, allow_network: bool = True) -> str | None:
     """A warning when the app listens beyond this computer while team mode is off."""
     from app.team import bind_allowed, team_enabled_on_disk
 
+    if not allow_network:
+        return None  # the guard answers only this computer and the trusted callers
     if bind_allowed(host, team_enabled_on_disk(data_dir)):
         return None
     return (
@@ -103,7 +107,10 @@ def network_warning(host: str, data_dir: Path) -> str | None:
 def run_server(args) -> int:
     host = check_host(args.host, args.allow_network)
     data_dir = _data_dir(args.data_dir)
-    warning = network_warning(host, data_dir)
+    allow_network = bool(args.allow_network or os.environ.get("AI_ARCHIVE_ALLOW_NETWORK") == "1")
+    if allow_network:
+        os.environ["AI_ARCHIVE_ALLOW_NETWORK"] = "1"
+    warning = network_warning(host, data_dir, allow_network)
     if warning:
         print(warning, file=sys.stderr)
     os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)

@@ -28,8 +28,8 @@ class Tick:
         return self.now
 
 
-def _app(tmp_path, clock=None):
-    app = create_app(make_config(tmp_path))
+def _app(tmp_path, clock=None, **config):
+    app = create_app(make_config(tmp_path, **config))
     data = tmp_path / "data"
     app.state.team = TeamService(data, settings=app.state.state.settings, clock=clock or Tick())
     app.state.audit = AuditLog(data)
@@ -76,8 +76,15 @@ def test_role_table():
     assert role_for("GET", "/") is None and role_for("GET", "/static/app.js") is None
 
 
-def test_team_off_changes_nothing(tmp_path):
+def test_team_off_refuses_other_computers_unless_network_access_is_on(tmp_path):
     app = _app(tmp_path)
+    with TestClient(app, headers=AUTH, client=REMOTE) as client:
+        response = client.get("/api/items")
+        assert response.status_code == 403 and "only answers the computer it runs on" in response.json()["detail"]
+
+
+def test_team_off_changes_nothing(tmp_path):
+    app = _app(tmp_path, allow_network=True)
     with TestClient(app, client=REMOTE) as bare:
         assert bare.get("/api/items").status_code == 403
     with TestClient(app, headers=AUTH, client=REMOTE) as client:
@@ -199,6 +206,8 @@ def test_disable_turns_off_the_guard(tmp_path):
     admin = _signed_in(app, "boss")
     assert admin.post("/api/team/disable", headers=ORIGIN).status_code == 200
     with TestClient(app, headers={"X-Archive-Token": TEST_TOKEN}, client=REMOTE) as client:
+        assert client.get("/api/items").status_code == 403  # network access is off, so other computers stop here
+    with TestClient(app, headers={"X-Archive-Token": TEST_TOKEN}) as client:
         assert client.get("/api/items").status_code == 200
     assert not team_enabled_on_disk(tmp_path / "data")
 

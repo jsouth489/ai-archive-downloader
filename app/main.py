@@ -35,7 +35,7 @@ from app.scrub import Scrubber
 from app.search_index import SearchIndex
 from app.second_opinion import run_second_opinion
 from app.secretbox import CIVITAI_TOKEN_FILE, TokenVault
-from app.security import LocalGuard, build_allowed_hosts, new_api_token
+from app.security import LocalGuard, build_allowed_hosts, new_api_token, parse_networks, trusted_client_networks
 from app.self_update import SelfUpdate
 from app.state import StateStore
 from app.team import TeamService
@@ -130,6 +130,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         allowed_hosts=build_allowed_hosts(config.host, config.allowed_hosts),
         token=api_token,
         agent_token=lambda: agent.token,
+        allow_network=config.allow_network,
+        trusted_clients=parse_networks(config.trusted_clients) + trusted_client_networks(),
     )
     app.state.config = config
     app.state.api_token = api_token
