@@ -211,20 +211,42 @@ def register(app: FastAPI) -> None:
     @app.post("/api/manifest/export")
     def manifest_export():
         from app.manifest import export_manifest
+        from app.signing import SigningUnavailable, sign_archive
 
         items = app.state.catalog.all_items(app.state.custom.items())
         records = app.state.state.snapshot()["items"]
         try:
-            return export_manifest(app.state.state.base_dir, items, records)
+            payload = export_manifest(app.state.state.base_dir, items, records)
         except OSError as exc:
             raise HTTPException(400, f"Could not write the archive manifest: {exc}") from exc
+        try:
+            signing = sign_archive(app.state.state.base_dir, app.state.config.data_dir)
+        except SigningUnavailable as exc:
+            signing = {"status": "unavailable", "message": str(exc)}
+        except OSError as exc:
+            signing = {"status": "error", "message": f"Could not sign the manifest: {exc}"}
+        return {**payload, "signing": signing}
+
+    @app.get("/api/manifest/key")
+    def manifest_key():
+        from app.signing import public_key
+
+        found = public_key(app.state.config.data_dir)
+        if not found:
+            raise HTTPException(404, "No signing key yet. Export a manifest to make one.")
+        return found
 
     @app.post("/api/manifest/verify")
     def manifest_verify():
         from app.manifest import verify_manifest
+        from app.signing import verify_signature
 
         try:
-            return verify_manifest(app.state.state.base_dir)
+            result = verify_manifest(app.state.state.base_dir)
+            result["signature"] = verify_signature(app.state.state.base_dir, app.state.config.data_dir)
+            if result["signature"]["status"] == "invalid":
+                result["ok"] = False
+            return result
         except FileNotFoundError as exc:
             raise HTTPException(404, str(exc)) from exc
         except OSError as exc:

@@ -24,6 +24,8 @@ SKIP_NAMES = {
     MANIFEST_NAME,
     SUMS_NAME,
     "SHA256SUMS-INDEX.txt",
+    "ARCHIVE-MANIFEST.json.sig",
+    "ARCHIVE-MANIFEST.pub",
 }
 TRACKED = {"completed", "on_nas", "started"}
 

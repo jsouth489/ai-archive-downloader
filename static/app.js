@@ -1285,9 +1285,11 @@ document.getElementById("offline-verify").addEventListener("click", async () => 
   const box = document.getElementById("manifest-result");
   try {
     const result = await api("/api/manifest/verify", { method: "POST" });
-    box.textContent = result.ok
+    const sig = result.signature || {};
+    const sigText = { valid: " Signature valid.", valid_untrusted: " Signature valid with the archive's own key " + (sig.key_id || "") + ".", invalid: " Signature INVALID: " + (sig.message || ""), unsigned: " Not signed." }[sig.status] || "";
+    box.textContent = (result.ok
       ? "Offline verify passed (" + result.passed + " files)."
-      : "Offline verify: passed " + result.passed + ", missing " + result.missing + ", mismatch " + result.mismatch + ".";
+      : "Offline verify: passed " + result.passed + ", missing " + result.missing + ", mismatch " + result.mismatch + ".") + sigText;
   } catch (err) {
     box.textContent = err.message;
   }
@@ -1309,12 +1311,16 @@ async function exportManifest(statusId) {
   const box = document.getElementById(statusId);
   try {
     const result = await api("/api/manifest/export", { method: "POST" });
-    const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+    const { signing, ...manifest } = result;
+    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = "ARCHIVE-MANIFEST.json";
     link.click();
-    if (box) box.textContent = "Exported " + (result.item_count || 0) + " items to ARCHIVE-MANIFEST.json.";
+    const signed = signing && signing.status === "signed"
+      ? " Signed with key " + signing.key_id + "."
+      : " Not signed: " + ((signing && signing.message) || "signing is unavailable.");
+    if (box) box.textContent = "Exported " + (result.item_count || 0) + " items to ARCHIVE-MANIFEST.json." + signed;
   } catch (err) {
     if (box) box.textContent = err.message;
   }
