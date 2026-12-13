@@ -1,5 +1,6 @@
 """Phase 2: verify off the lock, fewer state writes, cached sizes, and checksum fixes."""
 
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -31,7 +32,23 @@ def _app(tmp_path, clock, disk, digest):
 def test_verify_runs_on_the_worker_and_completes(tmp_path, clock, disk):
     app = _app(tmp_path, clock, disk, STUB_SHA)
     queue = app.state.queue
-    queue._verifier = ThreadPoolExecutor(max_workers=1)
+    seen_verifying = threading.Event()
+    pool = ThreadPoolExecutor(max_workers=1)
+
+    class GatedPool:
+        """Holds the check until the test has seen the verifying status, so a fast runner cannot skip past it."""
+
+        def submit(self, fn, *args, **kwargs):
+            def run():
+                seen_verifying.wait(10)
+                return fn(*args, **kwargs)
+
+            return pool.submit(run)
+
+        def shutdown(self, wait=True):
+            pool.shutdown(wait=wait)
+
+    queue._verifier = GatedPool()
     queue.enqueue(["custom-checksum"], confirm_space=True)
     seen = set()
     deadline = time.time() + 10
@@ -39,9 +56,12 @@ def test_verify_runs_on_the_worker_and_completes(tmp_path, clock, disk):
         queue.tick()
         status = queue.state.record("custom-checksum").get("status")
         seen.add(status)
+        if status == "verifying":
+            seen_verifying.set()
         if status == "completed":
             break
         time.sleep(0.02)
+    seen_verifying.set()
     queue._verifier.shutdown(wait=True)
     record = queue.state.record("custom-checksum")
     assert record["status"] == "completed"
