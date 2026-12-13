@@ -14,6 +14,7 @@ from app.paths import join_path
 
 HF_HOSTS = frozenset({"huggingface.co", "hf.co"})
 MAX_TREE_PAGES = 200
+MAX_TEXT_BYTES = 1024 * 1024
 _NEXT_LINK = re.compile(r'<([^>]+)>\s*;\s*rel="?next"?')
 
 
@@ -37,11 +38,15 @@ def default_fetch(url: str, token: str | None = None):
             headers["Authorization"] = f"Bearer {token}"
         request = Request(url, headers=headers)  # noqa: S310 - https URLs built by this module
         with urlopen(request, timeout=30) as response:  # noqa: S310
-            raw = response.read().decode()
+            raw = response.read(MAX_TEXT_BYTES + 1).decode("utf-8", errors="replace")
             link = response.headers.get("Link")
         if url.endswith(".sha256"):
             return {"text": raw[:4096]}
-        body = json.loads(raw)
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            # Checksum files such as SHA256SUMS are plain text.
+            return {"text": raw[:MAX_TEXT_BYTES]}
         if not isinstance(body, list):
             return body
         rows.extend(body)
@@ -125,6 +130,48 @@ def _hf_files(item: dict, fetch, token: str | None) -> list[dict]:
     return rows
 
 
+_SUMS_NAMES = re.compile(r"^(sha256sums?|checksums?|sha256-?checksums?)(\.txt|\.sha256)?$", re.IGNORECASE)
+_SUMS_LINE = re.compile(r"^([A-Fa-f0-9]{64})\s+\*?(.+?)\s*$")
+_BSD_LINE = re.compile(r"^SHA256\s*\((.+)\)\s*=\s*([A-Fa-f0-9]{64})\s*$", re.IGNORECASE)
+
+
+def sums_candidates(assets: list[dict], filename: str) -> list[dict]:
+    """Checksum assets worth reading for one file: its own .sha256 first, then a shared list."""
+    own = []
+    shared = []
+    for asset in assets:
+        name = str(asset.get("name") or "")
+        lowered = name.lower()
+        if lowered in {filename.lower() + suffix for suffix in (".sha256", ".sha256sum", ".sha256.txt")}:
+            own.append(asset)
+        elif _SUMS_NAMES.match(name) or (lowered.startswith("sha256") and not lowered.endswith((".sig", ".asc", ".pem"))):
+            shared.append(asset)
+    return own + shared
+
+
+def parse_sums(text: str, filename: str, single: bool = False) -> str:
+    """Find the SHA-256 for filename in a checksum list. A file-specific list may hold just the hex."""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    for line in lines:
+        match = _SUMS_LINE.match(line)
+        if match and Path(match.group(2).strip().replace("\\", "/")).name == filename:
+            return match.group(1).lower()
+        bsd = _BSD_LINE.match(line)
+        if bsd and Path(bsd.group(1).strip()).name == filename:
+            return bsd.group(2).lower()
+    if single and len(lines) >= 1:
+        only = re.fullmatch(r"([A-Fa-f0-9]{64})(\s+\S.*)?", lines[0])
+        if only and (only.group(2) is None or Path(only.group(2).strip().lstrip("*")).name == filename):
+            return only.group(1).lower()
+    return ""
+
+
+def _same_release(url: str, owner: str, repo: str, tag: str) -> bool:
+    parts = urlsplit(url or "")
+    prefix = f"/{owner}/{repo}/releases/download/{tag}/"
+    return parts.scheme == "https" and (parts.hostname or "").lower() == "github.com" and parts.path.startswith(prefix)
+
+
 def _github_asset(item: dict, fetch) -> list[dict]:
     url = item.get("download_url") or ""
     match = re.search(r"github\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/([^/?#]+)", url)
@@ -134,26 +181,41 @@ def _github_asset(item: dict, fetch) -> list[dict]:
     release = fetch(f"https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}", None)
     if not isinstance(release, dict):
         return []
-    wanted = None
-    sums = {}
-    for asset in release.get("assets") or []:
-        name = asset.get("name") or ""
-        if name == filename:
-            wanted = asset
-        if name.upper().startswith("SHA256"):
-            sums[name] = asset.get("browser_download_url")
+    assets = [asset for asset in release.get("assets") or [] if isinstance(asset, dict)]
+    wanted = next((asset for asset in assets if asset.get("name") == filename), None)
     sha = ""
+    source = "github"
+    sums_url = ""
     if wanted:
         digest = wanted.get("digest") or ""
         if isinstance(digest, str) and digest.startswith("sha256:"):
             sha = digest.split(":", 1)[1]
+    for asset in sums_candidates(assets, filename):
+        link = str(asset.get("browser_download_url") or "")
+        if not _same_release(link, owner, repo, tag):
+            continue  # only read checksum files published in this same release
+        sums_url = sums_url or link
+        if sha:
+            break
+        try:
+            body = fetch(link, None)
+        except Exception:  # noqa: BLE001, S112 - a missing checksum file only means we cannot compare
+            continue
+        text = body.get("text") if isinstance(body, dict) else body if isinstance(body, str) else ""
+        own = str(asset.get("name") or "").lower().startswith(filename.lower())
+        found = parse_sums(text or "", filename, single=own)
+        if found:
+            sha = found
+            source = "github-sums"
+            sums_url = link
+            break
     return [{
         "path": filename,
         "sha256": sha,
         "oid": "",
         "size": int((wanted or {}).get("size") or 0),
-        "source": "github",
-        "sums_url": next(iter(sums.values()), ""),
+        "source": source,
+        "sums_url": sums_url,
     }]
 
 

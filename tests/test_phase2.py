@@ -137,7 +137,7 @@ def test_tree_listing_uses_the_pin_and_follows_pages(monkeypatch):
             self.body = body
             self.headers = {"Link": link} if link else {}
 
-        def read(self):
+        def read(self, size=-1):
             return self.body
 
         def __enter__(self):
@@ -171,7 +171,7 @@ def test_token_not_sent_to_lookalike_host(monkeypatch):
     class FakeResponse:
         headers = {}
 
-        def read(self):
+        def read(self, size=-1):
             return b"{}"
 
         def __enter__(self):
