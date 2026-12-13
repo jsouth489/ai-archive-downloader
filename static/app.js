@@ -1295,6 +1295,45 @@ document.getElementById("offline-verify").addEventListener("click", async () => 
   }
 });
 
+function mirrorText(job) {
+  if (!job || job.status === "idle") return "";
+  const parts = [
+    { running: "Mirroring", done: "Mirror finished", done_with_errors: "Mirror finished with problems", cancelled: "Mirror stopped", failed: "Mirror failed" }[job.status] || job.status,
+    (job.files_done || 0) + " of " + (job.files_total || 0) + " files, " + formatBytes(job.bytes_done || 0) + " of " + formatBytes(job.bytes_total || 0) + ".",
+    "Copied " + (job.copied || 0) + ", already matching " + (job.skipped || 0) + ", problems " + (job.failed || 0) + ".",
+  ];
+  if (job.current) parts.push("Now: " + job.current);
+  if (job.message) parts.push(job.message);
+  (job.errors || []).slice(0, 10).forEach((row) => parts.push(row.path + ": " + row.message));
+  return parts.join("\n");
+}
+
+async function pollMirror() {
+  const box = document.getElementById("mirror-result");
+  try {
+    const job = await api("/api/mirror");
+    box.textContent = mirrorText(job);
+    if (job.status === "running") setTimeout(pollMirror, 1000);
+  } catch (err) {
+    box.textContent = err.message;
+  }
+}
+
+document.getElementById("mirror-start").addEventListener("click", async () => {
+  const box = document.getElementById("mirror-result");
+  try {
+    const job = await api("/api/mirror", jsonOptions({ target: document.getElementById("mirror-target").value }));
+    box.textContent = mirrorText(job);
+    setTimeout(pollMirror, 500);
+  } catch (err) {
+    box.textContent = err.message;
+  }
+});
+document.getElementById("mirror-cancel").addEventListener("click", async () => {
+  await api("/api/mirror/cancel", { method: "POST" });
+  await pollMirror();
+});
+
 function renderBatchLines(lines) {
   const box = document.getElementById("batch-lines");
   box.textContent = "";

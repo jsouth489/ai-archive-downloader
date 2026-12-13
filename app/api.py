@@ -165,10 +165,10 @@ class CustomIn(BaseModel):
 
 
 def register_routes(app: FastAPI) -> None:
-    from app.routes import catalog, custom, integrity, items, queue, settings, system
+    from app.routes import catalog, custom, integrity, items, mirror, queue, settings, system
 
     app.mount("/static", NoStoreStatic(directory=STATIC), name="static")
-    for module in (catalog, queue, items, integrity, settings, system, custom):
+    for module in (catalog, queue, items, integrity, settings, system, custom, mirror):
         module.register(app)
 
 

@@ -277,6 +277,14 @@
         <button type="button" id="offline-verify" data-testid="offline-verify">Offline Verify Mode</button>
       </div>
       <pre id="manifest-result" data-testid="manifest-result"></pre>
+      <h3>Mirror to a second drive</h3>
+      <p class="help">Copies every file the manifest lists to another folder, skips files that already match, and checks each copy's SHA256. Nothing on the mirror is deleted. Export the manifest first.</p>
+      <div class="row">
+        <label class="grow">Mirror folder <input id="mirror-target" data-testid="mirror-target" type="text" placeholder="E:\AI Archive mirror or /mnt/backup/ai-archive"></label>
+        <button type="button" id="mirror-start" data-testid="mirror-start">Mirror now</button>
+        <button type="button" id="mirror-cancel" data-testid="mirror-cancel">Stop</button>
+      </div>
+      <pre id="mirror-result" data-testid="mirror-result"></pre>
     </section>
 
     <section data-view="settings" hidden>
