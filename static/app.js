@@ -4164,7 +4164,10 @@ function applyMembership() {
 
 async function refreshLists(render) {
   try {
-    state.lists = (await api("/api/lists")).lists || [];
+    const listed = await api("/api/lists");
+    state.lists = listed.lists || [];
+    if (listed.warning && listed.warning !== state.listsWarning) flash(listed.warning);
+    state.listsWarning = listed.warning || "";
     state.favorites = (await api("/api/favorites")).items || [];
   } catch (err) {
     state.lists = [];

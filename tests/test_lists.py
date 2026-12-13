@@ -114,3 +114,47 @@ def test_operators_can_change_lists_and_favorites():
     assert role_for("POST", "/api/lists/kit/queue") == "operator"
     assert role_for("DELETE", "/api/lists/kit") == "operator"
     assert role_for("GET", "/api/lists") == "viewer"
+
+
+def test_lists_are_copied_into_the_archive_and_come_back_from_it(tmp_path):
+    from app.model_lists import ARCHIVE_NAME, Collections
+
+    base = tmp_path / "nas"
+    base.mkdir()
+    first = Collections(tmp_path / "data-a", base_dir=str(base), mirror=True)
+    first.set_favorite("s01-001", True)
+    first.create("Offsite", ["s01-003"])
+    assert (base / ARCHIVE_NAME).is_file()
+    # A new computer with only the archive gets the same favorites and lists.
+    second = Collections(tmp_path / "data-b", base_dir=str(base), mirror=True)
+    assert second.favorites() == ["s01-001"]
+    assert [entry["name"] for entry in second.lists()] == ["Offsite"]
+
+
+def test_a_damaged_local_file_falls_back_to_the_archive_copy(tmp_path):
+    from app.model_lists import FILE_NAME, Collections
+
+    base = tmp_path / "nas"
+    base.mkdir()
+    data = tmp_path / "data"
+    store = Collections(data, base_dir=str(base), mirror=True)
+    store.set_favorite("s01-001", True)
+    (data / FILE_NAME).write_text("{ not json", encoding="utf-8")
+    again = Collections(data, base_dir=str(base), mirror=True)
+    assert again.favorites() == ["s01-001"]
+    assert "copy in the archive" in again.warning
+    assert (data / "collections.damaged.json").is_file()
+
+
+def test_no_archive_copy_before_a_folder_is_chosen(tmp_path):
+    from app.model_lists import ARCHIVE_NAME, Collections
+
+    base = tmp_path / "nas"
+    base.mkdir()
+    store = Collections(tmp_path / "data", base_dir=str(base), mirror=False)
+    store.set_favorite("s01-001", True)
+    assert not (base / ARCHIVE_NAME).exists()
+    store.set_base(str(base))
+    assert store.favorites() == ["s01-001"]
+    store.set_favorite("s01-003", True)
+    assert (base / ARCHIVE_NAME).is_file()

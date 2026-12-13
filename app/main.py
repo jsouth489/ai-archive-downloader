@@ -160,7 +160,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.team = TeamService(config.data_dir, settings=state.settings)
     app.state.audit = AuditLog(config.data_dir)
     app.state.search = SearchIndex(config.data_dir)
-    app.state.lists = Collections(config.data_dir)
+    app.state.lists = Collections(config.data_dir, base_dir=config.base_dir, mirror=config.base_dir_chosen)
     register_routes(app)
     app.state.plugins = load_plugins(app, app.state.edition)
     return app
