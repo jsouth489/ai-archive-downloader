@@ -43,7 +43,7 @@ def _tracked(item: dict, record: dict | None) -> bool:
         return True
     if record.get("on_nas") or record.get("pinned_revision") or record.get("resolved_revision"):
         return True
-    if record.get("checksum_status"):
+    if record.get("checksum_status") or record.get("captured_relpath"):
         return True
     return False
 
@@ -78,6 +78,36 @@ def _files_for(base: Path, rel: str) -> list[dict]:
             rel_path = rel
         rows.append({"path": rel_path, "size": path.stat().st_size, "sha256": _hash_file(path)})
     return rows
+
+
+def _locked_wheel_names(base: Path, rel: str) -> list[str]:
+    try:
+        lock = json.loads(Path(join_path(str(base), rel), "WHEELS.lock.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return sorted({str(row.get("name")) for row in lock.get("wheels") or [] if isinstance(row, dict) and row.get("name")})
+
+
+def offline_restore(item: dict, record: dict, base: Path, sep: str = "/") -> str:
+    """How to use the archived copy with no network. sep is "/" for Linux and macOS, "\\" for Windows."""
+    method = item.get("method") or ""
+    rel = item.get("relpath") or ""
+    path = rel.replace("/", sep)
+    if method == "docker":
+        return f"docker load -i {path}"
+    if method == "pip":
+        names = _locked_wheel_names(base, rel) or list(item.get("packages") or [])
+        return f"pip install --no-index --find-links {path} {' '.join(names)}".rstrip()
+    if method == "git":
+        return f"Already local: the git work tree is at {path}. No clone is needed."
+    if method in {"hf_snapshot", "hf_files"}:
+        return f"Already local: the model files are at {path}. No hf download is needed."
+    if method == "http":
+        return f"Already local: the file is at {path}."
+    captured = (record or {}).get("captured_relpath") or ""
+    if captured:
+        return f"Manual install from this archived file, do not run it from the app: {captured.replace('/', sep)}"
+    return "Not captured yet. Copy the installer into the archive from the Manual tab."
 
 
 def restore_command(item: dict, revision: str) -> str:
@@ -125,6 +155,9 @@ def export_manifest(base_dir: str, items: list[dict], records: dict, policy: dic
         resolved = (record.get("resolved_revision") or "").strip()
         revision = pinned or resolved
         files = _files_for(base, item.get("relpath") or "")
+        captured = record.get("captured_relpath") or ""
+        if captured and captured != item.get("relpath"):
+            files = files + _files_for(base, captured)
         sums.extend(files)
         source = item.get("src") or item.get("download_url") or ""
         rows.append(
@@ -146,11 +179,13 @@ def export_manifest(base_dir: str, items: list[dict], records: dict, policy: dic
                 "size_bytes_est": int(item.get("size_bytes_est") or 0),
                 "files": files,
                 "restore_command": restore_command(item, revision),
+                "offline_restore": offline_restore(item, record, base),
+                "windows_command": offline_restore(item, record, base, sep="\\"),
                 "verify_command": f"sha256sum -c {SUMS_NAME}",
             }
         )
     payload = {
-        "format": "offline-ai-archive-manifest-v4",
+        "format": "offline-ai-archive-manifest-v5",
         "created_at": _now(),
         "archive_root": base_dir,
         "offline": True,
@@ -160,6 +195,8 @@ def export_manifest(base_dir: str, items: list[dict], records: dict, policy: dic
         "notes": [
             "Self-contained archive manifest. Offline Verify Mode reads this file and checks every listed file on disk.",
             "It does not contact Hugging Face, GitHub, or any other network service.",
+            "offline_restore uses only the files in this archive. restore_command is the online recipe that made them.",
+            "windows_command is the same offline line with Windows path separators.",
             "Restore commands are single-stream. HTTP uses one curl range resume, which is the safe pattern on SMB.",
             f"Check the paired digest list with: sha256sum -c {SUMS_NAME}",
         ],

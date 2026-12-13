@@ -1551,7 +1551,8 @@ async function exportManifest(statusId) {
     const signed = signing && signing.status === "signed"
       ? " Signed with key " + signing.key_id + "."
       : " Not signed: " + ((signing && signing.message) || "signing is unavailable.");
-    if (box) box.textContent = "Exported " + (result.item_count || 0) + " items to ARCHIVE-MANIFEST.json." + signed;
+    const sample = (result.items || []).slice(0, 3).map((row) => (row.name || row.id) + ": " + (row.offline_restore || "")).join("\n");
+    if (box) box.textContent = "Exported " + (result.item_count || 0) + " items to ARCHIVE-MANIFEST.json." + signed + (sample ? "\nOffline restore lines, first few:\n" + sample : "");
   } catch (err) {
     if (box) box.textContent = err.message;
   }

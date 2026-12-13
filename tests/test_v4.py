@@ -219,7 +219,7 @@ def test_manifest_export_and_offline_verify(tmp_path, clock, disk, monkeypatch):
         exported = client.post("/api/manifest/export")
         assert exported.status_code == 200
         body = exported.json()
-        assert body["format"] == "offline-ai-archive-manifest-v4"
+        assert body["format"] == "offline-ai-archive-manifest-v5"
         assert body["offline"] is True
         assert any(row["id"] == item["id"] and row["pinned_revision"] == PIN for row in body["items"])
         listed = next(row for row in body["items"] if row["id"] == item["id"])

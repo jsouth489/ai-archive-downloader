@@ -428,7 +428,7 @@
             </div>
             <div class="card">
               <h3>Archive manifest</h3>
-              <p class="help">Export a signed ARCHIVE-MANIFEST.json and SHA256SUMS into the archive folder. Offline verify checks every listed SHA256 and size without the network.</p>
+              <p class="help">Export a signed ARCHIVE-MANIFEST.json and SHA256SUMS into the archive folder. Offline verify checks every listed SHA256 and size without the network. Each item now carries an offline restore line that uses only the archived files, so export again after this upgrade.</p>
               <div class="row">
                 <button type="button" class="primary" id="export-manifest" data-testid="export-manifest" data-role-min="operator">Export Archive Manifest</button>
                 <button type="button" id="offline-verify" data-testid="offline-verify" data-role-min="operator">Offline Verify Mode</button>
