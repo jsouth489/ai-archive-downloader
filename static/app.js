@@ -3213,6 +3213,33 @@ byId("wizard-queue").addEventListener("click", () => wizardQueue(false));
 byId("open-wizard").addEventListener("click", () => openWizard(1).catch((err) => flash(err.message)));
 
 
+// ----- Find a file by SHA256 --------------------------------------------------
+
+async function lookupSha() {
+  const box = byId("sha-lookup-result");
+  box.textContent = "";
+  const digest = byId("sha-lookup").value.trim();
+  if (!digest) {
+    box.append(el("p", { class: "meta", text: "Paste a SHA256 first." }));
+    return;
+  }
+  try {
+    const result = await api("/api/lookup/sha256/" + encodeURIComponent(digest));
+    box.append(el("p", { class: "meta", text: result.message }));
+    const list = el("ul", { class: "setup-check-list" });
+    (result.matches || []).forEach((row) => {
+      list.append(el("li", { text: (row.name || row.item_id || "Not in the catalog") + ": " + (row.path || "") + " (" + row.source + ")" }));
+    });
+    if ((result.matches || []).length) box.append(list);
+  } catch (err) {
+    box.append(el("p", { class: "meta", text: err.message }));
+  }
+}
+byId("sha-lookup-run").addEventListener("click", () => lookupSha());
+byId("sha-lookup").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") lookupSha();
+});
+
 // ----- Plan a drive ---------------------------------------------------------
 
 async function loadPlanView() {

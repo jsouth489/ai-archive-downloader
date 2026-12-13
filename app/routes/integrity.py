@@ -211,6 +211,25 @@ def register(app: FastAPI) -> None:
     def manifest_export_cancel():
         return app.state.manifest_job.cancel()
 
+    @app.get("/api/lookup/sha256/{digest}")
+    def lookup_sha256(digest: str):
+        from app.autosync import HASH_CACHE_NAME
+        from app.dedupe import MANIFEST_NAME
+        from app.hash_lookup import lookup
+
+        base = app.state.state.base_dir
+        try:
+            return lookup(
+                digest,
+                base,
+                app.state.catalog.all_items(app.state.custom.items()),
+                Path(base) / MANIFEST_NAME,
+                Path(app.state.config.data_dir) / HASH_CACHE_NAME,
+                app.state.checksums.data,
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
     @app.get("/api/manifest/file")
     def manifest_file():
         from fastapi.responses import FileResponse

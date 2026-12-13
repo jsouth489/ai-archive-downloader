@@ -477,6 +477,15 @@
               <pre id="manifest-result" data-testid="manifest-result" role="status"></pre>
             </div>
             <div class="card">
+              <h3>Find a file by SHA256</h3>
+              <p class="help">Paste a SHA256 to see which item holds that file. It looks in the archive manifest, the hashes this app has taken and the upstream checksums. Nothing is downloaded.</p>
+              <label>SHA256 <input id="sha-lookup" data-testid="sha-lookup" type="text" spellcheck="false" autocomplete="off" maxlength="80"></label>
+              <div class="row">
+                <button type="button" class="primary" id="sha-lookup-run" data-testid="sha-lookup-run">Find</button>
+              </div>
+              <div id="sha-lookup-result" data-testid="sha-lookup-result" role="status"></div>
+            </div>
+            <div class="card">
               <h3>AI bill of materials</h3>
               <p class="help">A signed CycloneDX list of every model and file in the archive, for a security or compliance review.</p>
               <div class="row">
