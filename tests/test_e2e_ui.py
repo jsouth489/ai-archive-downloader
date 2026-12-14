@@ -749,7 +749,8 @@ def test_v9_bom_export_and_verify(page):
     tab.get_by_test_id("bom-verify").click()
     expect(tab.get_by_test_id("bom-status")).to_contain_text("Valid", timeout=10000)
     expect(tab.get_by_test_id("pickle-summary")).not_to_be_empty()
-    expect(tab.get_by_test_id("policy-summary")).to_contain_text("No rules are on")
+    # A new archive in v9 stops a pickle whose scan finds code that runs on load, and nothing else.
+    expect(tab.get_by_test_id("policy-summary")).to_contain_text("pickle scan finds code that runs on load")
 
 
 def test_v9_dedupe_scan_lists_copies(page):
