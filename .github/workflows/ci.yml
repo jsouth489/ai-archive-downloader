@@ -68,6 +68,46 @@ jobs:
           "$RUNNER_TEMP/wheel-venv/bin/python" -m pip install dist/*.whl
           "$RUNNER_TEMP/wheel-venv/bin/offline-ai-archive" --version
 
+  mac-installer:
+    # Runs packaging/macos/install-macos.sh the way a Mac user would: Homebrew tools, the app with
+    # pipx, the Applications entry, then opens that entry and checks the app answers.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build the wheel
+        run: |
+          python -m pip install build
+          python -m build --wheel
+      - name: Run the installer
+        run: bash packaging/macos/install-macos.sh --yes --no-open --wheel "$(ls dist/*.whl)"
+      - name: Check what it installed
+        run: |
+          "$HOME/.local/bin/offline-ai-archive" --version
+          plutil -lint "$HOME/Applications/Offline AI Archive.app/Contents/Info.plist"
+          venvs="$(pipx environment --value PIPX_LOCAL_VENVS)"
+          "$venvs/offline-ai-archive/bin/hf" --help > /dev/null
+          "$venvs/offline-ai-archive/bin/python" -c "import pystray, PIL; print('menu bar icon packages present')"
+          for tool in git git-lfs aria2c par2; do command -v "$tool"; done
+      - name: Open the app from Applications and check it answers
+        run: |
+          open "$HOME/Applications/Offline AI Archive.app" --args --no-browser
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8765/api/health; then echo; ok=1; break; fi
+            sleep 2
+          done
+          cat "$HOME/Library/Logs/Offline AI Archive.log" || true
+          pkill -f "offline-ai-archive.* tray" || true
+          test "${ok:-0}" = "1"
+      - name: Run it again, then uninstall
+        run: |
+          bash packaging/macos/install-macos.sh --yes --no-open --wheel "$(ls dist/*.whl)"
+          bash packaging/macos/install-macos.sh --uninstall
+          test ! -e "$HOME/Applications/Offline AI Archive.app"
+          ! pipx list --short | grep -q "^offline-ai-archive "
+
   browser:
     runs-on: ubuntu-latest
     steps:
