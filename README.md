@@ -24,6 +24,8 @@ The app runs on your computer at http://127.0.0.1:8765 and only answers that add
 
 ## Install
 
+On Windows, use the [installer](#windows-installer). On a Mac, [one script](#macos-one-install-script) installs the tools and the app.
+
 Every install keeps settings, keys and download state in a per-user data folder, never in the archive:
 
 - Windows: `%APPDATA%\Offline AI Archive`
@@ -65,9 +67,26 @@ Put `--data-dir` before a subcommand: `offline-ai-archive --data-dir D:\archive-
 
 Download `OfflineAIArchive-Setup-<version>.exe` from the GitHub release and run it. It installs for your user only, so it needs no administrator rights, and adds a Start Menu shortcut and an uninstaller. A portable zip of the same build is attached too. The uninstaller leaves the data folder alone, so a reinstall keeps your folder choice and your signing key. Until the build is code signed, SmartScreen warns that the publisher is unknown.
 
+### macOS: one install script
+
+`install-macos.sh` sets up everything on a Mac in one go. Download it and `offline_ai_archive-<version>-py3-none-any.whl` from the GitHub release into the same folder (Downloads is fine), then run it in Terminal:
+
+```
+bash ~/Downloads/install-macos.sh
+```
+
+It does four things:
+
+1. Installs Homebrew if it is missing, after asking. Homebrew's own installer may ask for your Mac password.
+2. Installs Python 3.13, pipx, git, git-lfs, aria2 and par2 with Homebrew, skipping any already there, and runs `git lfs install`.
+3. Installs the app with pipx, plus the Hugging Face downloader and the `pystray` and `Pillow` packages for the menu bar icon.
+4. Adds **Offline AI Archive** to `~/Applications`, so it opens from Launchpad, Spotlight or Finder. It runs in the menu bar with Open, Pause queue and Quit, and writes its log to `~/Library/Logs/Offline AI Archive.log`.
+
+From a source folder, `bash packaging/macos/install-macos.sh` installs that folder instead. `--wheel FILE.whl` picks a wheel, `--yes` answers every question with yes, `--no-open` skips opening the app at the end, and `--no-app` skips the Applications entry. Running it again updates the app. `--uninstall` removes the app and its Applications entry, and leaves your settings, your archive and the Homebrew tools alone. Docker is optional, for the Docker images in the catalog: `brew install --cask docker`.
+
 ### macOS and Linux
 
-The app runs the same way on macOS (Apple silicon and Intel) and Linux. Use pipx with the wheel from the release, or `./start.sh` from a source folder. Things that differ from Windows:
+The app runs the same way on macOS (Apple silicon and Intel) and Linux. On a Mac, the install script above is the easiest way. Otherwise use pipx with the wheel from the release, or `./start.sh` from a source folder. Things that differ from Windows:
 
 - **Python:** the `python3` that comes with the macOS command line tools is 3.9, which is too old. Install 3.11 or newer with `brew install python@3.13` or from python.org. `start.sh` looks for `python3.13`, `python3.12` and `python3.11` before `python3`, and `AI_ARCHIVE_PYTHON` picks one by path. On Debian and Ubuntu, also install `python3-venv`.
 - **pipx:** `brew install pipx` on macOS, `sudo apt install pipx` or `sudo dnf install pipx` on Linux.
@@ -96,7 +115,7 @@ Install Python 3.11 or newer, then run `start.bat` or `start.ps1` on Windows, or
 
 ### Building the installers
 
-Pushing a tag such as `v9.0.0` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
+Pushing a tag such as `v9.0.1` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Mac install script, the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
 
 To build the Windows installer yourself:
 
@@ -104,7 +123,7 @@ To build the Windows installer yourself:
 python -m pip install --require-hashes -r requirements.lock
 python -m pip install pyinstaller
 python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
-iscc /DAppVersion=9.0.0 packaging\windows\installer.iss
+iscc /DAppVersion=9.0.1 packaging\windows\installer.iss
 ```
 
 To sign the Windows build, add the repository secrets `WINDOWS_CERT_PFX` (the `.pfx` file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. With both set, the workflow signs the app and the installer with signtool and a timestamp. Without them the builds are published unsigned. An EV certificate on a hardware token needs a cloud signing service instead.

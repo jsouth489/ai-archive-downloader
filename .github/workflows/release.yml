@@ -34,6 +34,8 @@ jobs:
           grep -q "app/webui/index.html" files.txt
           grep -q "app/shipped/catalog.json" files.txt
           if grep -Eq "user_config.json|custom_items.json|\.pem" files.txt; then echo "User state leaked into the wheel"; exit 1; fi
+      - name: Add the Mac install script
+        run: cp packaging/macos/install-macos.sh dist/
       - uses: actions/upload-artifact@v4
         with:
           name: python-package
