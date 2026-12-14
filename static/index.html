@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=13">
+  <link rel="stylesheet" href="/static/styles.css?v=15">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the main content</a>
@@ -73,6 +73,10 @@
         </div>
       </header>
 
+      <div id="connection-banner" class="banner bad" data-testid="connection-banner" role="alert" hidden>
+        <span id="connection-text" data-testid="connection-text"></span>
+        <button type="button" id="connection-reload" data-testid="connection-reload">Reload Page</button>
+      </div>
       <div id="folder-banner" class="banner" data-testid="folder-banner" hidden>
         <strong>Choose where downloads go.</strong>
         Pick a local folder or a NAS share. Nothing downloads, and nothing is written to disk, until you do.
@@ -344,6 +348,8 @@
               <option value="pickle_cleared">No pickle risk (none, or scanned clean)</option>
               <option value="pickle_suspicious">Pickle scan found something odd</option>
               <option value="pickle_dangerous">Pickle scan found risky code</option>
+              <option value="remote_code">Runs repo code (trust_remote_code)</option>
+              <option value="keras_code">Keras files that can run code</option>
               <option value="gated">Gated</option>
               <option value="license_custom">Custom license terms</option>
               <option value="license_restricted">Non-commercial license</option>
@@ -471,6 +477,15 @@
               <pre id="manifest-result" data-testid="manifest-result" role="status"></pre>
             </div>
             <div class="card">
+              <h3>Find a file by SHA256</h3>
+              <p class="help">Paste a SHA256 to see which item holds that file. It looks in the archive manifest, the hashes this app has taken and the upstream checksums. Nothing is downloaded.</p>
+              <label>SHA256 <input id="sha-lookup" data-testid="sha-lookup" type="text" spellcheck="false" autocomplete="off" maxlength="80"></label>
+              <div class="row">
+                <button type="button" class="primary" id="sha-lookup-run" data-testid="sha-lookup-run">Find</button>
+              </div>
+              <div id="sha-lookup-result" data-testid="sha-lookup-result" role="status"></div>
+            </div>
+            <div class="card">
               <h3>AI bill of materials</h3>
               <p class="help">A signed CycloneDX list of every model and file in the archive, for a security or compliance review.</p>
               <div class="row">
@@ -556,6 +571,7 @@
             <p class="help">Rules stop items from being queued. Anything blocked is listed with the reason when you queue.</p>
             <p id="policy-summary" data-testid="policy-summary" class="meta" role="status"></p>
             <div class="grid-2">
+              <label class="check"><input type="checkbox" id="policy-block-unsafe-pickle" data-testid="policy-block-unsafe-pickle" data-role-min="admin"> Stop a download when the pickle scan finds code that runs on load</label>
               <label class="check"><input type="checkbox" id="policy-block-pickle" data-testid="policy-block-pickle" data-role-min="admin"> Block items with pickle files</label>
               <label class="check"><input type="checkbox" id="policy-block-gated" data-testid="policy-block-gated" data-role-min="admin"> Block gated items</label>
               <label class="check"><input type="checkbox" id="policy-block-restricted" data-testid="policy-block-restricted" data-role-min="admin"> Block non-commercial licenses</label>
@@ -792,6 +808,29 @@
             </div>
             <p id="notify-status" data-testid="notify-status" role="status"></p>
           </div>
+          <div class="card" id="signing-card" data-testid="signing-card">
+            <h3>Signing key</h3>
+            <p class="help">The app signs each archive manifest with a key kept on this computer. Back it up with a passphrase and keep the file somewhere safe, such as next to the archive. If this computer is lost, restore the backup on the new one and your archives still check as signed by you. Rotating makes a new key and keeps the old one trusted.</p>
+            <p id="signing-key-id" data-testid="signing-key-id"></p>
+            <div class="row">
+              <input id="signing-passphrase" data-testid="signing-passphrase" type="password" autocomplete="new-password" placeholder="Passphrase, at least 12 characters" aria-label="Signing key passphrase">
+              <button type="button" id="signing-backup" data-testid="signing-backup" data-role-min="admin">Back Up Key</button>
+              <label class="file-btn">Restore From Backup <input id="signing-restore-file" data-testid="signing-restore-file" type="file" accept=".json,application/json"></label>
+              <button type="button" id="signing-rotate" data-testid="signing-rotate" data-role-min="admin">Rotate Key</button>
+            </div>
+            <details>
+              <summary>Trusted keys from other computers</summary>
+              <ul id="signing-trusted" data-testid="signing-trusted"></ul>
+              <label>Public key to trust (the ARCHIVE-MANIFEST.pub file of another archive)
+                <textarea id="signing-trust-pem" data-testid="signing-trust-pem" rows="4" spellcheck="false"></textarea>
+              </label>
+              <div class="row">
+                <input id="signing-trust-label" data-testid="signing-trust-label" type="text" maxlength="80" placeholder="Label, such as Lab NAS" aria-label="Label for the trusted key">
+                <button type="button" id="signing-trust-add" data-testid="signing-trust-add" data-role-min="admin">Trust Key</button>
+              </div>
+            </details>
+            <p id="signing-status" data-testid="signing-status" role="status"></p>
+          </div>
           <div class="card">
             <h3>Access tokens and gated repos</h3>
             <p class="help">Used for gated repos such as LTX-2.5. By default the token stays in memory only. Tick Remember to keep it on this computer for the next start. The archive folder and the NAS never receive it. On Windows only the same Windows user can read it back, so a scheduled task must run as that user. On macOS and Linux it is saved in a file that only your user account can read.</p>
@@ -989,6 +1028,7 @@
       </div>
       <div data-step="3" data-testid="wizard-step-3" hidden>
         <p id="wizard-summary" data-testid="wizard-summary"></p>
+        <div id="wizard-check" class="setup-check" data-testid="wizard-check" hidden></div>
         <p id="wizard-status" data-testid="wizard-status" class="meta" role="status" aria-live="polite"></p>
         <div class="row">
           <button type="button" class="primary" id="wizard-queue" data-testid="wizard-queue">Start downloading</button>
@@ -1045,8 +1085,9 @@
       <ul id="diff-list" data-testid="diff-list" class="file-list"></ul>
       <div class="row-actions">
         <button type="button" id="diff-apply" data-testid="diff-apply" class="primary">Download these changes</button>
+        <button type="button" id="diff-prune" data-testid="diff-prune" class="danger" hidden>Delete files removed upstream</button>
       </div>
-      <p class="meta">Only added, changed or missing files download. Files removed upstream stay in your archive.</p>
+      <p class="meta">Only added, changed or missing files download. Files removed upstream stay in your archive until you delete them here.</p>
     </div>
   </div>
   <section id="updates-drawer" class="panel installer drawer" data-testid="updates-drawer" aria-labelledby="updates-title" hidden>
@@ -1058,6 +1099,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=15"></script>
 </body>
 </html>

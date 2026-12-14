@@ -51,6 +51,7 @@ def register(app: FastAPI) -> None:
             raise HTTPException(400, "Enter a folder path.")
         app.state.state.set_base(path)
         app.state.custom.set_base(path)
+        app.state.lists.set_base(path)
         app.state.agent.sync()
         stored = read_json(app.state.config.user_config_path) or {}
         stored["base_dir"] = path

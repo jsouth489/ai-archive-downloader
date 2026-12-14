@@ -1,8 +1,10 @@
 """Favorites and named lists of catalog rows.
 
-Kept in the app's data folder, never under the archive, so a catalog update or a new
-archive folder leaves them alone. A row id that later leaves the catalog stays in the
-file and is shown as missing, so nothing a person picked is dropped without a word.
+Kept in the app's data folder, and copied into the archive folder as _collections.json, so a
+new computer or a restore from the archive alone brings them back. The newer of the two copies
+wins, and a damaged local file falls back to the archive copy. A row id that later leaves the
+catalog stays in the file and is shown as missing, so nothing a person picked is dropped
+without a word.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import time
 from pathlib import Path
 
 FILE_NAME = "collections.json"
+ARCHIVE_NAME = "_collections.json"
 EXPORT_FORMAT = "offline-ai-archive-list"
 EXPORT_VERSION = 1
 MAX_LISTS = 100
@@ -70,26 +73,67 @@ def _slug(name: str, taken: set[str]) -> str:
 
 
 class Collections:
-    def __init__(self, data_dir: Path, clock=time.time):
+    def __init__(self, data_dir: Path, clock=time.time, base_dir: str | None = None, mirror: bool = False):
         self.path = Path(data_dir) / FILE_NAME
         self.clock = clock
+        self.base_dir = base_dir
+        # The archive copy is read and written only once the user has chosen a folder.
+        self.mirror = bool(mirror and base_dir)
+        self.warning: str | None = None
         self._lock = threading.RLock()
         self._data = self._load()
 
     # Storage
 
-    def _load(self) -> dict:
+    def archive_path(self) -> Path | None:
+        if not self.mirror or not self.base_dir:
+            return None
+        from app.paths import join_path
+
+        return Path(join_path(self.base_dir, ARCHIVE_NAME))
+
+    def set_base(self, base_dir: str) -> None:
+        with self._lock:
+            self.base_dir = base_dir
+            self.mirror = True
+            self._data = self._load()
+
+    @staticmethod
+    def _read(path: Path | None) -> tuple[dict | None, bool]:
+        """The file's content, and whether it was there but damaged."""
+        if path is None:
+            return None, False
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            raw = json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            return {"favorites": [], "lists": []}
+            return None, False
         except (OSError, ValueError):
+            return None, True
+        return (raw, False) if isinstance(raw, dict) else (None, True)
+
+    def _load(self) -> dict:
+        local, damaged = self._read(self.path)
+        if damaged:
             # A damaged file is kept beside the new one rather than overwritten.
             try:
                 os.replace(self.path, self.path.with_suffix(".damaged.json"))
             except OSError:
                 pass
-            return {"favorites": [], "lists": []}
+        remote, _remote_damaged = self._read(self.archive_path())
+        self.warning = None
+        chosen = local
+        if remote is not None and (local is None or str(remote.get("updated_at") or "") > str(local.get("updated_at") or "")):
+            chosen = remote
+            if damaged:
+                self.warning = "The favorites and lists file on this computer was damaged, so they were read from the copy in the archive."
+        elif damaged:
+            self.warning = "The favorites and lists file on this computer was damaged and set aside, and the archive has no copy."
+        if chosen is None:
+            return {"favorites": [], "lists": [], "updated_at": ""}
+        return self._clean(chosen)
+
+    @staticmethod
+    def _clean(raw: dict) -> dict:
         favorites = [i for i in raw.get("favorites") or [] if isinstance(i, str) and _ID_PATTERN.match(i)]
         lists = []
         for entry in raw.get("lists") or []:
@@ -98,13 +142,28 @@ class Collections:
             items = [i for i in entry.get("items") or [] if isinstance(i, str) and _ID_PATTERN.match(i)]
             lists.append({"id": entry["id"], "name": entry["name"][:MAX_NAME], "items": items[:MAX_ITEMS],
                           "created": entry.get("created"), "updated": entry.get("updated")})
-        return {"favorites": favorites[:MAX_FAVORITES], "lists": lists[:MAX_LISTS]}
+        return {"favorites": favorites[:MAX_FAVORITES], "lists": lists[:MAX_LISTS], "updated_at": str(raw.get("updated_at") or "")}
+
+    @staticmethod
+    def _write(path: Path, data: dict) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        os.replace(temp, path)
 
     def _save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
-        temp.write_text(json.dumps(self._data, indent=2), encoding="utf-8")
-        os.replace(temp, self.path)
+        now = float(self.clock())
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now)) + f".{int((now % 1) * 1_000_000):06d}Z"
+        self._data["updated_at"] = stamp
+        self._write(self.path, self._data)
+        target = self.archive_path()
+        if target is None:
+            return
+        try:
+            self._write(target, self._data)
+            self.warning = None
+        except OSError as exc:
+            self.warning = f"Could not copy favorites and lists into the archive: {exc}"
 
     # Favorites
 

@@ -120,14 +120,35 @@ OS_JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini", ".localized"}
 OS_JUNK_DIRS = {".Spotlight-V100", ".Trashes", ".fseventsd", ".TemporaryItems", ".AppleDouble", ".AppleDB", ".AppleDesktop", "$RECYCLE.BIN"}
 
 
-def is_os_junk(path) -> bool:
-    """True for a file the OS made by itself, or anything inside an OS bookkeeping folder."""
-    from pathlib import PurePath
+APPLE_DOUBLE_MAGIC = (b"\x00\x05\x16\x07", b"\x00\x05\x16\x00")  # AppleDouble and AppleSingle headers
+
+
+def _is_apple_double(path) -> bool | None:
+    """True or False for a file on disk, None when it cannot be read."""
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(4) in APPLE_DOUBLE_MAGIC
+    except OSError:
+        return None
+
+
+def is_os_junk(path, real=None) -> bool:
+    """True for a file the OS made by itself, or anything inside an OS bookkeeping folder.
+
+    A ``._name`` file counts only when its header shows it is the Mac's AppleDouble sidecar.
+    ``real`` is the file on disk when ``path`` is a relative name. Without a readable file
+    the name alone decides, as before.
+    """
+    from pathlib import Path, PurePath
 
     parts = PurePath(path).parts
     if not parts:
         return False
     name = parts[-1]
-    if name in OS_JUNK_NAMES or name.startswith("._"):
+    if name in OS_JUNK_NAMES:
         return True
+    if name.startswith("._"):
+        target = real if real is not None else (path if Path(path).is_file() else None)
+        verdict = _is_apple_double(target) if target is not None else None
+        return True if verdict is None else verdict
     return any(part in OS_JUNK_DIRS for part in parts[:-1])

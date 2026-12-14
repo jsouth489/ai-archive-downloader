@@ -373,15 +373,15 @@ def test_batch_import_classifies_lines(tmp_path, clock, disk):
 def test_readme_matches_catalog_count_and_assets_are_versioned():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     catalog = json.loads((ROOT / "data" / "catalog.json").read_text(encoding="utf-8"))
-    assert "288-item" in readme
-    assert catalog["item_count"] == 288
+    assert "289-item" in readme
+    assert catalog["item_count"] == 289
     assert "ARCHIVE-MANIFEST" in readme
     assert "Auto-verify upstream checksums" in readme
     assert "Batch Import" in readme
     assert "\u2014" not in readme and "\u2013" not in readme
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    assert "styles.css?v=13" in html
-    assert "app.js?v=13" in html
+    assert "styles.css?v=15" in html
+    assert "app.js?v=15" in html
     assert "?v=8" not in html
     assert "?v=7" not in html
     assert "?v=6" not in html
@@ -393,7 +393,7 @@ def test_readme_matches_catalog_count_and_assets_are_versioned():
 
 
 def test_static_cache_is_not_stored(client):
-    response = client.get("/static/app.js?v=13")
+    response = client.get("/static/app.js?v=15")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
 

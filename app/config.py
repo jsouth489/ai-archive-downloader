@@ -61,6 +61,9 @@ DEFAULT_SETTINGS = {
     "policy": {
         "block_license_kinds": [],
         "block_pickle": False,
+        # New archives stop a download whose pickle scan finds code that runs on load.
+        # An archive saved before v9 has no such rule stored, and keeps working as it did.
+        "block_unsafe_pickle": True,
         "block_gated": False,
         "max_item_gb": None,
         "allow_ids": [],
@@ -145,6 +148,7 @@ class AppConfig:
     fake_downloads: bool = False
     fake_polls: int = 8
     autostart: bool = True
+    lock_kind: str = "app"  # "sync" for offline-ai-archive sync, shown to another copy that finds the lock
     hf_api_base: str = "https://huggingface.co"
     github_api_base: str = "https://api.github.com"
     host: str = "127.0.0.1"
@@ -162,6 +166,8 @@ class AppConfig:
     hf_whoami: object | None = None
     settings: dict = field(default_factory=lambda: dict(DEFAULT_SETTINGS))
     allowed_hosts: tuple[str, ...] = ()
+    allow_network: bool = False
+    trusted_clients: tuple[str, ...] = ()
     api_token: str | None = None
     base_dir_chosen: bool = True
     second_opinion: object | None = None
@@ -192,5 +198,6 @@ class AppConfig:
             host=os.environ.get("AI_ARCHIVE_HOST", "127.0.0.1"),
             port=int(os.environ.get("AI_ARCHIVE_PORT", "8765")),
             open_browser=os.environ.get("AI_ARCHIVE_OPEN_BROWSER") == "1",
+            allow_network=os.environ.get("AI_ARCHIVE_ALLOW_NETWORK") == "1",
             base_dir_chosen=bool(chosen),
         )

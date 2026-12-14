@@ -176,6 +176,28 @@ def register(app: FastAPI) -> None:
     def upstream_diff(item_id: str):
         return _diff(item_id)
 
+    @app.post("/api/items/{item_id}/prune")
+    def prune(item_id: str, body: dict):
+        """Delete files that upstream removed, as a fresh diff lists them. Nothing else."""
+        from app.item_files import ItemFilesError, prune_files
+
+        paths = body.get("paths") if isinstance(body, dict) else None
+        if not isinstance(paths, list) or not paths or len(paths) > 10000 or not all(isinstance(p, str) for p in paths):
+            raise HTTPException(400, "List the files to delete.")
+        if not app.state.state.writable:
+            raise HTTPException(409, "Another copy of the app holds this archive, so nothing was deleted.")
+        item = _require_item(app, item_id)
+        if item.get("method") == "git":
+            raise HTTPException(400, "Git repos track their own files. Run git pull in the folder instead.")
+        result = _diff(item_id)
+        allowed = {str(row.get("path") or "") for row in result.get("removed") or []}
+        try:
+            done = prune_files(app.state.state.base_dir, item, paths, allowed)
+        except ItemFilesError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        app.state.queue.note(item_id, f"Pruned {done['removed']} file(s) that upstream removed.")
+        return {"id": item_id, **done}
+
     @app.post("/api/items/{item_id}/apply-update")
     def apply_update(item_id: str, body: ApplyUpdateIn):
         from app.queue_manager import SpaceRequired
@@ -191,6 +213,56 @@ def register(app: FastAPI) -> None:
         except QueueError as exc:
             raise HTTPException(400, exc.message) from exc
         return {**queued, "diff": result}
+
+    @app.post("/api/manifest/export/start")
+    def manifest_export_start(full: bool = False):
+        from app.dedupe import JobBusy
+
+        try:
+            return app.state.manifest_job.start(full=full)
+        except JobBusy as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(400, f"Could not read the archive folder: {exc}") from exc
+
+    @app.get("/api/manifest/export/status")
+    def manifest_export_status():
+        return app.state.manifest_job.status()
+
+    @app.post("/api/manifest/export/cancel")
+    def manifest_export_cancel():
+        return app.state.manifest_job.cancel()
+
+    @app.get("/api/lookup/sha256/{digest}")
+    def lookup_sha256(digest: str):
+        from app.autosync import HASH_CACHE_NAME
+        from app.dedupe import MANIFEST_NAME
+        from app.hash_lookup import lookup
+
+        base = app.state.state.base_dir
+        try:
+            return lookup(
+                digest,
+                base,
+                app.state.catalog.all_items(app.state.custom.items()),
+                Path(base) / MANIFEST_NAME,
+                Path(app.state.config.data_dir) / HASH_CACHE_NAME,
+                app.state.checksums.data,
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/manifest/file")
+    def manifest_file():
+        from fastapi.responses import FileResponse
+
+        from app.manifest import MANIFEST_NAME
+        from app.paths import join_path
+
+        path = Path(join_path(app.state.state.base_dir, MANIFEST_NAME))
+        if not path.is_file():
+            raise HTTPException(404, "No manifest yet. Export one first.")
+        return FileResponse(path, media_type="application/json", filename=MANIFEST_NAME)
 
     @app.post("/api/manifest/export")
     def manifest_export():

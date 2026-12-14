@@ -225,7 +225,7 @@ def _items():
 
 def test_every_catalog_item_has_the_reviewed_mapping():
     items = _items()
-    assert len(items) == 288
+    assert len(items) == 289
     assert len(EXPECTED) == 172
     for item in items:
         if item["suite"] == 12:
@@ -270,7 +270,7 @@ def test_dropdown_facets_have_no_empty_options_and_filters_combine():
         assert filter_items(items, {}, model=family), family
     for section in sections:
         assert filter_items(items, {}, section=section), section
-    assert len(filter_items(items, {})) == 288
+    assert len(filter_items(items, {})) == 289
     assert filter_items(items, {}, maker="DeepSeek", model="FLUX.2") == []
 
     qwen = [item["name"] for item in filter_items(items, {}, maker="Qwen")]
@@ -324,8 +324,8 @@ def test_hyphen_and_version_spellings_do_not_fall_through():
 
 def test_static_assets_are_cache_busted_at_v7():
     html = INDEX.read_text(encoding="utf-8")
-    assert 'styles.css?v=13' in html
-    assert 'app.js?v=13' in html
+    assert 'styles.css?v=15' in html
+    assert 'app.js?v=15' in html
     assert "\u2014" not in html
     assert "\u2013" not in html
 

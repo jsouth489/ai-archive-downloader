@@ -80,8 +80,32 @@ def is_quantized(item: dict) -> bool:
     return bool(QUANT_RE.search(text))
 
 
-def memory_needed_gb(item: dict) -> float:
-    factor = QUANT_FACTOR if is_quantized(item) else FULL_FACTOR
+# Where a stored hardware block came from. A GGUF header or the Hugging Face model card is
+# read from the files themselves, so it beats a guess from the catalog row's name.
+MEASURED_SOURCES = frozenset({"gguf header", "huggingface"})
+FULL_QUANTS = frozenset({"", "BF16", "FP16", "F16", "FP32", "F32"})
+
+
+def _stored_hardware(item: dict, record: dict | None) -> dict:
+    for stored in ((record or {}).get("hardware"), item.get("hardware")):
+        if isinstance(stored, dict) and (stored.get("vram_gb") or stored.get("quant")):
+            return stored
+    return {}
+
+
+def memory_needed_gb(item: dict, record: dict | None = None) -> float:
+    """Memory to run a model: the measured figure when the files were read, else size times a factor."""
+    stored = _stored_hardware(item, record)
+    if stored.get("source") in MEASURED_SOURCES and stored.get("vram_gb"):
+        try:
+            return round(float(stored["vram_gb"]), 1)
+        except (TypeError, ValueError):
+            pass
+    quant = str(stored.get("quant") or "").upper()
+    if quant:
+        factor = FULL_FACTOR if quant in FULL_QUANTS else QUANT_FACTOR
+    else:
+        factor = QUANT_FACTOR if is_quantized(item) else FULL_FACTOR
     return round(item_gb(item) * factor, 1)
 
 
@@ -134,9 +158,10 @@ def _suite_names(suites: list[dict] | None) -> dict[int, str]:
 class _Unit:
     """One thing the planner picks or leaves out: an item, or a companion group that loads together."""
 
-    def __init__(self, members: list[dict], order: int):
+    def __init__(self, members: list[dict], order: int, records: dict | None = None):
         self.members = members
         self.order = order
+        self.records = records or {}
         lead = next((m for m in members if (m.get("category") or "") == "open_weight_model"), members[0])
         self.lead = lead
         self.key = variant_key(lead)
@@ -156,7 +181,7 @@ class _Unit:
         return any(is_model(m) for m in self.members)
 
     def memory(self) -> float:
-        return round(sum(memory_needed_gb(m) for m in self.members if is_model(m)), 1)
+        return round(sum(memory_needed_gb(m, self.records.get(m["id"])) for m in self.members if is_model(m)), 1)
 
 
 def plan(
@@ -211,10 +236,10 @@ def plan(
                 seen_groups[group].members.append(item)
                 unit_of[item["id"]] = seen_groups[group]
                 continue
-            unit = _Unit([item], order[item["id"]])
+            unit = _Unit([item], order[item["id"]], records)
             seen_groups[group] = unit
         else:
-            unit = _Unit([item], order[item["id"]])
+            unit = _Unit([item], order[item["id"]], records)
         units.append(unit)
         unit_of[item["id"]] = unit
     for unit in units:

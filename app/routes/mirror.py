@@ -13,7 +13,7 @@ class MirrorIn(BaseModel):
 
 
 def register(app: FastAPI) -> None:
-    from app.autosync import AutoSync
+    from app.autosync import AutoSync, ManifestJob
 
     app.state.mirror = MirrorJob(app.state.config.data_dir)
     app.state.autosync = AutoSync(
@@ -23,6 +23,7 @@ def register(app: FastAPI) -> None:
         app.state.config.data_dir,
     )
     app.state.queue.drain_hooks.append(app.state.autosync.on_queue_drained)
+    app.state.manifest_job = ManifestJob(app.state.state, lambda: app.state.catalog.all_items(app.state.custom.items()), app.state.config.data_dir)
 
     @app.post("/api/mirror")
     def start_mirror(body: MirrorIn):

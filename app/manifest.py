@@ -48,15 +48,84 @@ def _tracked(item: dict, record: dict | None) -> bool:
     return False
 
 
-def _hash_file(path: Path) -> str:
+def _hash_file(path: Path, cancel=None) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            if cancel is not None and cancel.is_set():
+                raise InterruptedError("stopped")
             digest.update(chunk)
     return digest.hexdigest()
 
 
-def _files_for(base: Path, rel: str) -> list[dict]:
+def plan_export(base_dir: str, items: list[dict], records: dict) -> dict:
+    """How many files and bytes an export will read, from a quick walk with no hashing."""
+    base = Path(base_dir)
+    files = 0
+    total = 0
+    for item in items:
+        record = records.get(item["id"]) or {}
+        if not _tracked(item, record):
+            continue
+        rels = [item.get("relpath") or ""]
+        captured = record.get("captured_relpath") or ""
+        if captured and captured != item.get("relpath"):
+            rels.append(captured)
+        for rel in rels:
+            for path in _paths_for(base, rel):
+                try:
+                    total += path.stat().st_size
+                except OSError:
+                    continue
+                files += 1
+    return {"files_total": files, "bytes_total": total}
+
+
+class HashCache:
+    """Remember each file's SHA256 by path, size and modification time.
+
+    Export reuses a digest only while the file's size and modification time are unchanged,
+    the same quick check rsync makes. The scrub and Offline Verify still read every byte.
+    The cache lives in the app data folder, never in the archive.
+    """
+
+    FORMAT = "offline-ai-archive-hash-cache-v1"
+
+    def __init__(self, path: Path | str | None):
+        self.path = Path(path) if path else None
+        self.rows: dict[str, list] = {}
+        self.hits = 0
+        self.misses = 0
+        if self.path and self.path.is_file():
+            try:
+                data = json.loads(self.path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = {}
+            if isinstance(data, dict) and data.get("format") == self.FORMAT and isinstance(data.get("files"), dict):
+                self.rows = data["files"]
+
+    def digest(self, path: Path, cancel=None) -> str:
+        info = path.stat()
+        key = str(path)
+        known = self.rows.get(key)
+        if isinstance(known, list) and len(known) == 3 and known[0] == info.st_size and known[1] == info.st_mtime_ns:
+            self.hits += 1
+            return str(known[2])
+        self.misses += 1
+        value = _hash_file(path, cancel)
+        self.rows[key] = [info.st_size, info.st_mtime_ns, value]
+        return value
+
+    def save(self) -> None:
+        if not self.path:
+            return
+        try:
+            atomic_write_json(self.path, {"format": self.FORMAT, "files": self.rows})
+        except OSError:
+            pass  # a cache that cannot be written only makes the next export slower
+
+
+def _paths_for(base: Path, rel: str) -> list[Path]:
     if not rel:
         return []
     target = Path(join_path(str(base), rel))
@@ -69,16 +138,26 @@ def _files_for(base: Path, rel: str) -> list[dict]:
                 continue
             if child.name in SKIP_NAMES or child.name.endswith(".download-complete.json") or {".logs", ".parity"} & set(child.relative_to(target).parts):
                 continue
-            if is_os_junk(child.relative_to(target)):
+            if is_os_junk(child.relative_to(target), child):
                 continue
             paths.append(child)
+    return paths
+
+
+def _files_for(base: Path, rel: str, cache: HashCache | None = None, progress=None, cancel=None) -> list[dict]:
     rows = []
-    for path in paths:
+    for path in _paths_for(base, rel):
         try:
             rel_path = path.relative_to(base).as_posix()
         except ValueError:
             rel_path = rel
-        rows.append({"path": rel_path, "size": path.stat().st_size, "sha256": _hash_file(path)})
+        size = path.stat().st_size
+        if progress:
+            progress(rel_path, 0)
+        digest = cache.digest(path, cancel) if cache else _hash_file(path, cancel)
+        rows.append({"path": rel_path, "size": size, "sha256": digest})
+        if progress:
+            progress(rel_path, size)
     return rows
 
 
@@ -152,7 +231,9 @@ def restore_command(item: dict, revision: str) -> str:
     return f"Manual copy. Place the files at {rel}"
 
 
-def export_manifest(base_dir: str, items: list[dict], records: dict, policy: dict | None = None) -> dict:
+def export_manifest(
+    base_dir: str, items: list[dict], records: dict, policy: dict | None = None, cache: HashCache | None = None, progress=None, cancel=None
+) -> dict:
     base = Path(base_dir)
     base.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -164,10 +245,10 @@ def export_manifest(base_dir: str, items: list[dict], records: dict, policy: dic
         pinned = (record.get("pinned_revision") or item.get("pinned_revision") or "").strip()
         resolved = (record.get("resolved_revision") or "").strip()
         revision = pinned or resolved
-        files = _files_for(base, item.get("relpath") or "")
+        files = _files_for(base, item.get("relpath") or "", cache, progress, cancel)
         captured = record.get("captured_relpath") or ""
         if captured and captured != item.get("relpath"):
-            files = files + _files_for(base, captured)
+            files = files + _files_for(base, captured, cache, progress, cancel)
         sums.extend(files)
         source = item.get("src") or item.get("download_url") or ""
         rows.append(
@@ -214,6 +295,8 @@ def export_manifest(base_dir: str, items: list[dict], records: dict, policy: dic
     }
     if policy:
         payload["policy"] = policy
+    if cache:
+        cache.save()
     atomic_write_json(base / MANIFEST_NAME, payload)
     lines = [f"{row['sha256']}  {row['path']}\n" for row in sums]
     (base / SUMS_NAME).write_text("".join(lines), encoding="utf-8")

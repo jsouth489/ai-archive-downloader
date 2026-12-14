@@ -12,6 +12,7 @@ send requests to it. Two checks close that gap:
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import secrets
 from urllib.parse import urlsplit
@@ -40,6 +41,87 @@ def build_allowed_hosts(bind_host: str, extra: tuple[str, ...] | list[str] = ())
     env = os.environ.get("AI_ARCHIVE_ALLOWED_HOSTS", "")
     hosts.update(value.strip().strip("[]").lower() for value in env.split(",") if value.strip())
     return frozenset(hosts)
+
+
+def parse_networks(values) -> tuple:
+    nets = []
+    for value in values or ():
+        value = str(value).strip()
+        if not value:
+            continue
+        try:
+            nets.append(ipaddress.ip_network(value, strict=False))
+        except ValueError:
+            continue  # a bad entry is ignored rather than opening the app
+    return tuple(nets)
+
+
+def default_gateway(route_file: str = "/proc/net/route") -> str | None:
+    """The container's default gateway on Linux. Docker relays a published port from there."""
+    try:
+        with open(route_file, encoding="ascii") as handle:
+            next(handle, None)
+            for line in handle:
+                fields = line.split()
+                if len(fields) > 2 and fields[1] == "00000000":
+                    return str(ipaddress.IPv4Address(bytes.fromhex(fields[2])[::-1]))
+    except (OSError, ValueError):
+        return None
+    return None
+
+
+def trusted_client_networks(env: dict | None = None) -> tuple:
+    """Extra callers the app answers while network access is off, from AI_ARCHIVE_TRUSTED_CLIENTS.
+
+    A comma-separated list of addresses or networks. The word ``gateway`` stands for this
+    container's default gateway, which is where Docker relays a port published on 127.0.0.1.
+    """
+    env = os.environ if env is None else env
+    values = []
+    for value in str(env.get("AI_ARCHIVE_TRUSTED_CLIENTS", "")).split(","):
+        value = value.strip()
+        if value.lower() == "gateway":
+            gateway = default_gateway()
+            if gateway:
+                values.append(gateway)
+        elif value:
+            values.append(value)
+    return parse_networks(values)
+
+
+def network_allowed(env: dict | None = None) -> bool:
+    env = os.environ if env is None else env
+    return env.get("AI_ARCHIVE_ALLOW_NETWORK") == "1"
+
+
+def client_problem(client: str | None, headers: dict[str, str], allow_network: bool, trusted: tuple = ()) -> str | None:
+    """Refuse callers that are not on this computer while network access is off.
+
+    The Host header is the caller's own words, so it says nothing about where the caller is.
+    The connection's address does. Callers without an IP address (a Unix socket, a test
+    client) are on this computer by definition.
+    """
+    if allow_network:
+        return None
+    if is_proxied(headers):
+        return (
+            "This request came through a proxy, and network access is off. Start the app with "
+            "--allow-network and turn on team mode to use it from other computers."
+        )
+    if not client:
+        return None
+    try:
+        address = ipaddress.ip_address(client.split("%", 1)[0])
+    except ValueError:
+        return None
+    if address.is_loopback or getattr(address, "ipv4_mapped", None) and address.ipv4_mapped.is_loopback:
+        return None
+    if any(address in net for net in trusted):
+        return None
+    return (
+        "This archive only answers the computer it runs on. Start it with --allow-network "
+        "and turn on team mode to use it from other computers."
+    )
 
 
 def host_name(value: str) -> str:
@@ -72,11 +154,13 @@ class LocalGuard:
     computer. While team mode is off, nothing here changes.
     """
 
-    def __init__(self, app: ASGIApp, allowed_hosts: frozenset[str], token: str, agent_token=None):
+    def __init__(self, app: ASGIApp, allowed_hosts: frozenset[str], token: str, agent_token=None, allow_network: bool = False, trusted_clients: tuple = ()):
         self.app = app
         self.allowed_hosts = allowed_hosts
         self.token = token
         self.agent_token = agent_token  # a callable that returns the agent token, or None while agents are off
+        self.allow_network = allow_network
+        self.trusted_clients = trusted_clients
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in {"http", "websocket"}:
@@ -89,7 +173,7 @@ class LocalGuard:
         if team is not None and team.enabled:
             await self._team_call(team, scope, receive, send, method, path, headers)
             return
-        problem = self.check(method, path, headers)
+        problem = client_problem(_client_host(scope), headers, self.allow_network, self.trusted_clients) or self.check(method, path, headers)
         if problem:
             response = JSONResponse({"detail": problem}, status_code=403)
             await response(scope, receive, send)

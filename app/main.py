@@ -6,6 +6,7 @@ import os
 import threading
 import webbrowser
 from contextlib import asynccontextmanager
+from urllib.request import urlopen
 
 from fastapi import FastAPI
 
@@ -23,6 +24,7 @@ from app.disk import SystemDisk
 from app.downloaders import FakeDownloader, RealDownloader
 from app.drift_watch import DriftWatch
 from app.editions import load_plugins
+from app.installer_fetch import InstallerFetchJob
 from app.installers import InstallerJobs
 from app.metadata import MetadataService
 from app.model_lists import Collections
@@ -35,7 +37,7 @@ from app.scrub import Scrubber
 from app.search_index import SearchIndex
 from app.second_opinion import run_second_opinion
 from app.secretbox import CIVITAI_TOKEN_FILE, TokenVault
-from app.security import LocalGuard, build_allowed_hosts, new_api_token
+from app.security import LocalGuard, build_allowed_hosts, new_api_token, parse_networks, trusted_client_networks
 from app.self_update import SelfUpdate
 from app.state import StateStore
 from app.team import TeamService
@@ -49,7 +51,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     tokens = TokenStore(TokenVault(config.data_dir))
     civitai_tokens = TokenStore(TokenVault(config.data_dir, filename=CIVITAI_TOKEN_FILE))
     started = [item["id"] for item in catalog.items.values() if item.get("started")]
-    state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen)
+    state = StateStore(config.base_dir, started, chosen=config.base_dir_chosen, lock_kind=config.lock_kind)
     if config.settings:
         state.update_settings(config.settings)
     stored = read_json(config.user_config_path) or {}
@@ -130,6 +132,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         allowed_hosts=build_allowed_hosts(config.host, config.allowed_hosts),
         token=api_token,
         agent_token=lambda: agent.token,
+        allow_network=config.allow_network,
+        trusted_clients=parse_networks(config.trusted_clients) + trusted_client_networks(),
     )
     app.state.config = config
     app.state.api_token = api_token
@@ -158,7 +162,9 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.team = TeamService(config.data_dir, settings=state.settings)
     app.state.audit = AuditLog(config.data_dir)
     app.state.search = SearchIndex(config.data_dir)
-    app.state.lists = Collections(config.data_dir)
+    app.state.lists = Collections(config.data_dir, base_dir=config.base_dir, mirror=config.base_dir_chosen)
+    app.state.installer_fetch = InstallerFetchJob(config.data_dir)
+    app.state.installer_opener = urlopen
     register_routes(app)
     app.state.plugins = load_plugins(app, app.state.edition)
     return app

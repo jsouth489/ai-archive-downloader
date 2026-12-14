@@ -3,14 +3,22 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
 from app.api import CaptureIn, ItemMetaIn, ManualIn, UrlOverrideIn, _open_path, _require_item
 from app.commands import SHELLS, default_shell, display_command
+from app.installer_fetch import InstallerFetchError, check_item, links_for
 from app.paths import join_path
-from app.toolchain import CaptureError, capture, url_override_problem
+from app.queue_manager import QueueError
+from app.toolchain import FOLDER_CAPTURE_IDS, CaptureError, capture, url_override_problem
 from app.util import license_group
 
-CAPTURE_KEYS = ("captured_relpath", "captured_sha256", "captured_bytes", "captured_files", "url_override")
+
+class DeleteFilesIn(BaseModel):
+    confirm: str = Field(default="", max_length=200)
+
+
+CAPTURE_KEYS = ("captured_relpath", "captured_sha256", "captured_bytes", "captured_files", "url_override", "installer_sources")
 
 
 def register(app: FastAPI) -> None:
@@ -56,6 +64,24 @@ def register(app: FastAPI) -> None:
         record = app.state.state.record(item_id)
         return {"id": item_id, "user_note": record.get("user_note") or "", "user_tags": list(record.get("user_tags") or [])}
 
+    @app.get("/api/items/{item_id}/space")
+    def item_space_route(item_id: str):
+        from app.item_files import item_space
+
+        item = _require_item(app, item_id)
+        return {"id": item_id, **item_space(app.state.state.base_dir, item)}
+
+    @app.post("/api/items/{item_id}/delete-files")
+    def delete_files(item_id: str, body: DeleteFilesIn):
+        _require_item(app, item_id)
+        if body.confirm != item_id:
+            raise HTTPException(400, "Type the item id to confirm. Deleting files cannot be undone.")
+        try:
+            result = app.state.queue.delete_files(item_id)
+        except QueueError as exc:
+            raise HTTPException(400, exc.message) from exc
+        return {"id": item_id, **result}
+
     @app.get("/api/items/{item_id}/logs")
     def logs(item_id: str):
         _require_item(app, item_id)
@@ -72,7 +98,9 @@ def register(app: FastAPI) -> None:
                 continue
             record = records.get(item["id"]) or {}
             capture_fields = {key: record.get(key) for key in CAPTURE_KEYS if record.get(key) is not None}
-            rows.append({**item, **capture_fields, "checked": bool(checks.get(item["id"])), "license_group": license_group(item["license"])})
+            links = [] if item["id"] in FOLDER_CAPTURE_IDS else links_for(item, record)
+            checked = bool(checks.get(item["id"]))
+            rows.append({**item, **capture_fields, "fetch_links": links, "checked": checked, "license_group": license_group(item["license"])})
         return {"items": rows}
 
     @app.post("/api/items/{item_id}/capture")
@@ -85,6 +113,37 @@ def register(app: FastAPI) -> None:
         app.state.state.update_record(item_id, **fields)
         app.state.state.save()
         return {"ok": True, **fields}
+
+    @app.post("/api/items/{item_id}/fetch-installer")
+    def fetch_installer(item_id: str):
+        """Download a manual installer that has a fixed vendor link into 10-glue/installers."""
+        from app.dedupe import JobBusy
+
+        item = _require_item(app, item_id)
+        if not app.state.state.writable:
+            raise HTTPException(409, "Another copy of the app holds this archive, so nothing was downloaded.")
+        try:
+            urls = check_item(item, app.state.state.record(item_id))
+        except InstallerFetchError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+        def done(target_id: str, fields: dict) -> None:
+            app.state.state.update_record(target_id, **fields)
+            app.state.state.save()
+            app.state.queue.note(target_id, f"Downloaded {fields['captured_files']} installer file(s) into the archive.")
+
+        try:
+            return app.state.installer_fetch.start(item, urls, app.state.state.base_dir, done, opener=app.state.installer_opener)
+        except JobBusy as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get("/api/installers/fetch/status")
+    def fetch_installer_status():
+        return app.state.installer_fetch.status()
+
+    @app.post("/api/installers/fetch/cancel")
+    def fetch_installer_cancel():
+        return app.state.installer_fetch.cancel()
 
     @app.post("/api/items/{item_id}/url-override")
     def set_url_override(item_id: str, body: UrlOverrideIn):

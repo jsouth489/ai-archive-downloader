@@ -115,6 +115,7 @@ async function api(path, options) {
     const detail = body && body.detail;
     let message = response.statusText;
     if (typeof detail === "string") message = detail;
+    else if (Array.isArray(detail)) message = validationText(detail);
     else if (detail && detail.message) message = detail.message;
     const error = new Error(message);
     error.status = response.status;
@@ -123,6 +124,15 @@ async function api(path, options) {
     throw error;
   }
   return body;
+}
+
+// FastAPI sends a list of problems when a form value is the wrong type or size.
+function validationText(rows) {
+  const parts = rows.slice(0, 5).map((row) => {
+    const where = (row.loc || []).filter((part) => part !== "body" && part !== "query").join(" ");
+    return (where ? where.replace(/_/g, " ") + ": " : "") + (row.msg || "is not valid");
+  });
+  return parts.length ? "Please check: " + parts.join("; ") + "." : "Some values are not valid.";
 }
 
 function jsonOptions(payload) {
@@ -163,6 +173,7 @@ function showTab(name, keepHash) {
   if (name === "integrity" && typeof loadDriftWatch === "function") loadDriftWatch();
   if (name === "integrity" && typeof loadScrub === "function") loadScrub();
   if (name === "backup" && typeof loadMirrorSchedule === "function") loadMirrorSchedule();
+  if (name === "settings" && typeof loadSigning === "function") loadSigning();
   if (typeof onViewShown === "function") onViewShown(name);
 }
 
@@ -446,7 +457,7 @@ function isUncensored(item) {
 
 function riskMatches(risk, wanted) {
   if (!risk) return false;
-  if (wanted === "safe_formats") return risk.pickle === false && (risk.formats || []).length > 0;
+  if (wanted === "safe_formats") return risk.pickle === false && (risk.formats || []).length > 0 && !(risk.formats || []).includes("keras") && !risk.remote_code;
   if (wanted === "open_license") return risk.license_kind === "open";
   if (wanted === "pickle_cleared") return risk.pickle === false || risk.pickle_scan === "clean";
   return (risk.labels || []).includes(wanted);
@@ -466,7 +477,14 @@ function riskBadges(item) {
   if (risk.pickle === true) {
     out.push(el("span", { class: "badge bad", "data-testid": "risk-pickle-" + item.id, title: where + ". Pickle files can run code when loaded.", text: "Pickle files" }));
   } else if (risk.pickle === false && (risk.formats || []).length) {
-    out.push(el("span", { class: "badge ok", title: where + ".", text: (risk.formats || []).join(", ") }));
+    const safe = (risk.formats || []).filter((name) => name !== "keras");
+    if (safe.length) out.push(el("span", { class: "badge ok", title: where + ".", text: safe.join(", ") }));
+  }
+  if ((risk.formats || []).includes("keras")) {
+    out.push(el("span", { class: "badge bad", "data-testid": "risk-keras-" + item.id, title: where + ". Keras files can hold Lambda layers that run code when the model loads.", text: "Keras code" }));
+  }
+  if (risk.remote_code) {
+    out.push(el("span", { class: "badge bad", "data-testid": "risk-remote-code-" + item.id, title: "This repo ships its own Python code (auto_map or modeling files). Loading it with trust_remote_code runs that code.", text: "Runs repo code" }));
   }
   const verdict = PICKLE_VERDICTS[risk.pickle_scan || ""];
   if (verdict) {
@@ -625,6 +643,12 @@ function renderItemRow(item) {
     }
     if ((item.risk || {}).pickle === true && (status === "completed" || status === "on_nas")) {
       actions.append(el("button", { type: "button", "data-action": "scan-item", "data-id": item.id, "data-testid": "scan-" + item.id, text: "Scan now" }));
+    }
+    if (item.method !== "manual" && !["not_started", "queued", "downloading", "verifying"].includes(status)) {
+      actions.append(el("button", { type: "button", "data-action": "item-space", "data-id": item.id, "data-testid": "space-" + item.id, text: "Space used" }));
+      if (roleAtLeast("admin")) {
+        actions.append(el("button", { type: "button", class: "danger", "data-action": "delete-files", "data-id": item.id, "data-testid": "delete-files-" + item.id, text: "Delete files" }));
+      }
     }
     row.append(actions);
     return row;
@@ -860,6 +884,29 @@ function renderQueue() {
   });
 }
 
+async function watchInstallerFetch() {
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    let job;
+    try {
+      job = await api("/api/installers/fetch/status");
+    } catch (err) {
+      return;
+    }
+    if (job.status === "running") {
+      if (job.file) flash("Downloading " + job.file + ": " + formatBytes(job.bytes_done || 0) + (job.bytes_total ? " of " + formatBytes(job.bytes_total) : "") + ".");
+      continue;
+    }
+    if (job.status === "done") flash("Installer saved in the archive. sha256 " + ((job.fields || {}).captured_sha256 || ""));
+    else if (job.status === "cancelled") flash("Installer download stopped.");
+    else flash(job.message || "The installer download did not finish.");
+    const manual = await api("/api/manual");
+    state.manual = manual.items;
+    renderManual();
+    return;
+  }
+}
+
 function renderManual() {
   const list = document.getElementById("manual-list");
   const checks = (state.snapshot && state.snapshot.manual_checks) || {};
@@ -886,6 +933,13 @@ function renderManual() {
     capture.append(field);
     capture.append(el("button", { type: "button", "data-action": "capture", "data-id": item.id, "data-testid": "capture-" + item.id, text: "Copy installer into archive" }));
     row.append(capture);
+    if ((item.fetch_links || []).length) {
+      const hosts = item.fetch_links.map((url) => { try { return new URL(url).host; } catch (err) { return url; } });
+      const fetchRow = el("div", { class: "capture" });
+      fetchRow.append(el("span", { class: "meta", text: "Fixed link from " + Array.from(new Set(hosts)).join(", ") + ". The app saves the file and its hash. It never runs it." }));
+      fetchRow.append(el("button", { type: "button", "data-action": "fetch-installer", "data-id": item.id, "data-testid": "fetch-installer-" + item.id, text: "Download into archive" }));
+      row.append(fetchRow);
+    }
     if (item.captured_sha256) {
       const size = formatBytes(item.captured_bytes || 0);
       row.append(el("div", { class: "meta", "data-testid": "captured-" + item.id, text: "Archived at " + item.captured_relpath + " (" + size + "), sha256 " + item.captured_sha256 }));
@@ -1333,14 +1387,87 @@ async function refreshItems() {
   renderCustomList();
 }
 
-async function refreshSoon() {
-  state.snapshot = await api("/api/snapshot");
-  renderStats();
-  renderPrereqs();
-  renderPacks();
-  renderQueue();
-  renderCatalog();
-  renderManual();
+// Polling: only redraw what changed, keep the focused control focused, pause in a hidden
+// tab, and say so when the app stops answering.
+const poller = { failures: 0, lastSnapshot: "", lastCatalogKey: "", timer: null };
+
+function catalogKey(snap) {
+  const rows = (snap && snap.item_status) || {};
+  return Object.keys(rows).sort().map((id) => id + ":" + ((rows[id] && rows[id].status) || "")).join("|");
+}
+
+function keepFocus(render) {
+  const active = document.activeElement;
+  const testid = active && active.dataset ? active.dataset.testid : "";
+  const scroll = window.scrollY;
+  render();
+  if (testid && active !== document.body && !document.body.contains(active)) {
+    const again = document.querySelector('[data-testid="' + CSS.escape(testid) + '"]');
+    if (again && typeof again.focus === "function") again.focus({ preventScroll: true });
+    window.scrollTo(0, scroll);
+  }
+}
+
+function showConnection(message) {
+  const banner = document.getElementById("connection-banner");
+  if (!banner) return;
+  banner.hidden = !message;
+  document.getElementById("connection-text").textContent = message || "";
+}
+
+async function pollOnce() {
+  try {
+    await refreshSoon({ poll: true });
+    if (poller.failures) showConnection("");
+    poller.failures = 0;
+  } catch (err) {
+    poller.failures += 1;
+    if (err.status === 403 && /token/i.test(err.message || "")) {
+      showConnection("The archive app restarted, so this page lost its key. Reload the page to reconnect.");
+    } else if (poller.failures >= 2) {
+      showConnection("The archive app is not answering. It may have stopped or restarted. This page will keep trying.");
+    }
+  }
+}
+
+function schedulePoll() {
+  clearTimeout(poller.timer);
+  if (document.hidden || state.signedOut) return;
+  const rows = (state.snapshot && state.snapshot.queue) || [];
+  const busy = rows.some((row) => row.status === "downloading" || row.status === "verifying");
+  const wait = poller.failures ? Math.min(15000, 2000 * poller.failures) : busy ? 1000 : 3000;
+  poller.timer = setTimeout(async () => {
+    await pollOnce();
+    schedulePoll();
+  }, wait);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(poller.timer);
+  } else {
+    pollOnce().finally(schedulePoll);
+  }
+});
+
+async function refreshSoon(options) {
+  const poll = !!(options && options.poll);
+  const snap = await api("/api/snapshot");
+  const text = JSON.stringify(snap);
+  if (poll && text === poller.lastSnapshot) return;
+  poller.lastSnapshot = text;
+  state.snapshot = snap;
+  const key = catalogKey(snap);
+  const catalogChanged = !poll || key !== poller.lastCatalogKey;
+  poller.lastCatalogKey = key;
+  keepFocus(() => {
+    renderStats();
+    renderPrereqs();
+    renderPacks();
+    renderQueue();
+    if (catalogChanged) renderCatalog();
+    renderManual();
+  });
   fillSettingsOnce();
   if (typeof renderHome === "function") renderHome();
   const token = document.getElementById("token-status");
@@ -1441,6 +1568,7 @@ document.getElementById("diff-close").addEventListener("click", () => {
   document.getElementById("diff-modal").hidden = true;
   state.pendingDiff = null;
 });
+document.getElementById("diff-prune").addEventListener("click", pruneDiff);
 document.getElementById("diff-apply").addEventListener("click", async (event) => {
   const confirmSpace = event.currentTarget.dataset.confirm === "1";
   event.currentTarget.dataset.confirm = "";
@@ -1707,6 +1835,90 @@ document.getElementById("drift-watch-run").addEventListener("click", async () =>
 });
 document.getElementById("export-manifest").addEventListener("click", () => exportManifest("manifest-result"));
 document.getElementById("export-manifest-settings").addEventListener("click", () => exportManifest("notify-status"));
+
+async function loadSigning() {
+  const line = document.getElementById("signing-key-id");
+  const list = document.getElementById("signing-trusted");
+  try {
+    const status = await api("/api/signing");
+    line.textContent = status.key_id ? "This computer's key ID: " + status.key_id : "No key yet. One is made the first time you export a manifest or back up the key.";
+    list.textContent = "";
+    (status.trusted || []).forEach((row) => {
+      const item = el("li", { text: row.key_id + (row.label ? " (" + row.label + ")" : "") + " " });
+      const remove = el("button", { type: "button", text: "Stop Trusting", "data-testid": "signing-untrust-" + row.key_id });
+      remove.addEventListener("click", async () => {
+        try {
+          await api("/api/signing/trusted/" + encodeURIComponent(row.key_id), { method: "DELETE" });
+          await loadSigning();
+        } catch (err) {
+          document.getElementById("signing-status").textContent = err.message;
+        }
+      });
+      item.append(remove);
+      list.append(item);
+    });
+    if (!list.children.length) list.append(el("li", { text: "None yet." }));
+  } catch (err) {
+    line.textContent = err.message;
+  }
+}
+
+document.getElementById("signing-backup").addEventListener("click", async () => {
+  const status = document.getElementById("signing-status");
+  try {
+    const backup = await api("/api/signing/backup", jsonOptions({ passphrase: document.getElementById("signing-passphrase").value }));
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }));
+    link.download = "signing-key-" + backup.key_id + ".json";
+    link.click();
+    status.textContent = "Backup saved for key " + backup.key_id + ". Keep the passphrase somewhere other than the backup file.";
+    await loadSigning();
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
+
+document.getElementById("signing-restore-file").addEventListener("change", async (event) => {
+  const status = document.getElementById("signing-status");
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    const backup = JSON.parse(await file.text());
+    const result = await api("/api/signing/restore", jsonOptions({ backup, passphrase: document.getElementById("signing-passphrase").value }));
+    status.textContent = "Restored key " + result.key_id + "." + (result.replaced ? " The key it replaced (" + result.replaced + ") stays trusted." : "");
+    await loadSigning();
+  } catch (err) {
+    status.textContent = err instanceof SyntaxError ? "That file is not a key backup." : err.message;
+  }
+});
+
+document.getElementById("signing-rotate").addEventListener("click", async () => {
+  const status = document.getElementById("signing-status");
+  if (!confirm("Make a new signing key? The old key stays trusted so older archives still check. Back up the new key afterwards.")) return;
+  try {
+    const result = await api("/api/signing/rotate", { method: "POST" });
+    status.textContent = "New key " + result.key_id + ". The old key " + result.retired + " is kept as trusted. Back up the new key now.";
+    await loadSigning();
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
+
+document.getElementById("signing-trust-add").addEventListener("click", async () => {
+  const status = document.getElementById("signing-status");
+  try {
+    const result = await api("/api/signing/trusted", jsonOptions({
+      public_key_pem: document.getElementById("signing-trust-pem").value,
+      label: document.getElementById("signing-trust-label").value,
+    }));
+    status.textContent = "Now trusting key " + result.key_id + ".";
+    document.getElementById("signing-trust-pem").value = "";
+    await loadSigning();
+  } catch (err) {
+    status.textContent = err.message;
+  }
+});
 document.getElementById("license-report").addEventListener("click", async () => {
   const status = document.getElementById("license-report-status");
   const scope = document.getElementById("license-report-scope").value;
@@ -1834,21 +2046,35 @@ function renderBatchLines(lines) {
   });
 }
 
+function manifestJobText(job) {
+  if (!job || job.status === "idle") return "";
+  const head = { running: "Exporting the manifest", done: "Wrote ARCHIVE-MANIFEST.json", done_with_errors: "Wrote ARCHIVE-MANIFEST.json with a problem", cancelled: "Export stopped", failed: "Export failed" }[job.status] || job.status;
+  const lines = [head + ": " + (job.files_done || 0) + " of " + (job.files_total || 0) + " files, " + formatBytes(job.bytes_done || 0) + " of " + formatBytes(job.bytes_total || 0) + "."];
+  if (job.current && job.status === "running") lines.push("Now: " + job.current);
+  if (job.hash_cache && job.status !== "running") lines.push("Reused " + (job.hash_cache.reused || 0) + " unchanged digests, read " + (job.hash_cache.read || 0) + " files.");
+  if (job.signing) lines.push(job.signing.status === "signed" ? "Signed with key " + job.signing.key_id + "." : "Not signed: " + (job.signing.message || "signing is unavailable."));
+  if (job.message) lines.push(job.message);
+  return lines.join("\n");
+}
+
 async function exportManifest(statusId) {
   const box = document.getElementById(statusId);
   try {
-    const result = await api("/api/manifest/export", { method: "POST" });
-    const { signing, ...manifest } = result;
-    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
+    let job = await api("/api/manifest/export/start", { method: "POST" });
+    while (job.status === "running") {
+      if (box) box.textContent = manifestJobText(job);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      job = await api("/api/manifest/export/status");
+    }
+    if (box) box.textContent = manifestJobText(job);
+    if (job.status !== "done" && job.status !== "done_with_errors") return;
+    const manifest = await api("/api/manifest/file");
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" }));
     link.download = "ARCHIVE-MANIFEST.json";
     link.click();
-    const signed = signing && signing.status === "signed"
-      ? " Signed with key " + signing.key_id + "."
-      : " Not signed: " + ((signing && signing.message) || "signing is unavailable.");
-    const sample = (result.items || []).slice(0, 3).map((row) => (row.name || row.id) + ": " + (row.offline_restore || "")).join("\n");
-    if (box) box.textContent = "Exported " + (result.item_count || 0) + " items to ARCHIVE-MANIFEST.json." + signed + (sample ? "\nOffline restore lines, first few:\n" + sample : "");
+    const sample = (manifest.items || []).slice(0, 3).map((row) => (row.name || row.id) + ": " + (row.offline_restore || "")).join("\n");
+    if (box && sample) box.textContent += "\nOffline restore lines, first few:\n" + sample;
   } catch (err) {
     if (box) box.textContent = err.message;
   }
@@ -1925,6 +2151,7 @@ async function openDiff(itemId) {
   list.replaceChildren();
   summary.textContent = "Comparing with upstream.";
   apply.hidden = true;
+  document.getElementById("diff-prune").hidden = true;
   modal.hidden = false;
   let diff;
   try {
@@ -1957,6 +2184,24 @@ async function openDiff(itemId) {
       + (diff.removed && diff.removed.length ? " " + diff.removed.length + " files were removed upstream and stay in your archive." : "") + note;
   }
   apply.hidden = diff.files_to_fetch === 0 && diff.baseline_revision === diff.latest_revision;
+  const prune = document.getElementById("diff-prune");
+  const removed = (diff.removed || []).map((row) => row.path);
+  state.pendingDiff.removed = removed;
+  prune.hidden = diff.method === "git" || !removed.length || !roleAtLeast("admin");
+}
+
+async function pruneDiff() {
+  const pending = state.pendingDiff;
+  if (!pending || !(pending.removed || []).length) return;
+  if (!confirm("Delete " + pending.removed.length + " files that upstream removed? This cannot be undone.")) return;
+  try {
+    const result = await api("/api/items/" + encodeURIComponent(pending.id) + "/prune", jsonOptions({ paths: pending.removed }));
+    document.getElementById("diff-summary").textContent = "Deleted " + result.removed + " files and freed " + formatBytes(result.freed_bytes) + "."
+      + (result.skipped.length ? " " + result.skipped.length + " files were left alone." : "");
+    document.getElementById("diff-prune").hidden = true;
+  } catch (err) {
+    document.getElementById("diff-summary").textContent = err.message;
+  }
 }
 
 async function applyDiff(confirmSpace) {
@@ -2312,6 +2557,10 @@ document.body.addEventListener("click", async (event) => {
       const manual = await api("/api/manual");
       state.manual = manual.items;
       renderManual();
+    } else if (action === "fetch-installer") {
+      await api("/api/items/" + encodeURIComponent(id) + "/fetch-installer", { method: "POST" });
+      flash("Downloading the installer into the archive.");
+      watchInstallerFetch();
     } else if (action === "relock") {
       await api("/api/items/" + id + "/relock", { method: "POST" });
       flash("Wheels queued again for the target in Settings.");
@@ -2359,6 +2608,16 @@ document.body.addEventListener("click", async (event) => {
       const result = await api("/api/items/" + encodeURIComponent(id) + "/scan", { method: "POST" });
       flash(result.summary || ("Scan finished: " + (result.verdict || "done") + "."));
       await refreshItems();
+    } else if (action === "item-space") {
+      const space = await api("/api/items/" + encodeURIComponent(id) + "/space");
+      if (!space.exists) flash("No files for this item are in the archive.");
+      else flash("This item uses " + formatBytes(space.bytes) + " in " + space.files + " files" + (space.measured ? "." : " so far. The count stopped before the end."));
+    } else if (action === "delete-files") {
+      const typed = window.prompt("Deleting files cannot be undone. Type the item id to delete its files from the archive: " + id);
+      if (typed === null) return;
+      const result = await api("/api/items/" + encodeURIComponent(id) + "/delete-files", jsonOptions({ confirm: typed.trim() }));
+      flash("Deleted " + result.files + " files and freed " + formatBytes(result.freed_bytes) + ".");
+      await refreshItems();
     } else if (action === "edit-custom") editCustom(id);
     else if (action === "delete-custom") {
       const slot = document.querySelector('[data-confirm-for="' + id + '"]');
@@ -2377,9 +2636,7 @@ async function boot() {
     await refreshItems();
     await refreshSoon();
     startShell();
-    setInterval(() => {
-      if (!state.signedOut) refreshSoon().catch(() => {});
-    }, 1000);
+    schedulePoll();
   } catch (err) {
     flash(err.message);
   }
@@ -2669,6 +2926,8 @@ function startShell() {
   }, 60000);
 }
 
+document.getElementById("connection-reload").addEventListener("click", () => location.reload());
+
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   const folder = byId("folder-modal");
@@ -2733,6 +2992,9 @@ function homeAlerts() {
   const failed = (snap.queue || []).filter((row) => row.status === "failed").length;
   if (failed) out.push({ tone: "bad", text: failed + " download(s) failed. Retry them from the queue.", goto: "queue", label: "Open the queue" });
   if (snap.disk && snap.disk.hold) out.push({ tone: "bad", text: snap.disk.message || "Downloads are paused because the drive is nearly full.", goto: "settings", label: "Settings" });
+  const locked = snap.archive_lock && snap.archive_lock.held_by_other;
+  if (locked) out.push({ tone: "bad", text: snap.archive_lock.message, goto: "queue", label: "Open the queue" });
+  else if (snap.state_warning) out.push({ tone: "bad", text: snap.state_warning, goto: "queue", label: "Open the queue" });
   const updates = state.home.updateWatch;
   if (updates && (updates.found || (updates.last_alert || []).length)) {
     const count = updates.found || (updates.last_alert || []).length;
@@ -2937,7 +3199,40 @@ function showWizardStep(step) {
       ? "Ready to download " + pack.title + ": " + (pack.item_count || 0) + " item(s), about " + gbText(pack.download_gb ?? pack.total_gb) + ", into " + snap.base_dir + ". You can pause or cancel any item from the queue."
       : "Pick a starter set first.");
     byId("wizard-queue").disabled = !pack;
+    if (pack) loadSetupCheck("starter_id=" + encodeURIComponent(pack.id), "wizard-check").catch(() => {});
   }
+}
+
+// What would stop these items before they start: missing tools, gated terms, a FAT32 drive.
+async function loadSetupCheck(query, boxId) {
+  const box = byId(boxId);
+  box.hidden = true;
+  box.textContent = "";
+  const result = await api("/api/setup/check?" + query);
+  const lines = (result.problems || []).map((text) => ({ text, bad: true })).concat((result.notes || []).map((text) => ({ text, bad: false })));
+  if (!lines.length) return result;
+  box.append(el("p", { class: "setup-check-title", text: result.ok ? "Before you start" : "Fix these first, or some items will fail" }));
+  const list = el("ul", { class: "setup-check-list" });
+  lines.forEach((line) => list.append(el("li", { class: line.bad ? "bad" : "", text: line.text })));
+  (result.missing_tools || []).forEach((row) => {
+    if (row.fix) list.append(el("li", { class: "meta", text: row.label + ": " + row.fix }));
+  });
+  box.append(list);
+  if ((result.gated || []).length) {
+    const terms = el("details", { class: "setup-check-gated" });
+    terms.append(el("summary", { text: "Gated items to accept on Hugging Face (" + result.gated.length + ")" }));
+    const links = el("ul");
+    result.gated.forEach((row) => {
+      const li = el("li");
+      if (row.page_url) li.append(el("a", { href: row.page_url, target: "_blank", rel: "noopener noreferrer", text: row.name || row.id }));
+      else li.append(document.createTextNode(row.name || row.id));
+      links.append(li);
+    });
+    terms.append(links);
+    box.append(terms);
+  }
+  box.hidden = false;
+  return result;
 }
 
 function onFolderChosen() {
@@ -2987,6 +3282,33 @@ async function wizardQueue(confirmSpace) {
 byId("wizard-queue").addEventListener("click", () => wizardQueue(false));
 byId("open-wizard").addEventListener("click", () => openWizard(1).catch((err) => flash(err.message)));
 
+
+// ----- Find a file by SHA256 --------------------------------------------------
+
+async function lookupSha() {
+  const box = byId("sha-lookup-result");
+  box.textContent = "";
+  const digest = byId("sha-lookup").value.trim();
+  if (!digest) {
+    box.append(el("p", { class: "meta", text: "Paste a SHA256 first." }));
+    return;
+  }
+  try {
+    const result = await api("/api/lookup/sha256/" + encodeURIComponent(digest));
+    box.append(el("p", { class: "meta", text: result.message }));
+    const list = el("ul", { class: "setup-check-list" });
+    (result.matches || []).forEach((row) => {
+      list.append(el("li", { text: (row.name || row.item_id || "Not in the catalog") + ": " + (row.path || "") + " (" + row.source + ")" }));
+    });
+    if ((result.matches || []).length) box.append(list);
+  } catch (err) {
+    box.append(el("p", { class: "meta", text: err.message }));
+  }
+}
+byId("sha-lookup-run").addEventListener("click", () => lookupSha());
+byId("sha-lookup").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") lookupSha();
+});
 
 // ----- Plan a drive ---------------------------------------------------------
 
@@ -3241,6 +3563,7 @@ function fillPolicy(payload) {
   state.policy = payload.policy || {};
   const kinds = state.policy.block_license_kinds || [];
   byId("policy-block-pickle").checked = !!state.policy.block_pickle;
+  byId("policy-block-unsafe-pickle").checked = !!state.policy.block_unsafe_pickle;
   byId("policy-block-gated").checked = !!state.policy.block_gated;
   byId("policy-block-restricted").checked = kinds.includes("restricted");
   byId("policy-block-custom").checked = kinds.includes("custom");
@@ -3330,6 +3653,7 @@ byId("policy-save").addEventListener("click", async () => {
   const policy = {
     block_license_kinds: keep,
     block_pickle: byId("policy-block-pickle").checked,
+    block_unsafe_pickle: byId("policy-block-unsafe-pickle").checked,
     block_gated: byId("policy-block-gated").checked,
     max_item_gb: maxRaw === "" ? null : Number(maxRaw),
     allow_ids: byId("policy-allow-ids").value.split(",").map((part) => part.trim()).filter(Boolean),
@@ -3910,7 +4234,10 @@ function applyMembership() {
 
 async function refreshLists(render) {
   try {
-    state.lists = (await api("/api/lists")).lists || [];
+    const listed = await api("/api/lists");
+    state.lists = listed.lists || [];
+    if (listed.warning && listed.warning !== state.listsWarning) flash(listed.warning);
+    state.listsWarning = listed.warning || "";
     state.favorites = (await api("/api/favorites")).items || [];
   } catch (err) {
     state.lists = [];

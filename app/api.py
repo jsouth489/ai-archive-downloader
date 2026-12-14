@@ -222,6 +222,7 @@ def register_routes(app: FastAPI) -> None:
         editions,
         integrity,
         items,
+        keys,
         lists,
         mirror,
         plan,
@@ -238,7 +239,7 @@ def register_routes(app: FastAPI) -> None:
 
     app.mount("/static", NoStoreStatic(directory=STATIC), name="static")
     modules = (catalog, queue, items, integrity, settings, system, custom, mirror, agent)
-    modules += (proof, plan, runtimes, editions, drives, storage, policy, team, search, lists)
+    modules += (proof, plan, runtimes, editions, drives, storage, policy, team, search, lists, keys)
     for module in modules:
         module.register(app)
 

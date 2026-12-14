@@ -24,7 +24,7 @@ MIN_SIZE = 1024 * 1024
 CHUNK = 4 * 1024 * 1024
 MAX_ERRORS = 50
 SKIP_DIRS = frozenset({".git", ".cache", "__pycache__"})
-SKIP_SUFFIXES = (".mirror-partial", ".dedupe-partial", ".restore-partial", ".partial", ".tmp", ".incomplete")
+SKIP_SUFFIXES = (".mirror-partial", ".dedupe-partial", ".restore-partial", ".partial", ".partial.validator", ".tmp", ".incomplete")
 MANIFEST_NAME = "ARCHIVE-MANIFEST.json"
 REFUSED_ERRNOS = {errno.EPERM, errno.EACCES, errno.EXDEV, errno.EMLINK, getattr(errno, "ENOTSUP", 95), getattr(errno, "EOPNOTSUPP", 95)}
 

@@ -33,6 +33,7 @@ RETRY_WORDS = {
 }
 
 logger = logging.getLogger("archive.queue")
+HEARTBEAT_RETRY_SECONDS = 15.0
 
 
 class SpaceRequired(Exception):
@@ -140,7 +141,9 @@ class QueueManager:
                 except Exception:
                     logger.exception("cancel during shutdown")
             self._handles.clear()
-            self.state.save()
+            if self.state.writable:
+                self.state.save()
+            self.state.release_lock()
 
     def _loop(self) -> None:
         while not self._stop:
@@ -165,6 +168,11 @@ class QueueManager:
 
     def tick(self) -> None:
         with self._lock:
+            if not self.state.writable:
+                # Another copy holds this archive. Nothing downloads here; the save below only
+                # renews the attempt to take the archive once that copy stops.
+                self.state.save_if_due(HEARTBEAT_RETRY_SECONDS)
+                return
             before = self._status_signature()
             self._poll()
             self._resume_checks()
@@ -251,11 +259,14 @@ class QueueManager:
         free = self.disk.free_bytes(self.state.base_dir)
         base = {"need_bytes": need, "already_bytes": already, "reserve_bytes": reserve}
         if free is None:
+            # Unmeasured is not the same as enough: ask before queueing, the same way as a short drive.
             return {
-                "ok": True,
+                "ok": False,
+                "unmeasured": True,
                 "free_bytes": None,
                 **base,
-                "message": "Free space could not be measured. The archive folder may be offline. You can still queue the pack.",
+                "message": "Free space could not be measured, so this app cannot tell whether the selection fits. "
+                "The archive folder may be offline. Check the drive, or queue anyway.",
             }
         ok = free >= need + reserve
         if ok:
@@ -401,6 +412,34 @@ class QueueManager:
             self._logs.pop(item_id, None)
             self.state.save()
 
+    def delete_files(self, item_id: str) -> dict:
+        """Remove an item's files from the archive and forget its record. The catalog row stays."""
+        from app.item_files import ItemFilesError, delete_item_files
+
+        with self._lock:
+            item = self._item(item_id)
+            if item is None:
+                raise QueueError(f"Unknown item {item_id}")
+            if item.get("method") == "manual":
+                raise QueueError("Manual installers are tracked on the Manual tab.")
+            if not self.state.writable:
+                raise QueueError("Another copy of the app holds this archive, so nothing was deleted.")
+            record = self.state.snapshot()["items"].get(item_id)
+            if item_status(item, record) in {"downloading", "verifying"}:
+                raise QueueError("This item is downloading now. Cancel it first, then delete its files.")
+            handle = self._handles.pop(item_id, None)
+            if handle:
+                handle.cancel()
+            self.state.set_queue([row for row in self.state.queue() if row != item_id])
+            try:
+                result = delete_item_files(self.state.base_dir, item, self.catalog.all_items(self.custom.items()))
+            except (ItemFilesError, OSError) as exc:
+                raise QueueError(str(exc)) from exc
+            self.state.delete_record(item_id)
+            self._append_logs(item_id, [f"Deleted {result['files']} file(s) from the archive."])
+            self.state.save()
+            return result
+
     def note(self, item_id: str, line: str) -> None:
         """Add one line to an item's log, such as who queued it."""
         with self._lock:
@@ -527,6 +566,7 @@ class QueueManager:
                     ),
                 },
                 "state_warning": self.state.warning,
+                "archive_lock": self.state.archive_lock.status() if self.state.chosen else {"held_by_other": False, "message": ""},
                 "custom_warning": self.custom.warning,
                 "manual_checks": data["manual_checks"],
                 "presets": data["presets"],
@@ -1020,7 +1060,8 @@ class QueueManager:
         """Mark completed, unless the policy blocks a dangerous pickle that the scan found."""
         record = self.state.snapshot()["items"].get(item_id) or {}
         policy = get_policy(self.state.settings())
-        if record.get("pickle_scan") == "dangerous" and policy.get("block_pickle") and item_id not in set(policy.get("allow_ids") or []):
+        blocks = policy.get("block_pickle") or policy.get("block_unsafe_pickle")
+        if record.get("pickle_scan") == "dangerous" and blocks and item_id not in set(policy.get("allow_ids") or []):
             detail = "The pickle scan found code that runs on load, and the policy blocks dangerous pickle files, so this download was not marked complete."
             self.state.update_record(item_id, status="failed", error=detail, policy_blocked="pickle", auto_retry=False, speed_bps=0)
             self._append_logs(item_id, [detail])

@@ -510,8 +510,13 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
     partial = Path(long_path(partial_path(spec.dest)))
     done = partial.stat().st_size if partial.exists() else 0
     headers = {"User-Agent": "offline-ai-archive/1.0"}
+    validator = _read_validator(partial) if done else None
     if done:
         headers["Range"] = f"bytes={done}-"
+        if validator:
+            # The server sends the rest only if the file is still the one the partial came from,
+            # and the whole new file otherwise, so new bytes are never stitched onto old ones.
+            headers["If-Range"] = validator
     request = Request(spec.url or "", headers=headers)  # noqa: S310 - http(s) only, checked when the item is saved
     if auth and (spec.url or "").startswith("https://civitai.com/"):
         # Unredirected: urllib does not copy it to the CDN host that Civitai redirects to.
@@ -519,6 +524,23 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
     try:
         response = urlopen(request, timeout=60)  # noqa: S310 - user supplied http(s) only
     except HTTPError as exc:
+        if exc.code == 416 and done:
+            whole = _total_from_content_range((exc.headers or {}).get("Content-Range") if exc.headers is not None else None)
+            if whole is not None and whole == done:
+                # The partial already holds every byte: a restart after the last write, before the rename.
+                _finish_partial(partial, dest, progress, done)
+                return
+            if whole is not None and whole < done:
+                partial.unlink(missing_ok=True)
+                _drop_validator(partial)
+                progress.failed = True
+                progress.transient = True
+                progress.error = (
+                    f"The partial file was larger than the file on the server ({done} of {whole} bytes), "
+                    "so it was removed and the download starts again."
+                )
+                progress.logs.append(progress.error)
+                return
         progress.failed = True
         progress.error = f"HTTP {exc.code}"
         progress.transient = exc.code in {408, 429, 500, 502, 503, 504}
@@ -541,6 +563,7 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
     mode = "ab" if done and status == 206 else "wb"
     if mode == "wb":
         done = 0
+        _write_validator(partial, response)
     total = _total_from_headers(response, done)
     progress.bytes_total = total or spec.bytes_total or None
     progress.logs.append(f"HTTP {status}, resuming at {done} bytes" if done else f"HTTP {status}")
@@ -593,18 +616,78 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
             progress.error = f"The archive share did not confirm the write, so the file stays as .partial: {exc}"
             progress.logs.append(progress.error)
             return
+    if total is not None and done != total:
+        # http.client returns empty bytes when the connection closes early, not an error, so the
+        # count is the only proof the file is whole. The partial stays and the next try resumes.
+        progress.failed = True
+        progress.transient = done < total
+        progress.bytes_done = done
+        if done < total:
+            progress.error = f"The connection ended early at {done} of {total} bytes. The download will resume."
+        else:
+            partial.unlink(missing_ok=True)
+            _drop_validator(partial)
+            progress.error = f"The server sent {done} bytes but promised {total}, so the file was removed."
+        progress.logs.append(progress.error)
+        return
+    _finish_partial(partial, dest, progress, done)
+
+
+def _finish_partial(partial: Path, dest: Path, progress: Progress, done: int) -> None:
     os.replace(partial, dest)
+    _drop_validator(partial)
     progress.bytes_done = dest.stat().st_size
     progress.finished = True
     progress.logs.append("finished")
 
 
-def _total_from_headers(response, done: int) -> int | None:
-    content_range = response.headers.get("Content-Range")
-    if content_range and "/" in content_range:
-        total = content_range.rsplit("/", 1)[-1]
+def _total_from_content_range(value) -> int | None:
+    if value and "/" in str(value):
+        total = str(value).rsplit("/", 1)[-1].strip()
         if total.isdigit():
             return int(total)
+    return None
+
+
+def _validator_path(partial: Path) -> Path:
+    return Path(str(partial) + ".validator")
+
+
+def _read_validator(partial: Path) -> str | None:
+    """The ETag (or Last-Modified date) of the response a partial file started from."""
+    try:
+        text = _validator_path(partial).read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    # A weak ETag cannot be used with If-Range, and a header value must stay on one line.
+    if not text or text.startswith("W/") or "\n" in text or "\r" in text or len(text) > 512:
+        return None
+    return text
+
+
+def _write_validator(partial: Path, response) -> None:
+    value = response.headers.get("ETag") or response.headers.get("Last-Modified") or ""
+    path = _validator_path(partial)
+    try:
+        if value and not value.startswith("W/") and "\n" not in value and "\r" not in value and len(value) <= 512:
+            path.write_text(value, encoding="utf-8")
+        else:
+            path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _drop_validator(partial: Path) -> None:
+    try:
+        _validator_path(partial).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _total_from_headers(response, done: int) -> int | None:
+    total = _total_from_content_range(response.headers.get("Content-Range"))
+    if total is not None:
+        return total
     length = response.headers.get("Content-Length")
     if length and str(length).isdigit():
         return done + int(length)

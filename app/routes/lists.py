@@ -86,7 +86,7 @@ def register(app: FastAPI) -> None:
 
     @app.get("/api/lists")
     def lists():
-        return {"lists": [summary(entry) for entry in app.state.lists.lists()]}
+        return {"lists": [summary(entry) for entry in app.state.lists.lists()], "warning": app.state.lists.warning}
 
     @app.post("/api/lists")
     def create(body: ListIn):

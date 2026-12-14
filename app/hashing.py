@@ -11,6 +11,9 @@ SKIP_NAMES = {
     "SHA256SUMS",
     "SHA256SUMS-INDEX.txt",
     "_archive_state.json",
+    "_archive_state.json.bak",
+    "_archive_state.json.tmp",
+    "_archive_lock.json",
     "custom_items.json",
 }
 
@@ -25,7 +28,7 @@ def _skipped(path: Path) -> bool:
         return True  # .DS_Store, ._name and the like, written by the OS, not part of any model
     if name in SKIP_NAMES:
         return True
-    if name.endswith(".partial") or name.endswith(".download-complete.json"):
+    if name.endswith((".partial", ".partial.validator", ".download-complete.json")):
         return True
     if name.endswith(".tmp") or name.endswith(".damaged"):
         return True
