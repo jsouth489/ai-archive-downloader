@@ -88,7 +88,7 @@ The app runs the same way on macOS (Apple silicon and Intel) and Linux. Use pipx
 docker run -p 127.0.0.1:8765:8765 -v /path/to/archive:/archive -v ai-archive-data:/app/data ghcr.io/<owner>/<repo>:<version>
 ```
 
-Publish the port on 127.0.0.1 only. The image has a health check on `/api/health`, and the shipped catalog is inside the image, so a newer image is never hidden by an older catalog in the data volume.
+Publish the port on 127.0.0.1 only. The image starts through the app's own launcher, so the same network checks run as on a desktop: it answers this computer (Docker's gateway, set with `AI_ARCHIVE_TRUSTED_CLIENTS=gateway`) and refuses every other caller unless you set `AI_ARCHIVE_ALLOW_NETWORK=1`. It includes git, Git LFS, curl, aria2 and par2. Set `TZ` (for example `-e TZ=America/Chicago`) so the download window follows your clock. The image has a health check on `/api/health`, and the shipped catalog is inside the image, so a newer image is never hidden by an older catalog in the data volume.
 
 ### From source
 
@@ -96,7 +96,7 @@ Install Python 3.11 or newer, then run `start.bat` or `start.ps1` on Windows, or
 
 ### Building the installers
 
-Pushing a tag such as `v8.0.0` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
+Pushing a tag such as `v9.0.0` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
 
 To build the Windows installer yourself:
 
@@ -104,7 +104,7 @@ To build the Windows installer yourself:
 python -m pip install --require-hashes -r requirements.lock
 python -m pip install pyinstaller
 python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
-iscc /DAppVersion=8.0.0 packaging\windows\installer.iss
+iscc /DAppVersion=9.0.0 packaging\windows\installer.iss
 ```
 
 To sign the Windows build, add the repository secrets `WINDOWS_CERT_PFX` (the `.pfx` file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. With both set, the workflow signs the app and the installer with signtool and a timestamp. Without them the builds are published unsigned. An EV certificate on a hardware token needs a cloud signing service instead.
@@ -139,7 +139,11 @@ Items can also be **Paused**, **Cancelled**, **Skipped** or marked **On NAS** wh
 
 ### Restarts and dropped connections
 
-The state file is written to a temporary file and renamed, so a power cut leaves the last good copy. On the next start, an item that was downloading goes back to the queue and resumes from what is on disk, and an item that was verifying runs its check again without downloading. A direct file only gets its final name once the whole file has been written and confirmed, so a half file never looks finished.
+The state file is written to a temporary file, flushed to disk and renamed, so a power cut leaves the last good copy. The app also keeps `_archive_state.json.bak`. If the state file is damaged, the app starts from the backup, moves the damaged copy aside and says so on Home.
+
+Only one copy of the app, or one `sync` run, writes to an archive at a time. The writer keeps `_archive_lock.json` in the archive folder up to date. A second copy on this or another computer opens the archive read only and says which computer holds it, and `sync` exits with code 4. A lock that has not been updated for five minutes is treated as left over from a crash.
+
+A direct download only finishes when every byte the server promised has arrived. A resume asks the server to send the rest only if the file is still the same one, so new bytes are never joined onto an older file. On the next start, an item that was downloading goes back to the queue and resumes from what is on disk, and an item that was verifying runs its check again without downloading. A direct file only gets its final name once the whole file has been written and confirmed, so a half file never looks finished.
 
 ### Where things live
 
@@ -160,8 +164,9 @@ The sidebar groups the app the same way.
 
 ### Start
 
-- **Home** shows storage, what is downloading, what needs a look and quick actions.
-- **Plan a drive** picks the catalog items that fit a drive and the computer that will run them, with a plain reason for every item it picks or leaves out. Starter sets are ready-made plans that keep working as the catalog changes.
+- **Home** shows storage, what is downloading, what needs a look and quick actions. The page updates only what changed, slows down while its tab is hidden, and shows a banner when the app stops or restarts.
+- **Setup check.** Before a starter set or plan is queued, the app lists what this computer is missing for that selection: tools such as `hf`, git, Git LFS or Docker, gated models whose license you still need to accept on Hugging Face (with links), and a FAT32 drive that cannot hold the files over 4 GB. When free space cannot be measured, for example on a share that is offline, the queue asks before it goes ahead instead of assuming there is room.
+- **Plan a drive** picks the catalog items that fit a drive and the computer that will run them, with a plain reason for every item it picks or leaves out. It uses the memory read from a GGUF file's header or the model card when it has one, and only falls back to a guess from the file size. Starter sets are ready-made plans that keep working as the catalog changes.
 
 ### Get models
 
@@ -169,7 +174,7 @@ The sidebar groups the app the same way.
 - **Catalog** groups items by category and by maker, with filters for suite, tier, status, license and safety labels. A GGUF from a quantizer is filed under the model's maker, with its encoders, VAEs and companion files. Mark anything you copied by hand as On NAS so the queue skips it.
 - **Uncensored models** live in suite 11 (folder `11-uncensored`): every public OBLITERATUS model, the OBLITERATUS and Heretic tools that make them, and the most used abliterated and uncensored builds from other makers. Each row carries the Uncensored tag, which shows as a badge, and the Uncensored filter in the Catalog shows only them or hides them. The drive planner and the starter packs leave them out unless you tick Include uncensored models or pick the full archive.
 - **Cyber security models** live in suite 12 (folder `12-cyber-security`): DeepHat, CyberPal, Lily, Imperum, BugTraceAI, REDCELL, RavenX and other security, pentest and threat analysis models, each with its license checked on its repo page. Every row carries the Cyber security tag, and so do Foundation-Sec, WhiteRabbitNeo and CyberStrike in the other suites. Rows built on an uncensored base carry the Uncensored tag too. Pick Cyber security models under Collection in the Catalog to see them all together.
-- **Favorites and lists**: tap the star on any catalog row to keep it in Favorites, and make named lists to group models. Pick Favorites or a list under Collection to see only those rows. A list can be queued in one go, planned against a drive size, exported to a file and imported on another machine, where rows are matched by id, catalog key or repo.
+- **Favorites and lists**: tap the star on any catalog row to keep it in Favorites, and make named lists to group models. They are copied to `_collections.json` in the archive, so a restore from the archive alone brings them back, and the app reads that copy if the local file is missing or damaged. Pick Favorites or a list under Collection to see only those rows. A list can be queued in one go, planned against a drive size, exported to a file and imported on another machine, where rows are matched by id, catalog key or repo.
 - **Add Repo / Model** takes a Hugging Face repo, GitHub repo or direct file URL. Inspect fetches the name, license, gated flag, size and file list so you can take a full snapshot or one GGUF. **Batch Import** takes one per line. Custom repos are kept in `data/custom_items.json` and mirrored to `custom_items.json` in the archive.
 - **Search** searches model cards, READMEs and the catalog offline. The index is a SQLite database in the data folder, never in the archive.
 - **Updates** checks the signed catalog feed and new releases from the major model makers on a schedule you set. Nothing is added or downloaded until you apply an update.
@@ -180,7 +185,8 @@ The sidebar groups the app the same way.
 - Hugging Face snapshots resume with `hf download`, git pulls an existing clone, and HTTP uses range resume. Plain file URLs can use aria2 with 1 to 16 connections per file.
 - Each item can be pinned to a commit or image digest. The app records the resolved revision, flags upstream changes and can download only the files that changed.
 - **Download rules** (in Verify and prove) block items by license type, pickle risk, gated access or size before they are queued, with an allow list.
-- **Manual installs** lists the installers to check off by hand, such as LM Studio, CUDA, drivers, Python, Git, CMake, 7-Zip and Visual Studio Build Tools.
+- **Manual installs** lists the installers to check off by hand, such as LM Studio, CUDA, drivers, Python and Visual Studio Build Tools. Python and LM Studio have fixed links from their makers, so **Download into archive** saves them into `10-glue/installers/<item id>/` with their sizes checked and their hashes recorded. CUDA and the GPU driver have no fixed link, so download those by hand and use **Copy installer into archive**. The app never runs an installer, and ticking a row off stays yours.
+- **Space and delete.** **Space used** on a catalog row shows what that item takes on disk. **Delete files** removes the item's folder after you type its id, refuses while it is downloading, never follows a link, and leaves alone a folder that another item also uses. In **Review upstream changes**, **Delete files removed upstream** removes only the files that a fresh comparison lists as gone upstream.
 - **Alerts** send desktop notifications or a webhook when the queue finishes, an item fails for good, free space runs low or an upstream changes. A post-queue hook can run a custom command, which stays locked until you add `"allow_post_queue_command": true` to `data/user_config.json` on this computer.
 
 ### Protect
@@ -188,10 +194,13 @@ The sidebar groups the app the same way.
 **Verify and prove:**
 
 - **Checksums.** With **Auto-verify upstream checksums** on (the default), each download is checked against the Hugging Face LFS SHA-256, the GitHub release digest or the release's checksum file, then by `hf cache verify` as a second opinion. Mismatches are retried and then flagged. `SHA256SUMS` files can be made and checked per folder.
-- **Archive manifest.** `ARCHIVE-MANIFEST.json` and `SHA256SUMS`, signed with an Ed25519 key kept in the data folder (`data/signing/`). Offline verify checks every file and the signature with no network.
+- **Archive manifest.** `ARCHIVE-MANIFEST.json` and `SHA256SUMS`, signed with an Ed25519 key kept in the data folder (`data/signing/`). Offline verify checks every file and the signature with no network. Export runs in the background with progress and can be stopped. It keeps a hash cache in the data folder, so files whose size and time have not changed are not read again. A full export reads everything.
+- **Signing key.** In Settings, **Back Up Key** seals the key with a passphrase of at least 12 characters into a file you can keep with the archive. **Restore** brings it back on a new computer. **Rotate** makes a new key and keeps the old one trusted, and you can add other public keys to trust, so older archives still check.
 - **AI bill of materials.** `AI-BOM.cdx.json`, a signed CycloneDX 1.6 ML-BOM with each item's source, revision, license, package URL and file digests.
 - **Attestations.** One signed in-toto statement per item in `ATTESTATIONS/`, in a DSSE envelope, recording where the files came from and which checks they passed.
-- **Pickle scan.** Reads `.bin`, `.pt`, `.ckpt` and `.pkl` files without loading them and flags anything that could run code when the model is loaded. Safety labels then come from what is on disk.
+- **Pickle scan.** Reads `.bin`, `.pt`, `.ckpt`, `.pkl`, `.joblib`, `.dill` and NumPy `.npy` and `.npz` files without loading them and flags anything that could run code when the model is loaded. NumPy files that hold plain numbers are passed as data. Keras files (`.keras`, `.h5`) get a Keras code label, and repos with their own modeling code or an `auto_map` (the ones that need `trust_remote_code`) get a Runs repo code label. Safety labels then come from what is on disk. A new archive stops a download whose scan finds code that runs on load. An archive that saved its download rules before v9 keeps them as they were.
+- **Required files.** A model download fails when its `config.json`, tokenizer or license file did not arrive, even when the source published no checksum for that file.
+- **Find a file by SHA256.** Paste a hash in Verify and prove to see which archive file has it, from the manifest, the hash cache or the upstream checksums.
 - **License report.** A CSV of each item's license, license type, gated access and pickle risk.
 
 **Backup and move:**
@@ -277,7 +286,7 @@ offline-ai-archive mcp                  Run the MCP server for AI agents
 offline-ai-archive --version
 ```
 
-`sync` opens no browser and no network listener, so it suits a scheduled task or a cron job. `--archive` picks the folder, `--max-hours` stops it after a set time with the rest still queued, `--export-manifest` signs the manifest when it finishes, and `--no-download` only prints the queue. `offline-ai-archive sync --help` shows how to schedule it on Windows, macOS and Linux. From a source folder, `python -m app` takes the same arguments.
+`sync` exits with code 4 when another copy holds the archive. It opens no browser and no network listener, so it suits a scheduled task or a cron job. `--archive` picks the folder, `--max-hours` stops it after a set time with the rest still queued, `--export-manifest` signs the manifest when it finishes, and `--no-download` only prints the queue. `offline-ai-archive sync --help` shows how to schedule it on Windows, macOS and Linux. From a source folder, `python -m app` takes the same arguments.
 
 ## Configuration
 
@@ -290,6 +299,7 @@ Most settings are changed in the app and saved in `user_config.json` in the data
 | `AI_ARCHIVE_PORT`, `AI_ARCHIVE_HOST` | Port and address to listen on |
 | `AI_ARCHIVE_ALLOW_NETWORK` | Set to `1` to allow a network address (same as `--allow-network`) |
 | `AI_ARCHIVE_ALLOWED_HOSTS` | Extra host names the app answers for, comma separated |
+| `AI_ARCHIVE_TRUSTED_CLIENTS` | Extra caller addresses or networks the app answers while network access is off. `gateway` means a container's gateway |
 | `AI_ARCHIVE_TOKEN` | A fixed launch token for scripts, instead of a new one each launch |
 | `AI_ARCHIVE_AUTOSTART` | Set to `0` to start with the queue and background checks stopped |
 | `AI_ARCHIVE_CATALOG` | Use another catalog file |
@@ -317,6 +327,7 @@ The settings in the app, with their defaults:
 | `collections.json` | Favorites and lists |
 | `search.db` | The offline search index |
 | `checksum_cache.json` | Upstream hashes already fetched |
+| `hash_cache.json` | Hashes of archive files from the last manifest export, by size and time |
 | `team.json`, `audit.log` | Team users and the hash-chained audit log |
 | `drift_watch.json`, `update_watch.json`, `scrub_baseline.json`, `mirror_schedule.json` | State for the background checks |
 | `license.json` | An edition license file, if you added one |
@@ -331,6 +342,7 @@ The settings in the app, with their defaults:
 - **An item failed its check.** Open its log from the Queue. If the upstream changed the files, retry to get the new revision. If a file keeps failing, the drive or the network may be damaging data, and the scrubber and `SHA256SUMS` can tell you which.
 - **A git item stays unfinished.** Some of its files are still Git LFS pointers. Install Git LFS and retry the item.
 - **A tool is missing.** The tools bar shows which of `hf`, `git`, Git LFS, `curl` and `docker` (and `aria2c` or `par2` when you use them) this computer has. A missing tool has an **Install Now** button, and pressing its name shows the command to install it on your system.
+- **The app says another copy holds the archive.** Close the other copy or wait for its `sync` to finish. If that computer crashed, the lock is released five minutes after its last update.
 - **Where are the details?** Every item has a log at `.logs/<item id>.log` in the archive, and `_archive_state.json` holds each item's status, revision and last error.
 
 ## Editions

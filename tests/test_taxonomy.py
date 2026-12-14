@@ -324,8 +324,8 @@ def test_hyphen_and_version_spellings_do_not_fall_through():
 
 def test_static_assets_are_cache_busted_at_v7():
     html = INDEX.read_text(encoding="utf-8")
-    assert 'styles.css?v=14' in html
-    assert 'app.js?v=14' in html
+    assert 'styles.css?v=15' in html
+    assert 'app.js?v=15' in html
     assert "\u2014" not in html
     assert "\u2013" not in html
 
