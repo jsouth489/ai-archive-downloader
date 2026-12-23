@@ -160,6 +160,62 @@ def _wait(client):
     raise AssertionError("job did not finish")
 
 
+def _tiny_gguf(path):
+    import struct
+
+    def text(value: str) -> bytes:
+        raw = value.encode()
+        return struct.pack("<Q", len(raw)) + raw
+
+    kv = [
+        (text("general.architecture"), 8, text("llama")),
+        (text("general.size_label"), 8, text("tiny")),
+        (text("llama.block_count"), 4, struct.pack("<I", 1)),
+        (text("general.file_type"), 4, struct.pack("<I", 15)),
+    ]
+    body = b"GGUF" + struct.pack("<I", 3) + struct.pack("<Q", 0) + struct.pack("<Q", len(kv))
+    for key, kind, value in kv:
+        body += key + struct.pack("<I", kind) + value
+    path.write_bytes(body + b"\0" * 64)
+
+
+def test_drill_loads_an_archived_gguf_on_the_mirror(tmp_path):
+    data = tmp_path / "data"
+    base = tmp_path / "archive"
+    gguf = base / "01" / "model" / "weights.gguf"
+    gguf.parent.mkdir(parents=True)
+    _tiny_gguf(gguf)
+    payload = gguf.read_bytes()
+    rows = [{"path": "01/model/weights.gguf", "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}]
+    (base / "ARCHIVE-MANIFEST.json").write_text(json.dumps({"items": [{"id": "m", "files": rows, "relpath": "01/model", "status": "completed"}]}))
+    (base / "SHA256SUMS").write_text(f"{rows[0]['sha256']}  {rows[0]['path']}\n")
+    sign_archive(str(base), data)
+    mirror = tmp_path / "mirror"
+    MirrorJob(data).start(str(base), str(mirror), background=False)
+    report = drill(str(base), str(mirror), data)
+    assert report["ok"], report
+    assert report["gguf_run"]["ok"] and report["gguf_run"]["checked"] == 1
+
+
+def test_drill_fails_when_the_mirrored_gguf_cannot_load(tmp_path):
+    data = tmp_path / "data"
+    base = tmp_path / "archive"
+    gguf = base / "01" / "model" / "weights.gguf"
+    gguf.parent.mkdir(parents=True)
+    _tiny_gguf(gguf)
+    payload = gguf.read_bytes()
+    rows = [{"path": "01/model/weights.gguf", "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}]
+    (base / "ARCHIVE-MANIFEST.json").write_text(json.dumps({"items": [{"id": "m", "files": rows}]}))
+    (base / "SHA256SUMS").write_text(f"{rows[0]['sha256']}  {rows[0]['path']}\n")
+    sign_archive(str(base), data)
+    mirror = tmp_path / "mirror"
+    MirrorJob(data).start(str(base), str(mirror), background=False)
+    (mirror / "01" / "model" / "weights.gguf").write_bytes(b"broken")
+    report = drill(str(base), str(mirror), data)
+    assert not report["ok"]
+    assert not report["gguf_run"]["ok"]
+
+
 def test_drill_does_not_pass_a_mirror_signed_by_another_key(tmp_path, monkeypatch):
     import app.restore as restore_module
 

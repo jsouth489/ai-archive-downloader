@@ -144,7 +144,21 @@ def test_release_workflow_signs_only_with_secrets():
     text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "WINDOWS_CERT_PFX" in text and "WINDOWS_CERT_PASSWORD" in text
     assert "HAS_CERT == 'true'" in text
+    assert "AZURE_CLIENT_SECRET" in text and "azure/artifact-signing-action@v2" in text
+    assert "HAS_AZURE == 'true'" in text
     assert "contents: write" in text and "packages: write" in text
+    docs = (ROOT / "docs" / "WINDOWS-SIGNING.md").read_text(encoding="utf-8")
+    assert "WINDOWS_CERT_PFX" in docs and "AZURE_CERT_PROFILE" in docs
+    assert "\u2014" not in docs and "\u2013" not in docs
+
+
+def test_catalog_refresh_workflow_opens_a_pull_request_and_never_pushes_main():
+    text = (ROOT / ".github" / "workflows" / "catalog-refresh.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch" in text and "schedule:" in text
+    assert "gh pr create" in text
+    assert "git push -u origin \"$branch\"" in text
+    assert "git push origin main" not in text
+    assert "tools/refresh_catalog.py" in text
 
 
 def test_release_installers_do_not_wait_on_the_docker_push():

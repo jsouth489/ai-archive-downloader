@@ -128,6 +128,12 @@ def drill(base_dir: str, mirror_dir: str, data_dir=None, *, cancel=None, progres
         problems.append("the mirror's manifest signature did not verify: " + str(signature.get("message") or signature.get("status")))
     if not manifest_current:
         problems.append("the mirror holds an older manifest than the archive, so mirror again")
+    from app.gguf_smoke import check_gguf_tree
+
+    gguf_run = check_gguf_tree(mirror)
+    if not gguf_run["ok"]:
+        ok = False
+        problems.append("an archived GGUF on the mirror did not load")
     verdict = (
         "Passed. The mirror can stand in for the archive."
         if ok
@@ -147,6 +153,7 @@ def drill(base_dir: str, mirror_dir: str, data_dir=None, *, cancel=None, progres
         "required_missing": absent,
         "signature": signature,
         "manifest_current": manifest_current,
+        "gguf_run": gguf_run,
         "mirror": str(mirror),
     }
 

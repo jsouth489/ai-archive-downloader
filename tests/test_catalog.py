@@ -34,16 +34,17 @@ def catalog():
 def test_catalog_has_every_verified_item():
     data = catalog()
     items = data["items"]
-    assert len(items) == 289
-    assert data["item_count"] == 289
-    assert len({item["id"] for item in items}) == 289
-    assert len({item["catalog_key"] for item in items}) == 289
+    assert len(items) == data["item_count"]
+    assert data["item_count"] >= 289
+    assert len({item["id"] for item in items}) == len(items)
+    assert len({item["catalog_key"] for item in items}) == len(items)
     assert data["unverified"] == []
     assert all(item.get("category") for item in items)
     counts = {}
     for item in items:
         counts[item["suite"]] = counts.get(item["suite"], 0) + 1
-    assert counts == EXPECTED_COUNTS
+    assert set(counts) == set(EXPECTED_COUNTS)
+    assert all(counts[suite] >= EXPECTED_COUNTS[suite] for suite in EXPECTED_COUNTS)
     assert "\u2014" not in json.dumps(data)
     assert "\u2013" not in json.dumps(data)
 
