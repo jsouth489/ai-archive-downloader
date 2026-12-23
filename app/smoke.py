@@ -3,7 +3,9 @@
 Runs only local checks against the archive folder, so it can run with the network off:
 the manifest's SHA256 and sizes, no Git LFS pointers left in git work trees, wheel
 folders that match their WHEELS.lock.json, Docker image tars that are real tars with a
-recorded digest, and manual installers that were captured. It opens no socket.
+recorded digest, manual installers that were captured, and archived GGUF files that
+load and invoke in llama.cpp or Ollama (a mock runner when neither binary is installed).
+It opens no socket.
 """
 
 from __future__ import annotations
@@ -126,17 +128,20 @@ def check_installers(items: list[dict]) -> dict:
     return _check("installers", problems, checked)
 
 
-def run_smoke(base: str, report_dir: str | Path | None = None) -> dict:
+def run_smoke(base: str, report_dir: str | Path | None = None, *, gguf_which=None, gguf_runner=None) -> dict:
     """Every check, then an overall ok. Writes smoke-report.json only when report_dir is given."""
     if not Path(base).is_dir():
         raise FileNotFoundError(f"The archive folder {base} does not exist.")
     items = _items(base)
+    from app.gguf_smoke import check_gguf_run
+
     checks = [
         check_manifest(base),
         check_lfs(base, items),
         check_wheels(base, items),
         check_docker(base, items),
         check_installers(items),
+        check_gguf_run(base, items, which=gguf_which, runner=gguf_runner),
     ]
     result = {
         "ok": all(check["ok"] for check in checks),

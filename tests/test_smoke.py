@@ -3,7 +3,9 @@
 import hashlib
 import io
 import json
+import os
 import socket
+import struct
 import tarfile
 from pathlib import Path
 
@@ -19,6 +21,23 @@ from tests.conftest import AUTH, make_config
 DIGEST = "sha256:" + "b" * 64
 
 
+def write_tiny_gguf(path: Path) -> None:
+    def text(value: str) -> bytes:
+        raw = value.encode()
+        return struct.pack("<Q", len(raw)) + raw
+
+    kv = [
+        (text("general.architecture"), 8, text("llama")),
+        (text("general.size_label"), 8, text("tiny")),
+        (text("llama.block_count"), 4, struct.pack("<I", 1)),
+        (text("general.file_type"), 4, struct.pack("<I", 15)),
+    ]
+    body = b"GGUF" + struct.pack("<I", 3) + struct.pack("<Q", 0) + struct.pack("<Q", len(kv))
+    for key, kind, value in kv:
+        body += key + struct.pack("<I", kind) + value
+    path.write_bytes(body + b"\0" * 64)
+
+
 def _entry(base: Path, rel: str) -> dict:
     data = (base / rel).read_bytes()
     return {"path": rel, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
@@ -26,7 +45,7 @@ def _entry(base: Path, rel: str) -> dict:
 
 def _archive(base: Path, pointer: bool = False, docker_digest: str = DIGEST) -> Path:
     (base / "01-llms" / "model").mkdir(parents=True)
-    (base / "01-llms" / "model" / "weights.gguf").write_bytes(b"weights")
+    write_tiny_gguf(base / "01-llms" / "model" / "weights.gguf")
     repo = base / "05-tools" / "tool"
     repo.mkdir(parents=True)
     (repo / ".gitattributes").write_text("*.bin filter=lfs diff=lfs merge=lfs -text\n", encoding="utf-8")
@@ -71,8 +90,10 @@ def test_a_good_archive_passes_without_the_network(tmp_path, no_network):
     result = run_smoke(str(base))
     assert result["ok"], result
     assert {check["name"]: check["checked"] for check in result["checks"]} == {
-        "manifest": 5, "lfs_pointers": 1, "wheel_locks": 1, "docker_tars": 1, "installers": 1,
+        "manifest": 5, "lfs_pointers": 1, "wheel_locks": 1, "docker_tars": 1, "installers": 1, "gguf_run": 1,
     }
+    gguf = next(check for check in result["checks"] if check["name"] == "gguf_run")
+    assert gguf["ok"]
 
 
 def test_an_lfs_pointer_fails(tmp_path, no_network):
@@ -108,5 +129,62 @@ def test_integrity_button_runs_the_same_check(tmp_path):
     app = create_app(make_config(tmp_path))
     with TestClient(app, headers=AUTH) as client:
         result = client.post("/api/manifest/smoke").json()
-    assert result["ok"] and len(result["checks"]) == 5
+    assert result["ok"] and len(result["checks"]) == 6
     assert Path(app.state.config.data_dir, REPORT_NAME).is_file()
+
+
+def test_gguf_run_fails_when_the_header_is_unreadable(tmp_path, no_network):
+    base = _archive(tmp_path / "nas")
+    (base / "01-llms" / "model" / "weights.gguf").write_bytes(b"not a gguf")
+    result = run_smoke(str(base), gguf_which=lambda _name: None)
+    gguf = next(check for check in result["checks"] if check["name"] == "gguf_run")
+    assert not result["ok"] and not gguf["ok"]
+    assert "not a readable GGUF" in gguf["problems"][0]
+
+
+def test_gguf_run_uses_the_mock_runner_when_no_binary_is_installed(tmp_path, no_network):
+    base = _archive(tmp_path / "nas")
+    result = run_smoke(str(base), gguf_which=lambda _name: None)
+    gguf = next(check for check in result["checks"] if check["name"] == "gguf_run")
+    assert gguf["ok"] and "mock runner" in gguf["detail"]
+
+
+def test_gguf_run_invokes_llama_cli_when_it_is_on_path(tmp_path, no_network):
+    base = _archive(tmp_path / "nas")
+    calls = []
+
+    def fake_which(name):
+        return "/usr/bin/llama-cli" if name in {"llama-cli", "llama-cli.exe"} else None
+
+    def fake_command(argv, timeout=60):
+        calls.append(argv)
+        return 0, "offline", ""
+
+    from app.gguf_smoke import check_gguf_run
+    from app.smoke import _items
+
+    items = _items(str(base))
+    check = check_gguf_run(str(base), items, which=fake_which, command_runner=fake_command)
+    assert check["ok"] and calls and calls[0][0] == "/usr/bin/llama-cli"
+    assert "-m" in calls[0] and "-n" in calls[0]
+
+
+def test_end_to_end_gguf_run_when_runtime_and_model_are_available(tmp_path):
+    binary = shutil_which_runtime()
+    model = os.environ.get("AI_ARCHIVE_SMOKE_GGUF")
+    if not binary or not model:
+        pytest.skip("llama.cpp or Ollama and AI_ARCHIVE_SMOKE_GGUF are needed for the end-to-end run")
+    from app.gguf_smoke import invoke_gguf
+
+    result = invoke_gguf(Path(model))
+    assert result["ok"], result
+
+
+def shutil_which_runtime():
+    import shutil
+
+    for name in ("llama-cli", "llama", "ollama"):
+        path = shutil.which(name)
+        if path:
+            return path
+    return None

@@ -126,7 +126,7 @@ python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
 iscc /DAppVersion=9.0.1 packaging\windows\installer.iss
 ```
 
-To sign the Windows build, add the repository secrets `WINDOWS_CERT_PFX` (the `.pfx` file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. With both set, the workflow signs the app and the installer with signtool and a timestamp. Without them the builds are published unsigned. An EV certificate on a hardware token needs a cloud signing service instead.
+To sign the Windows build, add signing secrets and the workflow signs the app and the installer. A `.pfx` uses `WINDOWS_CERT_PFX` (the file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. Azure Artifact Signing (Trusted Signing) uses `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT` and `AZURE_CERT_PROFILE`. Without those secrets the builds are published unsigned. Step by step setup is in [docs/WINDOWS-SIGNING.md](docs/WINDOWS-SIGNING.md). An EV certificate on a hardware token needs a cloud signing service such as Azure Artifact Signing.
 
 ## Quick start
 
@@ -144,7 +144,7 @@ The app is a small web server written in Python (FastAPI). Start it and it serve
 
 ### The catalog
 
-`data/catalog.json` ships with the app and lists 289 items in 12 suites, from frontier LLMs to runtimes, tools and knowledge bases. Each suite has its own numbered folder in the archive, such as `01-llms` or `12-cyber-security`. Each item says where it comes from (a Hugging Face repo, a GitHub repo, a file URL, a pip package, a Docker image, ModelScope, Ollama or Civitai), how to fetch it, its license, size, tier and tags, and the folder it lands in. Packs are numbered groups of items that you can queue in one go. Repos you add yourself are kept in `custom_items.json` and behave like catalog items. A newer signed catalog from the feed replaces the shipped one only after you apply it.
+`data/catalog.json` ships with the app and lists 289 items in 12 suites, from frontier LLMs to runtimes, tools and knowledge bases. Each suite has its own numbered folder in the archive, such as `01-llms` or `12-cyber-security`. Each item says where it comes from (a Hugging Face repo, a GitHub repo, a file URL, a pip package, a Docker image, ModelScope, Ollama or Civitai), how to fetch it, its license, size, tier and tags, and the folder it lands in. Packs are numbered groups of items that you can queue in one go. Repos you add yourself are kept in `custom_items.json` and behave like catalog items. A newer signed catalog from the feed replaces the shipped one only after you apply it. The Catalog refresh workflow runs every Monday and on demand: it checks Hugging Face and GitHub for new or updated models, validates the catalog, bumps the version date, and opens a pull request when something changed. It never pushes to `main`.
 
 ### The life of a download
 
@@ -282,7 +282,7 @@ Each exits 0 when everything checks out.
 
 This is the drill for an air-gapped computer that has only the archive drive.
 
-1. **Check the drive.** Run `offline-ai-archive smoke --archive "<archive folder>"`. It checks the manifest's hashes and sizes, that no git work tree still holds Git LFS pointer files, that each wheel folder matches its `WHEELS.lock.json`, that Docker image tars are real, and that the manual installers were captured. It opens no network connection. Add `--report` to save `smoke-report.json`.
+1. **Check the drive.** Run `offline-ai-archive smoke --archive "<archive folder>"`. It checks the manifest's hashes and sizes, that no git work tree still holds Git LFS pointer files, that each wheel folder matches its `WHEELS.lock.json`, that Docker image tars are real, that the manual installers were captured, and that archived GGUF files load. When llama.cpp or Ollama is installed, the smoke check invokes a small GGUF. When neither binary is installed, it still reads each GGUF header and uses a mock runner. It opens no network connection. Add `--report` to save `smoke-report.json`.
 2. **Check the signatures.** Run `offline-ai-archive verify "<archive folder>"`, or the `python -m app.signing` commands above with a trusted public key.
 3. **Install the tools.** The installers you captured by hand are in `10-glue/installers/` with their hashes. Install Python, Git and the drivers from there first.
 4. **Install Python packages.** Each wheel folder was downloaded for one Python version and platform, chosen in Settings. Install with `pip install --no-index --find-links <wheel folder> <packages>`, which is the `offline_restore` line for that item in `ARCHIVE-MANIFEST.json`.
@@ -381,7 +381,7 @@ python -m pytest
 ruff check .
 ```
 
-GitHub Actions runs lint and tests on Windows, macOS and Ubuntu with Python 3.11 and 3.13, starts the app with `start.sh` and installs the wheel on macOS and Ubuntu, runs the browser tests, and audits the pinned packages. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`.
+GitHub Actions runs lint and tests on Windows, macOS and Ubuntu with Python 3.11 and 3.13, starts the app with `start.sh` and installs the wheel on macOS and Ubuntu, runs the browser tests, and audits the pinned packages. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`. Catalog refresh lives in `tools/refresh_catalog.py` and `.github/workflows/catalog-refresh.yml`. Windows signing setup is in `docs/WINDOWS-SIGNING.md`.
 
 ## Archive folder layout
 

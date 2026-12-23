@@ -44,7 +44,9 @@ jobs:
   windows:
     runs-on: windows-latest
     env:
-      # Signing runs only when both secrets are set in the repo (Settings, Secrets and variables, Actions).
+      # Signing runs only when the matching secrets are set (Settings, Secrets and variables, Actions).
+      # Azure Artifact Signing is preferred when every Azure secret is present. See docs/WINDOWS-SIGNING.md.
+      HAS_AZURE: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' && secrets.AZURE_SIGNING_ENDPOINT != '' && secrets.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_CERT_PROFILE != '' }}
       HAS_CERT: ${{ secrets.WINDOWS_CERT_PFX != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -71,22 +73,55 @@ jobs:
         run: |
           $v = python -c "import app; print(app.__version__)"
           "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Sign the app with Azure Artifact Signing
+        if: env.HAS_AZURE == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files: ${{ github.workspace }}/dist/OfflineAIArchive/OfflineAIArchive.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
       - name: Sign the app
-        if: env.HAS_CERT == 'true'
+        if: env.HAS_AZURE != 'true' && env.HAS_CERT == 'true'
         shell: pwsh
         env:
           WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
           & ./packaging/windows/sign.ps1 dist\OfflineAIArchive\OfflineAIArchive.exe
+      - name: Note an unsigned Windows build
+        if: env.HAS_AZURE != 'true' && env.HAS_CERT != 'true'
+        shell: pwsh
+        run: Write-Host "No Windows signing secrets are set, so the app and installer stay unsigned. See docs/WINDOWS-SIGNING.md."
       - name: Build the installer
         shell: pwsh
         run: |
           choco install innosetup --no-progress -y
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.version.outputs.version }}" packaging\windows\installer.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Sign the installer with Azure Artifact Signing
+        if: env.HAS_AZURE == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          files-folder: ${{ github.workspace }}/dist/installer
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
       - name: Sign the installer
-        if: env.HAS_CERT == 'true'
+        if: env.HAS_AZURE != 'true' && env.HAS_CERT == 'true'
         shell: pwsh
         env:
           WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}

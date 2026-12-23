@@ -1,0 +1,79 @@
+name: Catalog refresh
+
+# Weekly look at Hugging Face and GitHub for new or updated catalog rows.
+# When the catalog changes, this workflow opens a pull request. It never pushes to main.
+on:
+  schedule:
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Validate the shipped catalog
+        run: python tools/refresh_catalog.py --validate-only
+      - name: Refresh from upstream
+        id: refresh
+        run: |
+          python tools/refresh_catalog.py --write --report refresh-report.json
+          if git diff --quiet -- data/catalog.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            version="$(python -c "import json; print(json.load(open('data/catalog.json'))['version'])")"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Open a pull request
+        if: steps.refresh.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${{ steps.refresh.outputs.version }}"
+          branch="catalog-refresh/${version}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add data/catalog.json
+          git commit -m "Refresh catalog to ${version}"
+          git push -u origin "$branch"
+          body="$(python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("refresh-report.json").read_text(encoding="utf-8"))
+          lines = [
+              "Automated catalog refresh.",
+              "",
+              f"Version: {report.get('version')}",
+              f"Items: {report.get('item_count')}",
+              "",
+              "New items:",
+          ]
+          new_items = report.get("new_items") or []
+          if new_items:
+              lines.extend(f"- {row.get('id')}: {row.get('src')}" for row in new_items)
+          else:
+              lines.append("- none")
+          lines += ["", "Updated items:"]
+          updated = report.get("updated_items") or []
+          if updated:
+              lines.extend(f"- {row}" for row in updated[:80])
+          else:
+              lines.append("- none")
+          errors = report.get("errors") or []
+          if errors:
+              lines += ["", "Lookup errors (the refresh continued):"]
+              lines.extend(f"- {row}" for row in errors[:40])
+          lines += ["", "Review licenses, sizes and notes before merging. This workflow never pushes to main."]
+          print("\n".join(lines))
+          PY
+          )"
+          gh pr create --title "Refresh catalog to ${version}" --body "$body" --base main --head "$branch"
