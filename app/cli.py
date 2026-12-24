@@ -49,6 +49,14 @@ def build_parser() -> argparse.ArgumentParser:
     smoke.add_argument("--offline", action="store_true", help="Run local checks only (the only mode; kept so the drill command reads plainly)")
     smoke.add_argument("--report", action="store_true", help="Also write smoke-report.json in the app data folder")
     smoke.add_argument("--json", action="store_true", help="Print the full result as JSON")
+    drill = sub.add_parser("drill", help="Run the air-gap drill: smoke --offline with a GGUF load, then save the report")
+    drill.add_argument("--archive", required=True, help="The archive folder (a UNC path is fine)")
+    drill.add_argument("--offline", action="store_true", help="Run local checks only (the only mode; kept so the drill command reads plainly)")
+    drill.add_argument("--json", action="store_true", help="Print the full result as JSON")
+    update = sub.add_parser("update", help="Check every archived repo and download newer files, then exit")
+    update.add_argument("--archive", help="The archive folder (a UNC path is fine). Defaults to the folder chosen in the app.")
+    update.add_argument("--check-only", action="store_true", help="Report newer revisions without downloading")
+    update.add_argument("--json", action="store_true", help="Print the full result as JSON")
     sub.add_parser("tray", help="Start the app with a tray icon: Open, Pause queue, Quit")
     from app.sync import SCHEDULE_HELP
 
@@ -173,6 +181,50 @@ def run_smoke_command(args) -> int:
     return 0 if result["ok"] else 1
 
 
+def run_drill_command(args) -> int:
+    from app.drill import run_drill
+
+    data_dir = _data_dir(args.data_dir)
+    try:
+        result = run_drill(args.archive, data_dir)
+    except FileNotFoundError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print("\n".join(result.get("checklist") or []))
+        print()
+        print("\n".join(result.get("summary") or []))
+        if result.get("report"):
+            print(f"Saved {result['report']}")
+    return 0 if result["ok"] else 1
+
+
+def run_update_command(args) -> int:
+    data_dir = _data_dir(args.data_dir)
+    os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
+    os.environ["AI_ARCHIVE_NO_DEFAULT_APP"] = "1"
+    os.environ["AI_ARCHIVE_AUTOSTART"] = "0"
+    if args.archive:
+        os.environ["AI_ARCHIVE_BASE"] = args.archive
+    from app.config import AppConfig
+    from app.main import create_app
+
+    config = AppConfig.from_env()
+    if not config.base_dir_chosen:
+        print("No archive folder is set. Pass --archive or choose a folder in the app first.", file=sys.stderr)
+        return 2
+    app = create_app(config)
+    try:
+        result = app.state.repo_refresh.run_now(download=not args.check_only, confirm_space=True)
+    finally:
+        app.state.queue.shutdown()
+        app.state.llama_serve.shutdown()
+    print(json.dumps(result, indent=2) if args.json else (result.get("message") or result.get("status")))
+    return 0 if result.get("status") in {"done", "done_with_errors"} else 1
+
+
 def run_sync_command(args) -> int:
     data_dir = _data_dir(args.data_dir)
     os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
@@ -226,6 +278,10 @@ def main(argv: list[str] | None = None) -> int:
             return run_sync_command(args)
         if args.command == "smoke":
             return run_smoke_command(args)
+        if args.command == "drill":
+            return run_drill_command(args)
+        if args.command == "update":
+            return run_update_command(args)
         if args.command == "tray":
             from app.tray import run_tray
 

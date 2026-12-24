@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.api import CaptureIn, ItemMetaIn, ManualIn, UrlOverrideIn, _open_path, _require_item
 from app.commands import SHELLS, default_shell, display_command
-from app.installer_fetch import InstallerFetchError, check_item, links_for
+from app.installer_fetch import InstallerFetchError, check_item, guided_for, links_for
 from app.paths import join_path
 from app.queue_manager import QueueError
 from app.toolchain import FOLDER_CAPTURE_IDS, CaptureError, capture, url_override_problem
@@ -100,7 +100,15 @@ def register(app: FastAPI) -> None:
             capture_fields = {key: record.get(key) for key in CAPTURE_KEYS if record.get(key) is not None}
             links = [] if item["id"] in FOLDER_CAPTURE_IDS else links_for(item, record)
             checked = bool(checks.get(item["id"]))
-            rows.append({**item, **capture_fields, "fetch_links": links, "checked": checked, "license_group": license_group(item["license"])})
+            guided = guided_for(item["id"])
+            rows.append({
+                **item,
+                **capture_fields,
+                "fetch_links": links,
+                "checked": checked,
+                "license_group": license_group(item["license"]),
+                "guided": guided,
+            })
         return {"items": rows}
 
     @app.post("/api/items/{item_id}/capture")

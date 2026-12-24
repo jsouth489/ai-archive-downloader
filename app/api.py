@@ -64,6 +64,8 @@ class SettingsIn(BaseModel):
     aria2_connections: int | None = None
     updates_enabled: bool | None = None
     updates_interval_hours: int | None = None
+    auto_refresh_enabled: bool | None = None
+    auto_refresh_time: str | None = None
     drift_check_hours: int | None = None
     agent_queue_enabled: bool | None = None
     auto_verify_checksums: bool | None = None
@@ -229,6 +231,7 @@ def register_routes(app: FastAPI) -> None:
         policy,
         proof,
         queue,
+        refresh,
         runtimes,
         search,
         settings,
@@ -239,7 +242,7 @@ def register_routes(app: FastAPI) -> None:
 
     app.mount("/static", NoStoreStatic(directory=STATIC), name="static")
     modules = (catalog, queue, items, integrity, settings, system, custom, mirror, agent)
-    modules += (proof, plan, runtimes, editions, drives, storage, policy, team, search, lists, keys)
+    modules += (proof, plan, refresh, runtimes, editions, drives, storage, policy, team, search, lists, keys)
     for module in modules:
         module.register(app)
 
@@ -285,6 +288,13 @@ def _validate_settings(values: dict) -> None:
         raise HTTPException(400, "aria2 connections must be from 1 to 16.")
     if "updates_interval_hours" in values and not 1 <= int(values["updates_interval_hours"]) <= 168:
         raise HTTPException(400, "Update check interval must be from 1 to 168 hours.")
+    if "auto_refresh_time" in values:
+        from app.auto_refresh import clean_time
+
+        try:
+            values["auto_refresh_time"] = clean_time(values["auto_refresh_time"])
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
     if "drift_check_hours" in values and not 0 <= int(values["drift_check_hours"]) <= 168:
         raise HTTPException(400, "Upstream check interval must be from 0 to 168 hours (0 turns it off).")
     from app.wheels import PLATFORMS, PYTHONS

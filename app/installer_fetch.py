@@ -7,6 +7,7 @@ The catalog keeps these rows as manual, so ticking one off stays the user's call
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 from email.message import Message
@@ -19,7 +20,8 @@ from app.paths import join_path
 from app.toolchain import FOLDER_CAPTURE_IDS, INSTALLER_ROOT, SUMS_NAME
 
 # Vendor links that do not change per user. Checked on the vendor pages on Dec 13, 2026.
-# CUDA and the GPU driver are not here: NVIDIA builds those links per pick, so they stay a hand copy.
+# CUDA and the GPU driver are not here: NVIDIA builds those links per pick. Guided capture
+# walks the user through the vendor page, then saves a pasted NVIDIA https link.
 KNOWN_LINKS: dict[str, list[str]] = {
     "s10-003": [
         "https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.exe",
@@ -27,6 +29,31 @@ KNOWN_LINKS: dict[str, list[str]] = {
     ],
     "s09-020": ["https://lmstudio.ai/download/latest/win32/x64"],
 }
+GUIDED_CAPTURE = {
+    "s10-001": {
+        "title": "CUDA Toolkit",
+        "page": "https://developer.nvidia.com/cuda-downloads",
+        "hosts": ("nvidia.com", "nvidia.cn"),
+        "steps": [
+            "Open the CUDA download page.",
+            "Pick Windows, x86_64, and the local exe installer.",
+            "Copy the download link NVIDIA gives you, or download the file and copy it in by path.",
+            "Paste an https NVIDIA link below and use Download into archive, or copy the file you already downloaded.",
+        ],
+    },
+    "s10-002": {
+        "title": "NVIDIA GPU driver",
+        "page": "https://www.nvidia.com/Download/index.aspx",
+        "hosts": ("nvidia.com", "nvidia.cn"),
+        "steps": [
+            "Open the NVIDIA driver download page.",
+            "Pick the driver for this computer's GPU and Windows version.",
+            "Copy the download link, or download the file and copy it in by path.",
+            "Paste an https NVIDIA link below and use Download into archive, or copy the file you already downloaded.",
+        ],
+    },
+}
+CAPTURE_META = "CAPTURE.json"
 MAX_BYTES = 20 * 1024**3
 CHUNK = 1024 * 1024
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ +()-]{0,199}$")
@@ -43,17 +70,32 @@ def links_for(item: dict, record: dict | None) -> list[str]:
     return list(KNOWN_LINKS.get(item.get("id") or "", []))
 
 
+def guided_for(item_id: str) -> dict | None:
+    row = GUIDED_CAPTURE.get(item_id)
+    return dict(row) if row else None
+
+
+def _host_allowed(url: str, hosts: tuple[str, ...]) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == name or host.endswith("." + name) for name in hosts)
+
+
 def check_item(item: dict, record: dict | None) -> list[str]:
     if item.get("method") != "manual":
         raise InstallerFetchError("Only manual installers are fetched this way. The queue downloads the rest.")
     if item.get("id") in FOLDER_CAPTURE_IDS:
         raise InstallerFetchError("This one is a folder made by a layout command. Build it, then copy the folder in.")
     urls = links_for(item, record)
+    guided = GUIDED_CAPTURE.get(item.get("id") or "")
     if not urls:
+        if guided:
+            raise InstallerFetchError("Paste the NVIDIA https download link first, then download it into the archive.")
         raise InstallerFetchError("This installer has no fixed download link. Download it by hand, then copy it into the archive.")
     for url in urls:
         if urlparse(url).scheme != "https":
             raise InstallerFetchError("Installers are fetched over https only.")
+        if guided and not _host_allowed(url, tuple(guided["hosts"])):
+            raise InstallerFetchError("CUDA and the GPU driver are fetched only from an NVIDIA https link.")
     return urls
 
 
@@ -154,7 +196,14 @@ class InstallerFetchJob(BackgroundJob):
                     "captured_files": len(rows),
                 }
             fields["installer_sources"] = list(urls)
+            meta = {
+                "item_id": item_id,
+                "sources": list(urls),
+                "files": [{"name": n, "sha256": s, "bytes": b} for n, s, b in rows],
+                "guided": bool(GUIDED_CAPTURE.get(item_id)),
+            }
+            (folder / CAPTURE_META).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
             on_done(item_id, fields)
-            return {"fields": fields, "files": [{"name": n, "sha256": s, "bytes": b} for n, s, b in rows]}
+            return {"fields": fields, "files": meta["files"]}
 
         return self._launch({"item_id": item_id, "urls": list(urls)}, work, background)

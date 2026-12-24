@@ -25,7 +25,7 @@ In the GitHub repository: Settings, Secrets and variables, Actions, New reposito
 3. Save that string as `WINDOWS_CERT_PFX`.
 4. Save the `.pfx` password as `WINDOWS_CERT_PASSWORD`.
 
-The Windows release job writes the `.pfx` to the runner temp folder, signs with `signtool` and an RFC 3161 timestamp, then deletes the `.pfx`. `packaging/windows/sign.ps1` does that work.
+The Windows release job writes the `.pfx` to the runner temp folder, signs every `.exe` and `.dll` in the app folder plus the installer, timestamps with RFC 3161, verifies each signature, then deletes the `.pfx`. `packaging/windows/sign.ps1` signs. `packaging/windows/verify.ps1` checks.
 
 ### Azure Artifact Signing (Trusted Signing)
 
@@ -61,7 +61,8 @@ From a Windows machine with the Windows SDK:
 ```
 $env:WINDOWS_CERT_PFX = "<base64 pfx>"
 $env:WINDOWS_CERT_PASSWORD = "<password>"
-pwsh packaging/windows/sign.ps1 dist\OfflineAIArchive\OfflineAIArchive.exe
+pwsh packaging/windows/sign.ps1 dist\OfflineAIArchive
+pwsh packaging/windows/verify.ps1 dist\OfflineAIArchive
 ```
 
 Leave those variables unset to keep a local build unsigned.

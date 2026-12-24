@@ -933,7 +933,16 @@ function renderManual() {
     capture.append(field);
     capture.append(el("button", { type: "button", "data-action": "capture", "data-id": item.id, "data-testid": "capture-" + item.id, text: "Copy installer into archive" }));
     row.append(capture);
-    if ((item.fetch_links || []).length) {
+    if (item.guided) {
+      const guide = el("div", { class: "capture", "data-testid": "guided-" + item.id });
+      guide.append(el("p", { class: "help", text: (item.guided.steps || []).join(" ") }));
+      const urlField = el("input", { type: "url", id: "guided-url-" + item.id, "data-testid": "guided-url-" + item.id, placeholder: "https:// NVIDIA download link", "aria-label": "NVIDIA download link" });
+      if (item.url_override) urlField.value = item.url_override;
+      guide.append(urlField);
+      guide.append(el("button", { type: "button", "data-action": "save-guided-url", "data-id": item.id, "data-testid": "save-guided-url-" + item.id, text: "Save link" }));
+      guide.append(el("button", { type: "button", "data-action": "fetch-installer", "data-id": item.id, "data-testid": "fetch-installer-" + item.id, text: "Download into archive" }));
+      row.append(guide);
+    } else if ((item.fetch_links || []).length) {
       const hosts = item.fetch_links.map((url) => { try { return new URL(url).host; } catch (err) { return url; } });
       const fetchRow = el("div", { class: "capture" });
       fetchRow.append(el("span", { class: "meta", text: "Fixed link from " + Array.from(new Set(hosts)).join(", ") + ". The app saves the file and its hash. It never runs it." }));
@@ -998,6 +1007,10 @@ function fillSettingsOnce() {
   if (updates) updates.checked = !!settings.updates_enabled;
   const interval = document.getElementById("updates-interval");
   if (interval && settings.updates_interval_hours) interval.value = settings.updates_interval_hours;
+  const autoRefresh = document.getElementById("auto-refresh-enabled");
+  if (autoRefresh) autoRefresh.checked = !!settings.auto_refresh_enabled;
+  const autoRefreshTime = document.getElementById("auto-refresh-time");
+  if (autoRefreshTime && settings.auto_refresh_time) autoRefreshTime.value = settings.auto_refresh_time;
   const driftHours = document.getElementById("drift-check-hours");
   if (driftHours && settings.drift_check_hours != null) driftHours.value = settings.drift_check_hours;
   const scrubHours = document.getElementById("scrub-interval-hours");
@@ -1604,6 +1617,8 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     aria2_connections: Number(document.getElementById("aria2-connections").value || 4),
     updates_enabled: document.getElementById("updates-enabled").checked,
     updates_interval_hours: Number(document.getElementById("updates-interval").value),
+    auto_refresh_enabled: document.getElementById("auto-refresh-enabled").checked,
+    auto_refresh_time: document.getElementById("auto-refresh-time").value || "03:00",
     drift_check_hours: Number(document.getElementById("drift-check-hours").value),
     scrub_interval_hours: Number(document.getElementById("scrub-interval-hours").value),
     parity_percent: Number(document.getElementById("parity-percent").value),
@@ -1944,6 +1959,28 @@ document.getElementById("offline-smoke").addEventListener("click", async () => {
     const lines = result.checks.map((check) => (check.ok ? "PASS " : "FAIL ") + check.name + " (" + check.checked + " checked)" + (check.problems.length ? ": " + check.problems.slice(0, 5).join("; ") : ""));
     lines.push(result.ok ? "The archive is consistent. Same check from a terminal: python -m app smoke --archive <folder> --offline" : "Fix the failures above before you disconnect the network.");
     box.textContent = lines.join("\n");
+  } catch (err) {
+    box.textContent = err.message;
+  }
+});
+document.getElementById("run-drill").addEventListener("click", async () => {
+  const box = document.getElementById("manifest-result");
+  box.textContent = "Running the air-gap drill...";
+  try {
+    const result = await api("/api/drill", { method: "POST" });
+    const lines = (result.checklist || []).concat([""], result.summary || []);
+    if (result.report) lines.push("Saved " + result.report);
+    box.textContent = lines.join("\n");
+  } catch (err) {
+    box.textContent = err.message;
+  }
+});
+document.getElementById("compliance-export").addEventListener("click", async () => {
+  const box = document.getElementById("manifest-result");
+  box.textContent = "Writing the compliance pack...";
+  try {
+    const result = await api("/api/compliance/export", { method: "POST" });
+    box.textContent = (result.message || "Done.") + (result.folder ? " Folder: " + result.folder : "") + (result.zip ? " Zip: " + result.zip : "");
   } catch (err) {
     box.textContent = err.message;
   }
@@ -2299,6 +2336,31 @@ async function checkUpdates() {
 }
 
 document.getElementById("check-updates").addEventListener("click", () => checkUpdates().catch((err) => flash(err.message)));
+
+async function pollRefresh() {
+  const status = await api("/api/refresh");
+  const job = status.refresh || {};
+  const auto = status.auto || {};
+  const line = [];
+  if (job.status === "running") line.push("Checking archived repos: " + (job.checked || 0) + " of " + (job.total || 0) + (job.current ? " (" + job.current + ")" : ""));
+  else if (job.message) line.push(job.message);
+  if (auto.enabled) line.push("Daily refresh at " + auto.time + (auto.last_success_at ? ", last ran " + auto.last_success_at : "") + ".");
+  setText("refresh-status", line.join(" "));
+  if (job.status === "running") setTimeout(() => pollRefresh().catch(() => {}), 1000);
+  return job;
+}
+
+document.getElementById("refresh-archive").addEventListener("click", async () => {
+  setText("refresh-status", "Checking every archived repo for newer files...");
+  try {
+    await api("/api/refresh", jsonOptions({ download: true, confirm_space: true }));
+    await pollRefresh();
+    flash("Update started. Newer files download through the queue, with the usual resume and checks.");
+  } catch (err) {
+    setText("refresh-status", err.message);
+    flash(err.message);
+  }
+});
 document.getElementById("updates-close").addEventListener("click", () => { document.getElementById("updates-drawer").hidden = true; });
 document.getElementById("updates-apply").addEventListener("click", async () => {
   const result = await api("/api/updates/apply", jsonOptions({ items: state.pendingUpdates || [] }));
@@ -2554,6 +2616,14 @@ document.body.addEventListener("click", async (event) => {
       }
       const result = await api("/api/items/" + id + "/capture", jsonOptions({ path }));
       flash("Copied. sha256 " + result.captured_sha256);
+      const manual = await api("/api/manual");
+      state.manual = manual.items;
+      renderManual();
+    } else if (action === "save-guided-url") {
+      const field = document.getElementById("guided-url-" + id);
+      const url = field ? field.value.trim() : "";
+      await api("/api/items/" + encodeURIComponent(id) + "/url-override", jsonOptions({ url }));
+      flash("NVIDIA link saved. Use Download into archive to fetch it.");
       const manual = await api("/api/manual");
       state.manual = manual.items;
       renderManual();
@@ -3432,11 +3502,12 @@ async function runPlan() {
     if (item.forced) name.append(pill("You asked for this", ""));
     tr.append(name);
     tr.append(el("td", { text: gbText(item.archived ? item.gb : (item.download_gb ?? item.gb)) }));
+    tr.append(el("td", { text: item.fit || "unknown", "data-testid": "plan-fit-" + item.id, title: item.fit_reason || "" }));
     tr.append(el("td", { text: item.reason || "" }));
     rows.append(tr);
   });
   if (!(result.items || []).length) {
-    rows.append(el("tr", {}, [el("td", { colspan: "3", text: "Nothing fits these choices. Try a bigger drive or more tiers." })]));
+    rows.append(el("tr", {}, [el("td", { colspan: "4", text: "Nothing fits these choices. Try a bigger drive or more tiers." })]));
   }
   const skipped = byId("plan-skipped");
   skipped.textContent = "";
@@ -3448,6 +3519,22 @@ async function runPlan() {
   byId("plan-queue").disabled = !toDownload || !roleAtLeast("operator");
 }
 
+byId("plan-detect-hardware").addEventListener("click", async () => {
+  try {
+    const info = await api("/api/hardware");
+    if (info.ram_gb) byId("plan-ram").value = info.ram_gb;
+    if (info.vram_gb) byId("plan-vram").value = info.vram_gb;
+    if (info.disk_gb) byId("plan-drive-gb").value = Math.round(info.disk_gb);
+    const bits = [];
+    if (info.ram_gb) bits.push(info.ram_gb + " GB RAM");
+    if (info.vram_gb) bits.push(info.vram_gb + " GB GPU memory");
+    else bits.push("GPU memory was not detected. Enter it if you know it.");
+    if (info.free_gb) bits.push(info.free_gb + " GB free on the archive drive");
+    setText("plan-hardware-status", bits.join(". ") + ".");
+  } catch (err) {
+    setText("plan-hardware-status", err.message);
+  }
+});
 byId("plan-run").addEventListener("click", () => runPlan().catch((err) => setText("plan-summary", err.message)));
 byId("plan-queue").addEventListener("click", () => {
   if (!state.plan.body) return;
@@ -3879,7 +3966,16 @@ function codeBlock(text, testid) {
   return wrap;
 }
 
+async function loadServerStatus() {
+  const info = await api("/api/runtimes/server");
+  const text = info.status === "running"
+    ? ("Running " + (info.file || "model") + " at " + (info.url || "") + ".")
+    : (info.message || "No model is running.");
+  setText("run-server-status", text);
+}
+
 async function loadRuntimes() {
+  await loadServerStatus().catch(() => {});
   const result = await api("/api/runtimes");
   const found = result.runtimes || {};
   const bar = byId("run-runtimes");
@@ -3908,6 +4004,9 @@ async function loadRuntimes() {
         if (!canRun) button.disabled = true;
         actions.append(button);
       });
+      const runNow = el("button", { type: "button", "data-run-server": "1", "data-run-item": item.id, "data-run-file": file.file, "data-testid": "run-server-" + item.id + "-" + index, text: "Run archived model" });
+      if (!roleAtLeast("operator")) runNow.disabled = true;
+      actions.append(runNow);
       row.append(actions);
       card.append(row);
     });
@@ -3920,7 +4019,29 @@ async function loadRuntimes() {
   });
 }
 
+byId("run-server-stop").addEventListener("click", async () => {
+  try {
+    const result = await api("/api/runtimes/server/stop", { method: "POST" });
+    setText("run-server-status", result.message || "Stopped.");
+  } catch (err) {
+    setText("run-server-status", err.message);
+  }
+});
 byId("run-list").addEventListener("click", async (event) => {
+  const runButton = event.target.closest("[data-run-server]");
+  if (runButton) {
+    runButton.disabled = true;
+    setText("run-server-status", "Starting llama-server...");
+    try {
+      const result = await api("/api/runtimes/server/start", jsonOptions({ item_id: runButton.dataset.runItem, file: runButton.dataset.runFile, target: "llamacpp" }));
+      setText("run-server-status", result.message || "Running.");
+    } catch (err) {
+      setText("run-server-status", err.message);
+    } finally {
+      runButton.disabled = false;
+    }
+    return;
+  }
   const button = event.target.closest("[data-run-target]");
   if (!button) return;
   const itemId = button.dataset.runItem;
@@ -3975,6 +4096,8 @@ function showAppUpdate(info) {
   const url = String(info.page_url || "");
   link.hidden = !(info.newer && url.startsWith("https://github.com/"));
   link.href = link.hidden ? "#" : url;
+  const download = byId("app-update-download");
+  if (download) download.hidden = !info.newer;
 }
 
 async function loadAppUpdate() {
@@ -3986,6 +4109,14 @@ byId("app-update-check").addEventListener("click", async () => {
   try {
     if (roleAtLeast("admin")) await api("/api/settings", jsonOptions({ app_update_repo: byId("app-update-repo").value.trim() }));
     showAppUpdate(await api("/api/app/update/check", { method: "POST" }));
+  } catch (err) {
+    setText("app-update-status", err.message);
+  }
+});
+byId("app-update-download").addEventListener("click", async () => {
+  setText("app-update-status", "Downloading the release and checking SHA-256...");
+  try {
+    showAppUpdate(await api("/api/app/update/download", { method: "POST" }));
   } catch (err) {
     setText("app-update-status", err.message);
   }

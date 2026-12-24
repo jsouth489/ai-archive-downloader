@@ -53,13 +53,15 @@ offline-ai-archive mcp                # MCP server for AI agents, on stdin and s
 offline-ai-archive verify /path/to/archive
 offline-ai-archive sync --archive "<archive folder>"   # download everything queued, then exit
 offline-ai-archive smoke --archive "<archive folder>" --offline   # local checks before the air-gap drill
+offline-ai-archive drill --archive "<archive folder>" --offline   # smoke plus a saved drill report
+offline-ai-archive update --archive "<archive folder>"            # check archived repos and download newer files
 offline-ai-archive tray               # start with a tray icon: Open, Pause queue, Quit
 offline-ai-archive --version
 ```
 
 The tray icon needs the optional `pystray` and `Pillow` packages. Without them, or with no display, `tray` starts the app the usual way. The Windows build starts in tray mode when you double-click it.
 
-**Settings, App version** shows the running version and checks the app's GitHub releases for a newer one. It only reports and links the release page. Nothing is downloaded or replaced, and the archive folder is not touched.
+**Settings, App version** shows the running version and checks the app's GitHub releases for a newer one. **Download and verify** saves the release file in the data folder after its SHA-256 matches `SHA256SUMS.txt`. The running app is not replaced, and the archive folder is not touched.
 
 Put `--data-dir` before a subcommand: `offline-ai-archive --data-dir D:\archive-data mcp`.
 
@@ -128,6 +130,8 @@ iscc /DAppVersion=9.0.1 packaging\windows\installer.iss
 
 To sign the Windows build, add signing secrets and the workflow signs the app and the installer. A `.pfx` uses `WINDOWS_CERT_PFX` (the file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. Azure Artifact Signing (Trusted Signing) uses `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT` and `AZURE_CERT_PROFILE`. Without those secrets the builds are published unsigned. Step by step setup is in [docs/WINDOWS-SIGNING.md](docs/WINDOWS-SIGNING.md). An EV certificate on a hardware token needs a cloud signing service such as Azure Artifact Signing.
 
+To sign and notarize the Mac app, add `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD` and `MACOS_SIGNING_IDENTITY`, plus either the App Store Connect API key secrets or the Apple ID notarization secrets. Step by step setup is in [docs/MACOS-SIGNING.md](docs/MACOS-SIGNING.md). Without those secrets the Mac zip is published unsigned.
+
 ## Quick start
 
 1. Start the app. It opens on **Home**, and the first time it shows **Set up your archive**.
@@ -185,7 +189,7 @@ The sidebar groups the app the same way.
 
 - **Home** shows storage, what is downloading, what needs a look and quick actions. The page updates only what changed, slows down while its tab is hidden, and shows a banner when the app stops or restarts.
 - **Setup check.** Before a starter set or plan is queued, the app lists what this computer is missing for that selection: tools such as `hf`, git, Git LFS or Docker, gated models whose license you still need to accept on Hugging Face (with links), and a FAT32 drive that cannot hold the files over 4 GB. When free space cannot be measured, for example on a share that is offline, the queue asks before it goes ahead instead of assuming there is room.
-- **Plan a drive** picks the catalog items that fit a drive and the computer that will run them, with a plain reason for every item it picks or leaves out. It uses the memory read from a GGUF file's header or the model card when it has one, and only falls back to a guess from the file size. Starter sets are ready-made plans that keep working as the catalog changes.
+- **Plan a drive** picks the catalog items that fit a drive and the computer that will run them, with a plain reason for every item it picks or leaves out. It uses the memory read from a GGUF file's header or the model card when it has one, and only falls back to a guess from the file size. **Detect this computer** fills RAM, GPU memory and drive size when the system reports them. Each planned model is marked comfortable, tight, too large, or unknown. Starter sets are ready-made plans that keep working as the catalog changes.
 
 ### Get models
 
@@ -197,6 +201,7 @@ The sidebar groups the app the same way.
 - **Add Repo / Model** takes a Hugging Face repo, GitHub repo or direct file URL. Inspect fetches the name, license, gated flag, size and file list so you can take a full snapshot or one GGUF. **Batch Import** takes one per line. Custom repos are kept in `data/custom_items.json` and mirrored to `custom_items.json` in the archive.
 - **Search** searches model cards, READMEs and the catalog offline. The index is a SQLite database in the data folder, never in the archive.
 - **Updates** checks the signed catalog feed and new releases from the major model makers on a schedule you set. Nothing is added or downloaded until you apply an update.
+- **Update** checks every archived repo for a newer revision and queues the files that changed. Downloads resume and are verified the usual way. Pinned items are left alone. Turn on **Refresh archived models every day** in Settings and pick a local time. If that time passes while the app is closed, the refresh runs as soon as the app opens again, once for that day.
 
 ### Downloads
 
@@ -204,7 +209,7 @@ The sidebar groups the app the same way.
 - Hugging Face snapshots resume with `hf download`, git pulls an existing clone, and HTTP uses range resume. Plain file URLs can use aria2 with 1 to 16 connections per file.
 - Each item can be pinned to a commit or image digest. The app records the resolved revision, flags upstream changes and can download only the files that changed.
 - **Download rules** (in Verify and prove) block items by license type, pickle risk, gated access or size before they are queued, with an allow list.
-- **Manual installs** lists the installers to check off by hand, such as LM Studio, CUDA, drivers, Python and Visual Studio Build Tools. Python and LM Studio have fixed links from their makers, so **Download into archive** saves them into `10-glue/installers/<item id>/` with their sizes checked and their hashes recorded. CUDA and the GPU driver have no fixed link, so download those by hand and use **Copy installer into archive**. The app never runs an installer, and ticking a row off stays yours.
+- **Manual installs** lists the installers to check off by hand, such as LM Studio, CUDA, drivers, Python and Visual Studio Build Tools. Python and LM Studio have fixed links from their makers, so **Download into archive** saves them into `10-glue/installers/<item id>/` with their sizes checked and their hashes recorded. CUDA and the GPU driver use guided capture: follow the steps, paste the NVIDIA https link, then **Download into archive**, or copy a file you already downloaded. Each capture writes hashes and `CAPTURE.json`. The app never runs an installer, and ticking a row off stays yours.
 - **Space and delete.** **Space used** on a catalog row shows what that item takes on disk. **Delete files** removes the item's folder after you type its id, refuses while it is downloading, never follows a link, and leaves alone a folder that another item also uses. In **Review upstream changes**, **Delete files removed upstream** removes only the files that a fresh comparison lists as gone upstream.
 - **Alerts** send desktop notifications or a webhook when the queue finishes, an item fails for good, free space runs low or an upstream changes. A post-queue hook can run a custom command, which stays locked until you add `"allow_post_queue_command": true` to `data/user_config.json` on this computer.
 
@@ -221,6 +226,7 @@ The sidebar groups the app the same way.
 - **Required files.** A model download fails when its `config.json`, tokenizer or license file did not arrive, even when the source published no checksum for that file.
 - **Find a file by SHA256.** Paste a hash in Verify and prove to see which archive file has it, from the manifest, the hash cache or the upstream checksums.
 - **License report.** A CSV of each item's license, license type, gated access and pickle risk.
+- **Compliance pack.** One action writes `COMPLIANCE-PACK/` and `COMPLIANCE-PACK.zip` with the manifest, AI-BOM, attestations, license report, and the latest smoke or drill report.
 
 **Backup and move:**
 
@@ -233,7 +239,7 @@ The sidebar groups the app the same way.
 
 ### Use
 
-- **Run models** hands archived models to a local runtime without downloading anything. Ollama gets a Modelfile written in the data folder, LM Studio gets a link in its models folder, and llama.cpp and vLLM get the command line to run.
+- **Run models** hands archived models to a local runtime without downloading anything. Ollama gets a Modelfile written in the data folder, LM Studio gets a link in its models folder, and llama.cpp and vLLM get the command line to run. **Run archived model** starts a managed `llama-server` on this computer, health-checks it, and **Stop** shuts it down cleanly.
 - **AI agents over MCP.** `offline-ai-archive mcp` (or `python -m app.mcp_server`) lets an agent such as Claude Desktop read the archive with the tools `archive_summary`, `list_items`, `get_item`, `plan_archive`, `check_policy`, `pickle_scan_status` and `verify_archive_proof`. None of them changes anything. `queue_items` adds up to 20 catalog items to the queue, only while **Let AI agents queue downloads** is on in Settings and the app is running.
 
 ```json
@@ -282,7 +288,7 @@ Each exits 0 when everything checks out.
 
 This is the drill for an air-gapped computer that has only the archive drive.
 
-1. **Check the drive.** Run `offline-ai-archive smoke --archive "<archive folder>"`. It checks the manifest's hashes and sizes, that no git work tree still holds Git LFS pointer files, that each wheel folder matches its `WHEELS.lock.json`, that Docker image tars are real, that the manual installers were captured, and that archived GGUF files load. When llama.cpp or Ollama is installed, the smoke check invokes a small GGUF. When neither binary is installed, it still reads each GGUF header and uses a mock runner. It opens no network connection. Add `--report` to save `smoke-report.json`.
+1. **Check the drive.** Run `offline-ai-archive drill --archive "<archive folder>" --offline`. It runs the same local checks as `smoke --offline`: the manifest's hashes and sizes, that no git work tree still holds Git LFS pointer files, that each wheel folder matches its `WHEELS.lock.json`, that Docker image tars are real, that the manual installers were captured, and that archived GGUF files load. When llama.cpp or Ollama is installed, the drill invokes a small GGUF. When neither binary is installed, it still reads each GGUF header and uses a mock runner. It opens no network connection. The drill saves `drill-report.json` and `drill-checklist.txt` in the data folder. The checklist is in [docs/AIRGAP-DRILL.md](docs/AIRGAP-DRILL.md).
 2. **Check the signatures.** Run `offline-ai-archive verify "<archive folder>"`, or the `python -m app.signing` commands above with a trusted public key.
 3. **Install the tools.** The installers you captured by hand are in `10-glue/installers/` with their hashes. Install Python, Git and the drivers from there first.
 4. **Install Python packages.** Each wheel folder was downloaded for one Python version and platform, chosen in Settings. Install with `pip install --no-index --find-links <wheel folder> <packages>`, which is the `offline_restore` line for that item in `ARCHIVE-MANIFEST.json`.
@@ -301,6 +307,8 @@ offline-ai-archive tray                 Start with a tray icon: Open, Pause queu
 offline-ai-archive sync                 Download everything queued, then exit
 offline-ai-archive verify <folder>      Check an archive's signed manifest
 offline-ai-archive smoke --archive <f>  Run the offline smoke checks
+offline-ai-archive drill --archive <f>  Run the air-gap drill and save the report
+offline-ai-archive update               Check archived repos and download newer files
 offline-ai-archive mcp                  Run the MCP server for AI agents
 offline-ai-archive --version
 ```
@@ -331,7 +339,8 @@ The settings in the app, with their defaults:
 - **Checks:** upstream checksums on, `hf cache verify` second opinion on, pickle scan on, checksum retries 2, upstream drift check every 24 hours, scrubber every 168 hours.
 - **Wheels:** Python 3.12 for `win_amd64`. Pick the version and platform of the computer that will install them.
 - **Repair data:** 0 percent (off).
-- **Off until you turn them on:** model update checks, agent queueing, the clock window, the post-queue command, automatic manifest export, scheduled mirroring and team mode.
+- **Off until you turn them on:** model update checks, daily archive refresh, agent queueing, the clock window, the post-queue command, automatic manifest export, scheduled mirroring and team mode.
+- **Daily archive refresh:** off, at 03:00 local time when you turn it on.
 
 ## The data folder
 
@@ -348,7 +357,8 @@ The settings in the app, with their defaults:
 | `checksum_cache.json` | Upstream hashes already fetched |
 | `hash_cache.json` | Hashes of archive files from the last manifest export, by size and time |
 | `team.json`, `audit.log` | Team users and the hash-chained audit log |
-| `drift_watch.json`, `update_watch.json`, `scrub_baseline.json`, `mirror_schedule.json` | State for the background checks |
+| `drift_watch.json`, `update_watch.json`, `auto_refresh.json`, `repo_refresh.json`, `scrub_baseline.json`, `mirror_schedule.json` | State for the background checks |
+| `updates/` | A verified app update download, when you asked for one |
 | `license.json` | An edition license file, if you added one |
 | `runtimes/` | Modelfiles written for Ollama |
 
@@ -381,7 +391,7 @@ python -m pytest
 ruff check .
 ```
 
-GitHub Actions runs lint and tests on Windows, macOS and Ubuntu with Python 3.11 and 3.13, starts the app with `start.sh` and installs the wheel on macOS and Ubuntu, runs the browser tests, and audits the pinned packages. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`. Catalog refresh lives in `tools/refresh_catalog.py` and `.github/workflows/catalog-refresh.yml`. Windows signing setup is in `docs/WINDOWS-SIGNING.md`.
+GitHub Actions runs lint and tests on Windows, macOS and Ubuntu with Python 3.11 and 3.13, starts the app with `start.sh` and installs the wheel on macOS and Ubuntu, runs the browser tests, and audits the pinned packages. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`. Catalog refresh lives in `tools/refresh_catalog.py` and `.github/workflows/catalog-refresh.yml`. Windows signing setup is in `docs/WINDOWS-SIGNING.md`. macOS signing and notarization setup is in `docs/MACOS-SIGNING.md`.
 
 ## Archive folder layout
 
