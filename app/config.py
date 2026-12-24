@@ -35,6 +35,8 @@ DEFAULT_SETTINGS = {
     "aria2_connections": 4,
     "updates_enabled": False,
     "updates_interval_hours": 24,
+    "auto_refresh_enabled": False,
+    "auto_refresh_time": "03:00",
     "drift_check_hours": 24,
     "agent_queue_enabled": False,
     "auto_verify_checksums": True,

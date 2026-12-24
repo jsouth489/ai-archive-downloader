@@ -149,7 +149,13 @@ def test_release_workflow_signs_only_with_secrets():
     assert "contents: write" in text and "packages: write" in text
     docs = (ROOT / "docs" / "WINDOWS-SIGNING.md").read_text(encoding="utf-8")
     assert "WINDOWS_CERT_PFX" in docs and "AZURE_CERT_PROFILE" in docs
+    assert "verify.ps1" in docs
     assert "\u2014" not in docs and "\u2013" not in docs
+    mac = (ROOT / "docs" / "MACOS-SIGNING.md").read_text(encoding="utf-8")
+    assert "MACOS_CERTIFICATE_P12" in mac and "APPLE_API_KEY" in mac
+    release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "MACOS_CERTIFICATE_P12" in release and "sign-and-notarize.sh" in release
+    assert "verify.ps1" in release
 
 
 def test_catalog_refresh_workflow_opens_a_pull_request_and_never_pushes_main():
@@ -164,7 +170,7 @@ def test_catalog_refresh_workflow_opens_a_pull_request_and_never_pushes_main():
 def test_release_installers_do_not_wait_on_the_docker_push():
     text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     publish = text[text.index("\n  publish:"):]
-    assert "needs: [python-package, windows]\n" in publish
+    assert "needs: [python-package, windows, macos]\n" in publish
     assert "docker" not in publish.split("steps:")[0].split("needs:")[1].splitlines()[0]
     assert "workflow_dispatch:\n    inputs:\n      tag:" in text
     assert "inputs.tag != ''" in publish

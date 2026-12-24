@@ -112,6 +112,10 @@ def register(app: FastAPI) -> None:
     def app_update_check():
         return app.state.app_update.check()
 
+    @app.post("/api/app/update/download")
+    def app_update_download():
+        return app.state.app_update.download()
+
     @app.get("/api/prereqs")
     def prereqs():
         return app.state.prereqs.check(force=True)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from app.fit_advisor import advise_item
 from app.planner import plan
 from app.queue_manager import QueueError, SpaceRequired
 from app.starter_packs import get_starter_pack, list_starter_packs, plan_starter_pack
@@ -46,7 +47,7 @@ def _plan(app: FastAPI, body: PlannerIn) -> dict:
         free = app.state.queue.disk.free_bytes(app.state.state.base_dir)
         if free is not None:
             free_gb = free / 1e9
-    return plan(
+    result = plan(
         items,
         records,
         body.drive_gb,
@@ -62,6 +63,15 @@ def _plan(app: FastAPI, body: PlannerIn) -> dict:
         suites=suites,
         tiers=body.tiers,
     )
+    by_id = {item["id"]: item for item in items}
+    fit_free = result.get("free_gb")
+    for row in result.get("items") or []:
+        item = by_id.get(row.get("id"))
+        if item:
+            fit = advise_item(item, records.get(item["id"]), body.ram_gb, body.vram_gb, fit_free)
+            row["fit"] = fit["fit"]
+            row["fit_reason"] = fit["reason"]
+    return result
 
 
 def _enqueue(app: FastAPI, result: dict, confirm_space: bool) -> dict:

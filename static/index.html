@@ -69,6 +69,8 @@
           <span id="user-badge" class="user-badge" data-testid="user-badge" hidden></span>
           <button type="button" id="sign-out" data-testid="sign-out" hidden>Sign out</button>
           <button type="button" id="check-updates" data-testid="check-updates">Check for Updates <span id="update-badge" class="count" data-testid="update-badge"></span></button>
+          <button type="button" class="primary" id="refresh-archive" data-testid="refresh-archive" data-role-min="operator">Update</button>
+          <span id="refresh-status" data-testid="refresh-status" class="meta" role="status"></span>
           <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open" data-role-min="admin">Add model</button>
         </div>
       </header>
@@ -267,8 +269,10 @@
               <label class="check"><input type="checkbox" id="plan-use-free" data-testid="plan-use-free"> Use the free space on my archive folder instead</label>
             </div>
             <div class="row">
+              <button type="button" id="plan-detect-hardware" data-testid="plan-detect-hardware">Detect this computer</button>
               <button type="button" class="primary" id="plan-run" data-testid="plan-run">Make a plan</button>
             </div>
+            <p id="plan-hardware-status" data-testid="plan-hardware-status" class="meta" role="status"></p>
           </div>
           <div class="card" id="plan-result" data-testid="plan-result" hidden>
             <div class="card-head">
@@ -278,7 +282,7 @@
             <p id="plan-summary" data-testid="plan-summary" role="status"></p>
             <div class="table-wrap">
               <table class="data" data-testid="plan-table">
-                <thead><tr><th scope="col">Item</th><th scope="col">Size</th><th scope="col">Why</th></tr></thead>
+                <thead><tr><th scope="col">Item</th><th scope="col">Size</th><th scope="col">Fit</th><th scope="col">Why</th></tr></thead>
                 <tbody id="plan-rows"></tbody>
               </table>
             </div>
@@ -473,6 +477,8 @@
                 <button type="button" class="primary" id="export-manifest" data-testid="export-manifest" data-role-min="operator">Export Archive Manifest</button>
                 <button type="button" id="offline-verify" data-testid="offline-verify" data-role-min="operator">Offline Verify Mode</button>
                 <button type="button" id="offline-smoke" data-testid="offline-smoke" data-role-min="operator">Run offline smoke</button>
+                <button type="button" id="run-drill" data-testid="run-drill" data-role-min="operator">Run air-gap drill</button>
+                <button type="button" id="compliance-export" data-testid="compliance-export" data-role-min="operator">Export compliance pack</button>
               </div>
               <pre id="manifest-result" data-testid="manifest-result" role="status"></pre>
             </div>
@@ -688,6 +694,13 @@
             <div id="run-runtimes" class="prereq-row" data-testid="run-runtimes"></div>
             <button type="button" id="run-refresh" data-testid="run-refresh">Look again</button>
           </div>
+          <div class="card" id="run-server-card" data-testid="run-server-card">
+            <h3>Running model</h3>
+            <p id="run-server-status" data-testid="run-server-status" class="meta" role="status">No model is running.</p>
+            <div class="row">
+              <button type="button" id="run-server-stop" data-testid="run-server-stop" data-role-min="operator">Stop</button>
+            </div>
+          </div>
           <div id="run-list" data-testid="run-list"></div>
         </section>
 
@@ -778,6 +791,11 @@
               <label>Update interval hours
                 <input id="updates-interval" data-testid="updates-interval" type="number" min="1" max="168" value="24">
               </label>
+              <label class="check"><input id="auto-refresh-enabled" data-testid="auto-refresh-enabled" type="checkbox"> Refresh archived models every day</label>
+              <label>Daily refresh time (local HH:MM)
+                <input id="auto-refresh-time" data-testid="auto-refresh-time" type="time" value="03:00">
+              </label>
+              <p class="help span-2">If the daily time passes while the app is closed, the refresh runs as soon as the app opens again. It does not run twice for the same day.</p>
             </div>
           </div>
           <div class="card">
@@ -904,13 +922,14 @@
           </div>
           <div class="card">
             <h3>App version</h3>
-            <p class="help">Checks this app's GitHub releases for a newer version. Nothing is downloaded or replaced, and the archive folder is not touched.</p>
+            <p class="help">Checks this app's GitHub releases for a newer version. Download saves the release file in the data folder after its SHA-256 matches SHA256SUMS.txt. The running app is not replaced.</p>
             <p id="app-update-status" data-testid="app-update-status" class="meta" role="status"></p>
             <label>The app's GitHub repo (owner/name)
               <input id="app-update-repo" data-testid="app-update-repo" type="text" autocomplete="off" placeholder="owner/name">
             </label>
             <div class="row">
               <button type="button" class="primary" id="app-update-check" data-testid="app-update-check" data-role-min="operator">Check for app update</button>
+              <button type="button" id="app-update-download" data-testid="app-update-download" data-role-min="operator" hidden>Download and verify</button>
               <a id="app-update-link" data-testid="app-update-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open the release page</a>
             </div>
           </div>

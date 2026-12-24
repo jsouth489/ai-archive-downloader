@@ -40,13 +40,16 @@ PY = KNOWN_LINKS["s10-003"]
 def test_only_manual_rows_with_a_fixed_https_link_are_fetched():
     with pytest.raises(InstallerFetchError, match="queue downloads"):
         check_item({"id": "x", "method": "http"}, {})
-    with pytest.raises(InstallerFetchError, match="no fixed download link"):
+    with pytest.raises(InstallerFetchError, match="NVIDIA https download link"):
         check_item({"id": "s10-002", "method": "manual"}, {})
     with pytest.raises(InstallerFetchError, match="layout command"):
         check_item({"id": "s10-006", "method": "manual"}, {})
     with pytest.raises(InstallerFetchError, match="https only"):
         check_item({"id": "s10-002", "method": "manual"}, {"url_override": "http://example.com/driver.exe"})
-    assert check_item({"id": "s10-002", "method": "manual"}, {"url_override": "https://example.com/driver.exe"}) == ["https://example.com/driver.exe"]
+    with pytest.raises(InstallerFetchError, match="NVIDIA"):
+        check_item({"id": "s10-002", "method": "manual"}, {"url_override": "https://example.com/driver.exe"})
+    nvidia = "https://us.download.nvidia.com/Windows/566.36/566.36-desktop-win10-win11-64bit-international-dch-whql.exe"
+    assert check_item({"id": "s10-002", "method": "manual"}, {"url_override": nvidia}) == [nvidia]
     assert check_item({"id": "s10-003", "method": "manual"}, {}) == PY
 
 
@@ -110,4 +113,4 @@ def test_lm_studio_takes_the_name_from_the_redirect(tmp_path):
 def test_no_link_is_a_clear_400(tmp_path):
     client = TestClient(create_app(make_config(tmp_path)), headers=AUTH)
     response = client.post("/api/items/s10-001/fetch-installer")
-    assert response.status_code == 400 and "no fixed download link" in response.json()["detail"]
+    assert response.status_code == 400 and "NVIDIA https download link" in response.json()["detail"]

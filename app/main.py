@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from app.agent_access import AgentAccess, local_url
 from app.api import register_routes
 from app.audit import AuditLog
+from app.auto_refresh import AutoRefresh
 from app.catalog import Catalog
 from app.catalog_feed import effective_catalog_path
 from app.catalog_updater import CatalogUpdater
@@ -26,12 +27,14 @@ from app.drift_watch import DriftWatch
 from app.editions import load_plugins
 from app.installer_fetch import InstallerFetchJob
 from app.installers import InstallerJobs
+from app.llama_serve import LlamaServe
 from app.metadata import MetadataService
 from app.model_lists import Collections
 from app.notifications import NotificationCenter
 from app.parity import Parity
 from app.prereqs import PrereqChecker, TokenStore
 from app.queue_manager import QueueManager, SystemClock
+from app.repo_refresh import RepoRefresh
 from app.runtimes import Runtimes
 from app.scrub import Scrubber
 from app.search_index import SearchIndex
@@ -114,6 +117,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             scrubber.start_background()
             update_watch.start_background()
             app.state.autosync.start_background()
+            app.state.auto_refresh.start_background()
         if config.open_browser:
             url = f"http://{config.host}:{config.port}"
             threading.Timer(0.8, lambda: webbrowser.open(url)).start()
@@ -122,6 +126,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         scrubber.shutdown()
         update_watch.shutdown()
         app.state.autosync.shutdown()
+        app.state.auto_refresh.shutdown()
+        app.state.llama_serve.shutdown()
         agent.close()
         queue.shutdown()
 
@@ -159,6 +165,17 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.parity = Parity(lambda: state.base_dir, lambda: state.settings().get("parity_percent", 0), queue._has_active_work)
     app.state.agent = agent
     app.state.runtimes = Runtimes(config.data_dir, lambda: state.base_dir, state.settings)
+    app.state.llama_serve = LlamaServe(app.state.runtimes)
+    app.state.repo_refresh = RepoRefresh(
+        catalog,
+        state,
+        custom,
+        queue,
+        config.checksum_fetch or checksum_fetch,
+        tokens.get,
+        config.data_dir,
+    )
+    app.state.auto_refresh = AutoRefresh(app.state.repo_refresh, state, config.data_dir)
     app.state.team = TeamService(config.data_dir, settings=state.settings)
     app.state.audit = AuditLog(config.data_dir)
     app.state.search = SearchIndex(config.data_dir)

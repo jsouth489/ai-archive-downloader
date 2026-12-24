@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from app.llama_serve import ServeError
 from app.runtimes import HandoffError
 
 
@@ -37,3 +38,21 @@ def register(app: FastAPI) -> None:
             except Exception:  # noqa: BLE001, S110 - the log line is a nicety
                 pass
         return result
+
+    @app.get("/api/runtimes/server")
+    def server_status():
+        return app.state.llama_serve.status()
+
+    @app.post("/api/runtimes/server/start")
+    def server_start(body: HandoffIn):
+        item = app.state.catalog.get(body.item_id, app.state.custom.items())
+        if item is None:
+            raise HTTPException(404, "Unknown item.")
+        try:
+            return app.state.llama_serve.start(item, body.file)
+        except ServeError as exc:
+            raise HTTPException(400, exc.message) from exc
+
+    @app.post("/api/runtimes/server/stop")
+    def server_stop():
+        return app.state.llama_serve.stop()
