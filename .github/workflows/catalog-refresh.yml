@@ -68,6 +68,10 @@ jobs:
               lines.extend(f"- {row}" for row in updated[:80])
           else:
               lines.append("- none")
+          skipped = report.get("skipped") or []
+          if skipped:
+              lines += ["", "Left alone:"]
+              lines.extend(f"- {row}" for row in skipped[:40])
           errors = report.get("errors") or []
           if errors:
               lines += ["", "Lookup errors (the refresh continued):"]

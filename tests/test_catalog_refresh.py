@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from app.categories import assign_category, assign_taxonomy
 from tools.refresh_catalog import bump_version, main, refresh, validate_catalog
 
 TODAY = "2026-12-23"
@@ -182,3 +183,120 @@ def test_validate_only_fails_on_a_broken_catalog(tmp_path, capsys):
     path.write_text(json.dumps({"items": []}), encoding="utf-8")
     assert main(["--catalog", str(path), "--validate-only"]) == 1
     assert "validation failed" in capsys.readouterr().err.lower()
+
+
+SHIPPED = Path(__file__).resolve().parents[1] / "data" / "catalog.json"
+RELEASE_KEYS = {
+    "ggml-org/llama.cpp": "b14000",
+    "ollama/ollama": "v0.41.0",
+    "vllm-project/vllm": "v9.9.9",
+    "Comfy-Org/ComfyUI": "v0.49.1",
+}
+
+
+def _release(repo, tag, files):
+    base = f"https://github.com/{repo}/releases/download/{tag}"
+    return {"tag_name": tag, "assets": [{"name": name, "size": size, "browser_download_url": f"{base}/{name}"} for name, size in files]}
+
+
+def _github_only(releases):
+    return FakeFetch({f"https://api.github.com/repos/{repo}/releases/latest": body for repo, body in releases.items()})
+
+
+def _shipped_with_releases(drop=()):
+    """The real catalog, and a newer release for each runtime with every file renamed the way upstream does it."""
+    catalog = json.loads(SHIPPED.read_text(encoding="utf-8"))
+    releases = {}
+    for repo, tag in RELEASE_KEYS.items():
+        files = []
+        for item in catalog["items"]:
+            url = str(item.get("download_url") or "")
+            if url.startswith(f"https://github.com/{repo}/releases/download/"):
+                old_tag, name = url.split("/")[-2:]
+                name = name.replace(old_tag, tag)
+                if name not in drop:
+                    files.append((name, 123_456_789))
+        # Files that differ from a wanted one only by a number, listed first.
+        decoys = [(f"llama-{tag}-bin-win-cuda-99.9-x64.zip", 1), (f"llama-{tag}-bin-win-cpu-arm64.zip", 1)] if "llama" in repo else []
+        releases[repo] = _release(repo, tag, decoys + files)
+    return catalog, _github_only(releases)
+
+
+def _by_id(catalog):
+    return {item["id"]: item for item in catalog["items"]}
+
+
+def test_every_shipped_release_row_moves_to_its_own_file_in_the_new_release():
+    catalog, fetch = _shipped_with_releases()
+    before = _by_id(catalog)
+    updated, report = refresh(catalog, fetch, today=TODAY, add_new=False)
+    assert report["ok"], report["problems"]
+    moved = 0
+    for item_id, item in _by_id(updated).items():
+        old = before[item_id]
+        repo = next((repo for repo in RELEASE_KEYS if str(old["download_url"] or "").startswith(f"https://github.com/{repo}/releases/")), None)
+        if repo is None:
+            assert item["download_url"] == old["download_url"]
+            assert item["name"] == old["name"]
+            continue
+        moved += 1
+        tag = RELEASE_KEYS[repo]
+        old_tag, old_file = old["download_url"].split("/")[-2:]
+        assert item["download_url"] == f"https://github.com/{repo}/releases/download/{tag}/{old_file.replace(old_tag, tag)}"
+        assert item["src"] == f"https://github.com/{repo}/releases/tag/{tag}"
+        assert item["download_url"] in item["source_command"]
+        assert old_tag not in item["name"] + item["catalog_key"] + item["download_url"]
+        assert item["relpath"] == old["relpath"], "archives already hold the file at this path"
+        assert (item["gb"], item["size_bytes_est"]) == (0.123, 123_456_789)
+    assert moved == 13
+
+
+def test_two_builds_never_end_up_on_the_same_file():
+    catalog, fetch = _shipped_with_releases()
+    updated, _report = refresh(catalog, fetch, today=TODAY, add_new=False)
+    urls = [item["download_url"] for item in updated["items"] if item["download_url"]]
+    assert len(urls) == len(set(urls))
+    cuda = {item["name"]: item["download_url"] for item in updated["items"] if item["name"].startswith("llama.cpp b14000 Windows CUDA")}
+    assert cuda["llama.cpp b14000 Windows CUDA 13.5 x64"].endswith("/llama-b14000-bin-win-cuda-13.5-x64.zip")
+    assert cuda["llama.cpp b14000 Windows CUDA 12.4 x64"].endswith("/llama-b14000-bin-win-cuda-12.4-x64.zip")
+
+
+def test_a_file_the_new_release_does_not_list_leaves_its_row_alone():
+    gone = "llama-b14000-bin-win-cuda-12.4-x64.zip"
+    catalog, fetch = _shipped_with_releases(drop=(gone,))
+    before = _by_id(catalog)
+    updated, report = refresh(catalog, fetch, today=TODAY, add_new=False)
+    row = next(item for item in before.values() if str(item["download_url"]).endswith("llama-b13171-bin-win-cuda-12.4-x64.zip"))
+    assert _by_id(updated)[row["id"]] == row
+    assert any(row["id"] in line and gone in line for line in report["skipped"])
+
+
+def test_only_the_projects_own_rows_follow_its_release():
+    catalog, fetch = _shipped_with_releases()
+    before = _by_id(catalog)
+    updated, _report = refresh(catalog, fetch, today=TODAY, add_new=False)
+    changed = {item_id for item_id, item in _by_id(updated).items() if item != before[item_id]}
+    for item_id in changed:
+        source = f"{before[item_id]['src']}".removeprefix("https://github.com/")
+        assert any(source == repo or source.startswith(f"{repo}/releases/") for repo in RELEASE_KEYS), before[item_id]["name"]
+
+
+def test_the_release_note_on_a_source_row_is_replaced_not_piled_up():
+    catalog, fetch = _shipped_with_releases()
+    first, _report = refresh(catalog, fetch, today=TODAY, add_new=False)
+    later = _github_only({"ggml-org/llama.cpp": _release("ggml-org/llama.cpp", "b15000", [])})
+    second, _report = refresh(first, later, today="2026-12-30", add_new=False)
+    note = next(item["note"] for item in second["items"] if item["src"] == "ggml-org/llama.cpp")
+    assert note.count("Latest upstream release") == 1
+    assert note.endswith("Latest upstream release b15000.")
+    third, report = refresh(second, later, today="2026-12-31", add_new=False)
+    assert not report["changed"] and third["version"] == second["version"]
+
+
+def test_refreshed_release_names_keep_their_reviewed_grouping():
+    catalog, fetch = _shipped_with_releases()
+    updated, _report = refresh(catalog, fetch, today=TODAY, add_new=False)
+    for item in updated["items"]:
+        fresh = assign_taxonomy(item)
+        assert {key: fresh[key] for key in ("maker", "model_family", "section")} == {key: item[key] for key in ("maker", "model_family", "section")}
+        assert assign_category(item) == item["category"], item["name"]

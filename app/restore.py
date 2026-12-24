@@ -134,8 +134,10 @@ def drill(base_dir: str, mirror_dir: str, data_dir=None, *, cancel=None, progres
     if not gguf_run["ok"]:
         ok = False
         problems.append("an archived GGUF on the mirror did not load")
+    untested = int(gguf_run.get("untested") or 0)
+    note = f" {untested} model file(s) on it were not loaded here, so this does not show that they run." if untested else ""
     verdict = (
-        "Passed. The mirror can stand in for the archive."
+        "Passed. Every file matches, so the mirror can stand in for the archive." + note
         if ok
         else "Failed. The mirror cannot stand in for the archive yet: " + "; ".join(problems) + "."
     )

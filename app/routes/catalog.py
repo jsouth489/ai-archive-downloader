@@ -7,16 +7,19 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
+from app import __version__
 from app.api import STATIC, OverlapDismissIn, _command_allowed
 from app.catalog import filter_items, item_status
 from app.categories import CATEGORIES, SECTIONS, is_uncensored
 from app.commands import default_shell, setup_text
 from app.config import DEFAULT_BASE_DIR
+from app.desktop import APP_ID
 from app.license_summary import license_summary, to_json, to_markdown
 from app.queue_manager import QueueError
 from app.reports import license_rows, to_csv
 from app.risk import item_risk, matches
 from app.security import inject_token, should_inject_token
+from app.team import LOOPBACK_CLIENTS
 from app.util import license_group
 
 
@@ -41,8 +44,12 @@ def register(app: FastAPI) -> None:
         return Response(status_code=204)
 
     @app.get("/api/health")
-    def health():
-        return {"ok": True}
+    def health(request: Request):
+        """Says which app answers, so a second start can tell this app from anything else on the port."""
+        body = {"ok": True, "app": APP_ID}
+        if request.client and request.client.host in LOOPBACK_CLIENTS:
+            body["version"] = __version__  # no need to tell the rest of the network
+        return body
 
     @app.get("/api/meta")
     def meta():

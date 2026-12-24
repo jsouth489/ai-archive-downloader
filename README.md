@@ -59,7 +59,7 @@ offline-ai-archive tray               # start with a tray icon: Open, Pause queu
 offline-ai-archive --version
 ```
 
-The tray icon needs the optional `pystray` and `Pillow` packages. Without them, or with no display, `tray` starts the app the usual way. The Windows build starts in tray mode when you double-click it.
+The tray icon needs the optional `pystray` and `Pillow` packages. Without them, or with no display, `tray` starts the app the usual way. The Windows build starts in tray mode when you double-click it, with no console window.
 
 **Settings, App version** shows the running version and checks the app's GitHub releases for a newer one. **Download and verify** saves the release file in the data folder after its SHA-256 matches `SHA256SUMS.txt`. The running app is not replaced, and the archive folder is not touched.
 
@@ -67,7 +67,7 @@ Put `--data-dir` before a subcommand: `offline-ai-archive --data-dir D:\archive-
 
 ### Windows installer
 
-Download `OfflineAIArchive-Setup-<version>.exe` from the GitHub release and run it. It installs for your user only, so it needs no administrator rights, and adds a Start Menu shortcut and an uninstaller. A portable zip of the same build is attached too. The uninstaller leaves the data folder alone, so a reinstall keeps your folder choice and your signing key. Until the build is code signed, SmartScreen warns that the publisher is unknown.
+Download `OfflineAIArchive-Setup-<version>.exe` from the GitHub release and run it. It installs for your user only, so it needs no administrator rights, and adds a Start Menu shortcut and an uninstaller. A portable zip of the same build is attached too. The app runs from its tray icon and writes its log to `offline-ai-archive.log` in the data folder. For the commands above, use `offline-ai-archive.exe`, which is in the same folder as the app and prints in the terminal. The uninstaller leaves the data folder alone, so a reinstall keeps your folder choice and your signing key. Until the build is code signed, SmartScreen warns that the publisher is unknown.
 
 ### macOS: one install script
 
@@ -84,7 +84,7 @@ It does four things:
 3. Installs the app with pipx, plus the Hugging Face downloader and the `pystray` and `Pillow` packages for the menu bar icon.
 4. Adds **Offline AI Archive** to `~/Applications`, so it opens from Launchpad, Spotlight or Finder. It runs in the menu bar with Open, Pause queue and Quit, and writes its log to `~/Library/Logs/Offline AI Archive.log`.
 
-From a source folder, `bash packaging/macos/install-macos.sh` installs that folder instead. `--wheel FILE.whl` picks a wheel, `--yes` answers every question with yes, `--no-open` skips opening the app at the end, and `--no-app` skips the Applications entry. Running it again updates the app. `--uninstall` removes the app and its Applications entry, and leaves your settings, your archive and the Homebrew tools alone. Docker is optional, for the Docker images in the catalog: `brew install --cask docker`.
+If the browser saved the wheel as `.whl.zip` or added a number to its name, the script still finds it. From a source folder, `bash packaging/macos/install-macos.sh` installs that folder instead. `--wheel FILE.whl` picks a wheel, `--yes` answers every question with yes, `--no-open` skips opening the app at the end, and `--no-app` skips the Applications entry. Running it again updates the app: quit the running one from its menu bar icon first, or the new version says that an older one is still open. `--uninstall` removes the app and its Applications entry, and leaves your settings, your archive and the Homebrew tools alone. Docker is optional, for the Docker images in the catalog: `brew install --cask docker`.
 
 ### macOS and Linux
 
@@ -117,20 +117,20 @@ Install Python 3.11 or newer, then run `start.bat` or `start.ps1` on Windows, or
 
 ### Building the installers
 
-Pushing a tag such as `v9.0.1` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Mac install script, the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
+Pushing a tag such as `v9.0.2` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Mac install script, the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
 
 To build the Windows installer yourself:
 
 ```
 python -m pip install --require-hashes -r requirements.lock
-python -m pip install pyinstaller
+python -m pip install pyinstaller "pystray>=0.19,<1" "Pillow>=10,<13"
 python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
-iscc /DAppVersion=9.0.1 packaging\windows\installer.iss
+iscc /DAppVersion=9.0.2 packaging\windows\installer.iss
 ```
 
 To sign the Windows build, add signing secrets and the workflow signs the app and the installer. A `.pfx` uses `WINDOWS_CERT_PFX` (the file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. Azure Artifact Signing (Trusted Signing) uses `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT` and `AZURE_CERT_PROFILE`. Without those secrets the builds are published unsigned. Step by step setup is in [docs/WINDOWS-SIGNING.md](docs/WINDOWS-SIGNING.md). An EV certificate on a hardware token needs a cloud signing service such as Azure Artifact Signing.
 
-To sign and notarize the Mac app, add `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD` and `MACOS_SIGNING_IDENTITY`, plus either the App Store Connect API key secrets or the Apple ID notarization secrets. Step by step setup is in [docs/MACOS-SIGNING.md](docs/MACOS-SIGNING.md). Without those secrets the Mac zip is published unsigned.
+Releases carry no Mac app bundle: the install script makes the Applications entry on the Mac itself. Signing a bundle you build yourself is covered in [docs/MACOS-SIGNING.md](docs/MACOS-SIGNING.md).
 
 ## Quick start
 
@@ -288,7 +288,7 @@ Each exits 0 when everything checks out.
 
 This is the drill for an air-gapped computer that has only the archive drive.
 
-1. **Check the drive.** Run `offline-ai-archive drill --archive "<archive folder>" --offline`. It runs the same local checks as `smoke --offline`: the manifest's hashes and sizes, that no git work tree still holds Git LFS pointer files, that each wheel folder matches its `WHEELS.lock.json`, that Docker image tars are real, that the manual installers were captured, and that archived GGUF files load. When llama.cpp or Ollama is installed, the drill invokes a small GGUF. When neither binary is installed, it still reads each GGUF header and uses a mock runner. It opens no network connection. The drill saves `drill-report.json` and `drill-checklist.txt` in the data folder. The checklist is in [docs/AIRGAP-DRILL.md](docs/AIRGAP-DRILL.md).
+1. **Check the drive.** Run `offline-ai-archive drill --archive "<archive folder>" --offline`. It runs the same local checks as `smoke --offline`: the manifest's hashes and sizes, that no git work tree still holds Git LFS pointer files, that each wheel folder matches its `WHEELS.lock.json`, that Docker image tars are real, that the manual installers were captured, and that archived GGUF files load. When llama.cpp or Ollama is installed, the drill invokes a small GGUF. When neither binary is installed, or a file is larger than 256 MB, it reads only the GGUF header and says `NOT TESTED` or `PARTLY TESTED` instead of `PASS`. It opens no network connection. The drill saves `drill-report.json` and `drill-checklist.txt` in the data folder. The checklist is in [docs/AIRGAP-DRILL.md](docs/AIRGAP-DRILL.md).
 2. **Check the signatures.** Run `offline-ai-archive verify "<archive folder>"`, or the `python -m app.signing` commands above with a trusted public key.
 3. **Install the tools.** The installers you captured by hand are in `10-glue/installers/` with their hashes. Install Python, Git and the drivers from there first.
 4. **Install Python packages.** Each wheel folder was downloaded for one Python version and platform, chosen in Settings. Install with `pip install --no-index --find-links <wheel folder> <packages>`, which is the `offline_restore` line for that item in `ARCHIVE-MANIFEST.json`.

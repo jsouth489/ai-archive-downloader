@@ -4,8 +4,8 @@ Runs only local checks against the archive folder, so it can run with the networ
 the manifest's SHA256 and sizes, no Git LFS pointers left in git work trees, wheel
 folders that match their WHEELS.lock.json, Docker image tars that are real tars with a
 recorded digest, manual installers that were captured, and archived GGUF files that
-load and invoke in llama.cpp or Ollama (a mock runner when neither binary is installed).
-It opens no socket.
+load and invoke in llama.cpp or Ollama. A model that nothing could load here is reported
+as not tested, never as a pass. It opens no socket.
 """
 
 from __future__ import annotations
@@ -24,8 +24,34 @@ REPORT_NAME = "smoke-report.json"
 DONE = {"completed", "on_nas"}
 
 
-def _check(name: str, problems: list[str], checked: int, detail: str = "") -> dict:
-    return {"name": name, "ok": not problems, "checked": checked, "problems": problems[:200], "problem_count": len(problems), "detail": detail}
+def _check(name: str, problems: list[str], checked: int, detail: str = "", untested: int = 0) -> dict:
+    """One check's result. "ok" means nothing failed; "state" also says when something was not really tested."""
+    if problems:
+        state = "fail"
+    elif untested:
+        state = "not tested" if untested >= checked else "partly tested"
+    else:
+        state = "pass"
+    return {
+        "name": name,
+        "ok": not problems,
+        "state": state,
+        "checked": checked,
+        "untested": untested,
+        "problems": problems[:200],
+        "problem_count": len(problems),
+        "detail": detail,
+    }
+
+
+def closing_line(checks: list[dict]) -> str:
+    if not all(check["ok"] for check in checks):
+        return "Fix the failures above before you disconnect the network."
+    untested = [check for check in checks if check.get("untested")]
+    if untested:
+        count = sum(check["untested"] for check in untested)
+        return f"Nothing failed, but {count} archived model(s) were not loaded here, so this does not show that they run."
+    return "Archive is consistent."
 
 
 def _items(base: str) -> list[dict]:
@@ -149,6 +175,8 @@ def run_smoke(base: str, report_dir: str | Path | None = None, *, gguf_which=Non
         "checked_at": datetime.now(UTC).replace(microsecond=0).isoformat(),
         "items": len(items),
         "checks": checks,
+        "untested": sum(check["untested"] for check in checks),
+        "message": closing_line(checks),
         "network": "not used",
     }
     if report_dir:
@@ -159,8 +187,7 @@ def run_smoke(base: str, report_dir: str | Path | None = None, *, gguf_which=Non
 def summary_lines(result: dict) -> list[str]:
     lines = []
     for check in result["checks"]:
-        state = "PASS" if check["ok"] else "FAIL"
-        lines.append(f"{state:5} {check['name']} ({check['checked']} checked) {check['detail']}".rstrip())
+        lines.append(f"{check['state'].upper():13} {check['name']} ({check['checked']} checked) {check['detail']}".rstrip())
         lines.extend(f"      {problem}" for problem in check["problems"][:20])
-    lines.append("Archive is consistent." if result["ok"] else "Fix the failures above before you disconnect the network.")
+    lines.append(closing_line(result["checks"]))
     return lines

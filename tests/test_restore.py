@@ -179,7 +179,8 @@ def _tiny_gguf(path):
     path.write_bytes(body + b"\0" * 64)
 
 
-def test_drill_loads_an_archived_gguf_on_the_mirror(tmp_path):
+def test_drill_says_when_a_mirrored_gguf_was_not_loaded(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.gguf_smoke.find_runtime", lambda which=None: None)
     data = tmp_path / "data"
     base = tmp_path / "archive"
     gguf = base / "01" / "model" / "weights.gguf"
@@ -195,6 +196,7 @@ def test_drill_loads_an_archived_gguf_on_the_mirror(tmp_path):
     report = drill(str(base), str(mirror), data)
     assert report["ok"], report
     assert report["gguf_run"]["ok"] and report["gguf_run"]["checked"] == 1
+    assert report["gguf_run"]["state"] == "not tested" and "not loaded" in report["verdict"]
 
 
 def test_drill_fails_when_the_mirrored_gguf_cannot_load(tmp_path):

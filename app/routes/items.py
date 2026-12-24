@@ -129,7 +129,7 @@ def register(app: FastAPI) -> None:
 
         item = _require_item(app, item_id)
         if not app.state.state.writable:
-            raise HTTPException(409, "Another copy of the app holds this archive, so nothing was downloaded.")
+            raise HTTPException(409, f"{app.state.state.hold_reason()}, so nothing was downloaded.")
         try:
             urls = check_item(item, app.state.state.record(item_id))
         except InstallerFetchError as exc:

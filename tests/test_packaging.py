@@ -153,9 +153,28 @@ def test_release_workflow_signs_only_with_secrets():
     assert "\u2014" not in docs and "\u2013" not in docs
     mac = (ROOT / "docs" / "MACOS-SIGNING.md").read_text(encoding="utf-8")
     assert "MACOS_CERTIFICATE_P12" in mac and "APPLE_API_KEY" in mac
+    assert "verify.ps1" in text
+
+
+def test_release_ships_the_mac_install_script_and_no_app_bundle():
+    """The bundle only ran pip with the Mac's own Python, which is too old, and showed nothing when it failed."""
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "cp packaging/macos/install-macos.sh dist/" in text
+    assert "\n  macos:" not in text and "OfflineAIArchive-macos" not in text
+
+
+def test_the_windows_app_has_no_console_window_and_a_command_beside_it():
+    spec = (ROOT / "packaging" / "windows" / "offline-ai-archive.spec").read_text(encoding="utf-8")
+    assert 'program("OfflineAIArchive", console=not HAS_TRAY)' in spec
+    assert 'program("offline-ai-archive", console=True)' in spec
+    assert "pystray._win32" in spec
     release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    assert "MACOS_CERTIFICATE_P12" in release and "sign-and-notarize.sh" in release
-    assert "verify.ps1" in release
+    windows = release[release.index("\n  windows:"):release.index("\n  docker:")]
+    install = next(line for line in windows.splitlines() if "pip install pyinstaller" in line)
+    script = (ROOT / "packaging" / "macos" / "install-macos.sh").read_text(encoding="utf-8")
+    for package in ("pystray>=0.19,<1", "Pillow>=10,<13"):  # the same pins on both systems
+        assert f'"{package}"' in install and f'"{package}"' in script
+    assert "offline-ai-archive.exe --version" in windows and "tray --check" in windows
 
 
 def test_catalog_refresh_workflow_opens_a_pull_request_and_never_pushes_main():
@@ -170,7 +189,7 @@ def test_catalog_refresh_workflow_opens_a_pull_request_and_never_pushes_main():
 def test_release_installers_do_not_wait_on_the_docker_push():
     text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     publish = text[text.index("\n  publish:"):]
-    assert "needs: [python-package, windows, macos]\n" in publish
+    assert "needs: [python-package, windows]\n" in publish
     assert "docker" not in publish.split("steps:")[0].split("needs:")[1].splitlines()[0]
     assert "workflow_dispatch:\n    inputs:\n      tag:" in text
     assert "inputs.tag != ''" in publish
