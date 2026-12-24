@@ -724,6 +724,11 @@ def test_v9_home_is_the_landing_view(page):
 def test_v9_plan_a_drive_and_queue(page):
     tab, errors, _failed, ui = page
     tab.get_by_test_id("tab-plan").click()
+    expect(tab.get_by_test_id("recipe-essentials-256")).to_be_visible(timeout=10000)
+    expect(tab.get_by_test_id("recipe-essentials-256")).to_contain_text("models")
+    tab.get_by_test_id("recipe-plan-essentials-256").click()
+    expect(tab.get_by_test_id("recipe-status")).to_contain_text("256 GB Essentials", timeout=15000)
+    expect(tab.locator("[data-testid^=plan-row-]").first).to_be_visible(timeout=10000)
     expect(tab.locator("[data-testid^=starter-queue-]").first).to_be_visible(timeout=10000)
     tab.get_by_test_id("plan-drive-gb").fill("3")
     tab.get_by_test_id("plan-run").click()
@@ -788,7 +793,8 @@ def test_v9_settings_save_new_fields(page):
     tab, _errors, _failed, ui = page
     tab.get_by_test_id("tab-settings").click()
     expect(tab.get_by_test_id("scan-pickles")).to_be_checked()
-    expect(tab.get_by_test_id("edition-status")).to_contain_text("free", timeout=10000)
+    expect(tab.get_by_test_id("edition-status")).to_contain_text("Free edition", timeout=10000)
+    expect(tab.get_by_test_id("edition-status")).to_contain_text("License policy is off")
     expect(tab.get_by_test_id("team-status")).to_contain_text("Team mode is off")
     tab.get_by_test_id("scan-pickles").uncheck()
     tab.get_by_test_id("lmstudio-models-dir").fill(str(ui["nas"] / "lmstudio-models"))

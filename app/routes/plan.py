@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from app.drive_recipes import get_recipe, list_recipes, plan_recipe
 from app.fit_advisor import advise_item
 from app.planner import plan
 from app.queue_manager import QueueError, SpaceRequired
@@ -108,3 +109,16 @@ def register(app: FastAPI) -> None:
             raise HTTPException(404, "Unknown starter pack.")
         items, records, suites = _context(app)
         return _enqueue(app, plan_starter_pack(pack, items, records, suites), body.confirm_space)
+
+    @app.get("/api/drive-recipes")
+    def drive_recipes():
+        items, records, suites = _context(app)
+        return {"recipes": list_recipes(items, records, suites)}
+
+    @app.post("/api/drive-recipes/{recipe_id}/plan")
+    def drive_recipe_plan(recipe_id: str):
+        recipe = get_recipe(recipe_id)
+        if recipe is None:
+            raise HTTPException(404, "Unknown drive recipe.")
+        items, records, suites = _context(app)
+        return plan_recipe(recipe, items, records, suites)

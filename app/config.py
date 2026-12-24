@@ -51,6 +51,7 @@ DEFAULT_SETTINGS = {
     "scan_pickles": True,
     "lmstudio_models_dir": "",
     "catalog_feed_url": "",
+    "license_policy_enforced": False,
     "team_session_hours": 12,
     "scrub_interval_hours": 168,
     "app_update_repo": "",  # owner/name of this app's GitHub repo, for the app update check

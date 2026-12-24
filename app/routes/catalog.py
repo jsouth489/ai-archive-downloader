@@ -12,6 +12,7 @@ from app.catalog import filter_items, item_status
 from app.categories import CATEGORIES, SECTIONS, is_uncensored
 from app.commands import default_shell, setup_text
 from app.config import DEFAULT_BASE_DIR
+from app.license_summary import license_summary, to_json, to_markdown
 from app.queue_manager import QueueError
 from app.reports import license_rows, to_csv
 from app.risk import item_risk, matches
@@ -205,6 +206,32 @@ def register(app: FastAPI) -> None:
         return Response(
             to_csv(rows),
             media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/reports/licenses.md")
+    def license_summary_markdown(scope: str = "archive"):
+        if scope not in {"archive", "all"}:
+            raise HTTPException(400, "scope must be archive or all.")
+        records = app.state.state.snapshot()["items"]
+        summary = license_summary(app.state.catalog.all_items(app.state.custom.items()), records, scope)
+        name = "archive-license-summary.md" if scope == "archive" else "catalog-license-summary.md"
+        return Response(
+            to_markdown(summary),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/reports/licenses.json")
+    def license_summary_json(scope: str = "archive"):
+        if scope not in {"archive", "all"}:
+            raise HTTPException(400, "scope must be archive or all.")
+        records = app.state.state.snapshot()["items"]
+        summary = license_summary(app.state.catalog.all_items(app.state.custom.items()), records, scope)
+        name = "archive-license-summary.json" if scope == "archive" else "catalog-license-summary.json"
+        return Response(
+            to_json(summary),
+            media_type="application/json",
             headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
         )
 

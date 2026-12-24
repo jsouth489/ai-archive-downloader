@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cryptography.hazmat.primitives import serialization  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 
-from app.editions import EDITIONS, LicenseError, check_license, key_id_for, sign_payload  # noqa: E402
+from app.editions import LicenseError, check_license, key_id_for, sign_payload  # noqa: E402
 
 PRIVATE_NAME = "vendor_ed25519.pem"
 PUBLIC_NAME = "vendor_ed25519.pub"
@@ -58,7 +58,7 @@ def load_private(path: Path) -> Ed25519PrivateKey:
 
 
 def issue(args) -> int:
-    if args.edition not in EDITIONS or args.edition == "community":
+    if args.edition not in {"pro", "team"}:
         print("Edition must be pro or team.", file=sys.stderr)
         return 2
     now = datetime.now(UTC).replace(microsecond=0)
