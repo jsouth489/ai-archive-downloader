@@ -310,6 +310,8 @@ offline-ai-archive smoke --archive <f>  Run the offline smoke checks
 offline-ai-archive drill --archive <f>  Run the air-gap drill and save the report
 offline-ai-archive update               Check archived repos and download newer files
 offline-ai-archive mcp                  Run the MCP server for AI agents
+offline-ai-archive recipe list          Show the 256 GB, 1 TB and 4 TB drive recipes
+offline-ai-archive licenses --archive <f>  Write a Markdown license summary
 offline-ai-archive --version
 ```
 
@@ -376,7 +378,7 @@ The settings in the app, with their defaults:
 
 ## Editions
 
-The app runs as the Community edition, with every feature on. License files, the signed catalog feed and the plugin hook for paid features are described in [docs/PRO.md](docs/PRO.md).
+The app runs as the Free edition, with every feature on unless you turn license policy on. Edition keys, the signed catalog feed, drive recipes and the license summary are described in [docs/EDITIONS.md](docs/EDITIONS.md), [docs/SIGNED-CATALOG-FEED.md](docs/SIGNED-CATALOG-FEED.md) and [docs/PRO.md](docs/PRO.md).
 
 ## License
 

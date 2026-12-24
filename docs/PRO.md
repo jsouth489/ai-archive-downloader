@@ -13,9 +13,10 @@ The app checks it offline against the publisher's public keys in `app/vendor_key
 No license server is involved. The installed file lives in the app's data folder as
 `license.json`, readable by the current user only, and never in the archive folder.
 
-`app/editions.py` has `GATED_FEATURES`, the set of feature names that need a license. **It is
-empty**, so every feature works in the Community edition today. Gating a feature means adding
-its name there and checking `app.state.edition.has("name")` where the feature runs.
+`app/editions.py` has `GATED_FEATURES`, the set of feature names that a paid edition can gate.
+The default local policy is open, so every feature still works until you turn enforcement on.
+See [EDITIONS.md](EDITIONS.md) for the registry, the Free, Pro and Team tiers, and how to
+configure keys when you are ready to monetize.
 
 Paid features can also live in a separate package. It declares an entry point in the group
 `offline_ai_archive.plugins`; the object it names has `register(app, edition)`. A plugin that
@@ -39,6 +40,8 @@ Copy only `vendor_ed25519.pub` into `app/vendor_keys/`. Keep the `.pem` private 
 and backed up: anyone who has it can issue licenses and sign catalogs.
 
 ## Signed catalog feed
+
+The full hosting steps are in [SIGNED-CATALOG-FEED.md](SIGNED-CATALOG-FEED.md).
 
 The catalog can update without a code change. Publish `catalog.json` and its detached
 signature `catalog.json.sig` at an https address and set `catalog_feed_url` in Settings (or

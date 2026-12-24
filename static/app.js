@@ -1043,6 +1043,8 @@ function fillSettingsOnce() {
   document.getElementById("scan-pickles").checked = settings.scan_pickles !== false;
   document.getElementById("lmstudio-models-dir").value = settings.lmstudio_models_dir || "";
   document.getElementById("catalog-feed-url").value = settings.catalog_feed_url || "";
+  const policy = document.getElementById("license-policy-enforced");
+  if (policy) policy.checked = !!settings.license_policy_enforced;
   if (settings.team_session_hours) document.getElementById("team-session-hours").value = settings.team_session_hours;
   document.getElementById("wheel-python").value = settings.wheel_python || "3.12";
   document.getElementById("wheel-platform").value = settings.wheel_platform || "win_amd64";
@@ -1636,6 +1638,7 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     team_session_hours: Number(document.getElementById("team-session-hours").value || 12),
     wheel_python: document.getElementById("wheel-python").value,
     wheel_platform: document.getElementById("wheel-platform").value,
+    license_policy_enforced: !!(document.getElementById("license-policy-enforced") && document.getElementById("license-policy-enforced").checked),
   };
   const feedUrl = document.getElementById("catalog-feed-url").value.trim();
   if (!feedUrl.startsWith("(set,")) payload.catalog_feed_url = feedUrl;
@@ -1951,6 +1954,24 @@ document.getElementById("license-report").addEventListener("click", async () => 
     status.textContent = err.message;
   }
 });
+async function downloadLicenseSummary(kind) {
+  const status = document.getElementById("license-report-status");
+  const scope = document.getElementById("license-report-scope").value;
+  try {
+    const response = await fetch("/api/reports/licenses." + kind + "?scope=" + encodeURIComponent(scope), { headers: { "X-Archive-Token": ARCHIVE_TOKEN } });
+    const text = await response.text();
+    if (!response.ok) throw new Error(text || response.statusText);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: kind === "json" ? "application/json" : "text/markdown" }));
+    link.download = (scope === "all" ? "catalog-license-summary." : "archive-license-summary.") + kind;
+    link.click();
+    status.textContent = "License summary ready.";
+  } catch (err) {
+    status.textContent = err.message;
+  }
+}
+document.getElementById("license-summary-md").addEventListener("click", () => downloadLicenseSummary("md"));
+document.getElementById("license-summary-json").addEventListener("click", () => downloadLicenseSummary("json"));
 document.getElementById("offline-smoke").addEventListener("click", async () => {
   const box = document.getElementById("manifest-result");
   box.textContent = "Running the offline checks...";
@@ -3386,9 +3407,29 @@ async function loadPlanView() {
   if (state.plan.loaded) return;
   state.plan.loaded = true;
   renderGoalChips();
+  const recipes = await api("/api/drive-recipes");
+  state.plan.recipes = recipes.recipes || [];
+  renderRecipes();
   const result = await api("/api/starter-packs");
   state.wizard.packs = result.packs || [];
   renderStarters();
+}
+
+function renderRecipes() {
+  const box = byId("recipe-list");
+  if (!box) return;
+  box.textContent = "";
+  (state.plan.recipes || []).forEach((recipe) => {
+    const card = el("article", { class: "pack-card", "data-testid": "recipe-" + recipe.id });
+    card.append(el("h4", { text: recipe.title }));
+    card.append(el("p", { class: "help", text: recipe.blurb || "" }));
+    card.append(el("p", { class: "meta", text: recipe.summary || ("About " + gbText(recipe.total_gb) + ", " + (recipe.model_count || 0) + " models.") }));
+    card.append(el("p", { class: "meta", text: "Hardware fit: " + (recipe.hardware_fit || "unknown") + ". Drive size " + gbText(recipe.drive_gb) + "." }));
+    const actions = el("div", { class: "actions" });
+    actions.append(el("button", { type: "button", class: "primary", "data-recipe-plan": recipe.id, "data-testid": "recipe-plan-" + recipe.id, text: "Use this recipe" }));
+    card.append(actions);
+    box.append(card);
+  });
 }
 
 function renderGoalChips() {
@@ -3427,6 +3468,33 @@ function renderStarters() {
     box.append(card);
   });
 }
+
+byId("recipe-list").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-recipe-plan]");
+  if (!button) return;
+  const recipe = (state.plan.recipes || []).find((row) => row.id === button.dataset.recipePlan);
+  if (!recipe) return;
+  byId("plan-drive-gb").value = recipe.drive_gb || 500;
+  byId("plan-vram").value = recipe.vram_gb ?? "";
+  byId("plan-ram").value = recipe.ram_gb ?? "";
+  byId("plan-one-variant").checked = recipe.one_variant !== false;
+  byId("plan-uncensored").checked = !(recipe.exclude_tags || []).includes("uncensored");
+  ["core", "crown", "opt"].forEach((tier) => {
+    byId("plan-tier-" + tier).checked = (recipe.tiers || ["core"]).includes(tier);
+  });
+  const goals = new Set(recipe.goals || []);
+  byId("plan-goals").querySelectorAll("input").forEach((input) => {
+    input.checked = goals.has(input.value);
+  });
+  setText("recipe-status", "Planning this recipe...");
+  try {
+    await runPlan();
+    const result = state.plan.result || {};
+    setText("recipe-status", (recipe.title || "Recipe") + ": " + (result.item_count || (result.items || []).length) + " items, " + (recipe.model_count || 0) + " models, " + gbText(result.total_gb) + ", hardware fit " + (recipe.hardware_fit || "unknown") + ".");
+  } catch (err) {
+    setText("recipe-status", err.message);
+  }
+});
 
 byId("starter-list").addEventListener("click", (event) => {
   const queue = event.target.closest("[data-starter-queue]");
@@ -4079,7 +4147,10 @@ async function loadFeed() {
 }
 
 function describeEdition(info) {
-  const parts = ["Community edition. Every feature is free."];
+  const label = info.edition_label || "Free";
+  const parts = [label + " edition."];
+  if (!info.policy_enforced) parts.push("License policy is off, so every feature stays available.");
+  else parts.push("License policy is on.");
   if (info.installed && info.valid) parts.push("Licensed to " + (info.licensee || "your organization") + (info.seats ? " for " + info.seats + " seat(s)" : "") + (info.expires ? ", until " + whenText(info.expires) : "") + ".");
   if (info.problem) parts.push(info.problem);
   return parts.join(" ");
@@ -4123,7 +4194,10 @@ byId("app-update-download").addEventListener("click", async () => {
 });
 
 async function loadEdition() {
-  setText("edition-status", describeEdition(await api("/api/edition")));
+  const info = await api("/api/edition");
+  setText("edition-status", describeEdition(info));
+  const policy = document.getElementById("license-policy-enforced");
+  if (policy && document.activeElement !== policy) policy.checked = !!info.policy_enforced;
 }
 
 async function loadTeam() {
@@ -4231,6 +4305,14 @@ byId("license-install").addEventListener("click", async () => {
   try {
     setText("edition-status", describeEdition(await api("/api/edition/license", jsonOptions({ text }))));
     byId("license-text").value = "";
+  } catch (err) {
+    setText("edition-status", err.message);
+  }
+});
+byId("license-policy-enforced").addEventListener("change", async () => {
+  try {
+    await api("/api/settings", jsonOptions({ license_policy_enforced: byId("license-policy-enforced").checked }));
+    await loadEdition();
   } catch (err) {
     setText("edition-status", err.message);
   }

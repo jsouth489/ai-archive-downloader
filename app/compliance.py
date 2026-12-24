@@ -9,6 +9,7 @@ from pathlib import Path
 
 from app.aibom import BOM_NAME
 from app.attest import ATTEST_DIR
+from app.license_summary import license_summary, to_json, to_markdown
 from app.manifest import MANIFEST_NAME
 from app.paths import join_path
 from app.reports import license_rows, to_csv
@@ -61,6 +62,10 @@ def export_pack(base_dir: str, data_dir: str | Path, items: list[dict], records:
     license_csv = to_csv(license_rows(items, records, "archive"))
     (folder / "LICENSES.csv").write_text(license_csv, encoding="utf-8", newline="")
     copied.append("LICENSES.csv")
+    summary = license_summary(items, records, "archive")
+    (folder / "LICENSE-SUMMARY.md").write_text(to_markdown(summary), encoding="utf-8")
+    (folder / "LICENSE-SUMMARY.json").write_text(to_json(summary), encoding="utf-8")
+    copied.extend(["LICENSE-SUMMARY.md", "LICENSE-SUMMARY.json"])
     drill = Path(data_dir) / "drill-report.json"
     if drill.is_file():
         shutil.copy2(drill, folder / "drill-report.json")

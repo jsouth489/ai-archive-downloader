@@ -53,6 +53,17 @@ def build_parser() -> argparse.ArgumentParser:
     drill.add_argument("--archive", required=True, help="The archive folder (a UNC path is fine)")
     drill.add_argument("--offline", action="store_true", help="Run local checks only (the only mode; kept so the drill command reads plainly)")
     drill.add_argument("--json", action="store_true", help="Print the full result as JSON")
+    recipe = sub.add_parser("recipe", help="List or plan a curated drive recipe")
+    recipe_sub = recipe.add_subparsers(dest="recipe_command", required=True)
+    recipe_sub.add_parser("list", help="Show the 256 GB, 1 TB and 4 TB drive recipes")
+    recipe_plan = recipe_sub.add_parser("plan", help="Plan one drive recipe against the catalog")
+    recipe_plan.add_argument("recipe_id", help="essentials-256, balanced-1tb, or workstation-4tb")
+    recipe_plan.add_argument("--json", action="store_true", help="Print the full plan as JSON")
+    licenses = sub.add_parser("licenses", help="Write a Markdown or JSON license summary for archived models")
+    licenses.add_argument("--archive", help="The archive folder. Defaults to the folder chosen in the app.")
+    licenses.add_argument("--scope", choices=("archive", "all"), default="archive", help="Archive items or the whole catalog")
+    licenses.add_argument("--json", action="store_true", help="Print JSON instead of Markdown")
+    licenses.add_argument("--out", help="Write the summary to this file instead of stdout")
     update = sub.add_parser("update", help="Check every archived repo and download newer files, then exit")
     update.add_argument("--archive", help="The archive folder (a UNC path is fine). Defaults to the folder chosen in the app.")
     update.add_argument("--check-only", action="store_true", help="Report newer revisions without downloading")
@@ -181,10 +192,74 @@ def run_smoke_command(args) -> int:
     return 0 if result["ok"] else 1
 
 
-def run_drill_command(args) -> int:
-    from app.drill import run_drill
+def _load_catalog_items():
+    from app.catalog import Catalog
+    from app.config import shipped_catalog
+
+    catalog = Catalog.load(shipped_catalog())
+    return catalog.all_items([]), catalog.data.get("suites") or []
+
+
+def run_recipe_command(args) -> int:
+    from app.drive_recipes import get_recipe, list_recipes, plan_recipe
+
+    items, suites = _load_catalog_items()
+    if args.recipe_command == "list":
+        rows = list_recipes(items, {}, suites)
+        if getattr(args, "json", False):
+            print(json.dumps({"recipes": rows}, indent=2))
+            return 0
+        for row in rows:
+            print(f"{row['id']}: {row['title']} ({row['drive_gb']:g} GB drive, {row['total_gb']:g} GB, {row['model_count']} models, fit {row['hardware_fit']})")
+        return 0
+    recipe = get_recipe(args.recipe_id)
+    if recipe is None:
+        print("Unknown drive recipe. Use essentials-256, balanced-1tb, or workstation-4tb.", file=sys.stderr)
+        return 2
+    planned = plan_recipe(recipe, items, {}, suites)
+    print(json.dumps(planned, indent=2) if args.json else planned["summary"])
+    return 0
+
+
+def run_licenses_command(args) -> int:
+    from app.catalog import Catalog
+    from app.config import AppConfig, shipped_catalog
+    from app.license_summary import license_summary, to_json, to_markdown
+    from app.state import STATE_NAME
+    from app.util import read_json
 
     data_dir = _data_dir(args.data_dir)
+    os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
+    archive = args.archive
+    if not archive:
+        config = AppConfig.from_env()
+        if not config.base_dir_chosen:
+            print("No archive folder is set. Pass --archive or choose a folder in the app first.", file=sys.stderr)
+            return 2
+        archive = config.base_dir
+    catalog = Catalog.load(shipped_catalog())
+    state = read_json(Path(archive) / STATE_NAME) or {}
+    records = state.get("items") or {}
+    summary = license_summary(catalog.all_items([]), records, args.scope)
+    text = to_json(summary) if args.json else to_markdown(summary)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"Wrote {args.out}")
+    else:
+        print(text, end="" if text.endswith("\n") else "\n")
+    return 0
+
+
+def run_drill_command(args) -> int:
+    from app.drill import run_drill
+    from app.editions import Edition, LicenseError, require_feature
+
+    data_dir = _data_dir(args.data_dir)
+    try:
+        require_feature(Edition.load(data_dir), "airgap_drill_automation")
+    except LicenseError as exc:
+        print(str(exc), file=sys.stderr)
+        return 3
     try:
         result = run_drill(args.archive, data_dir)
     except FileNotFoundError as exc:
@@ -280,6 +355,10 @@ def main(argv: list[str] | None = None) -> int:
             return run_smoke_command(args)
         if args.command == "drill":
             return run_drill_command(args)
+        if args.command == "recipe":
+            return run_recipe_command(args)
+        if args.command == "licenses":
+            return run_licenses_command(args)
         if args.command == "update":
             return run_update_command(args)
         if args.command == "tray":

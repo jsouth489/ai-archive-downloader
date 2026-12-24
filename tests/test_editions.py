@@ -51,8 +51,10 @@ def test_community_by_default(tmp_path, keyfolder):
     status = edition.status()
     assert status["edition"] == "community"
     assert status["valid"] is False and status["installed"] is False
-    assert edition.has("bom") and edition.has("anything")  # nothing is gated
-    assert status["gated_features"] == []
+    assert edition.has("anything")
+    assert edition.allows("compliance_export")
+    assert "compliance_export" in status["gated_features"]
+    assert status["policy_enforced"] is False
 
 
 def test_round_trip_install_and_remove(tmp_path, keyfolder):

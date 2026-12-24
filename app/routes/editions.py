@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from app.catalog_feed import CatalogFeed, FeedError
-from app.editions import Edition, LicenseError
+from app.editions import Edition, LicenseError, require_feature
 
 
 class LicenseIn(BaseModel):
@@ -30,7 +30,7 @@ def register(app: FastAPI) -> None:
 
     @app.get("/api/edition")
     def edition_status():
-        return app.state.edition.status()
+        return app.state.edition.status(app.state.state.settings())
 
     @app.post("/api/edition/license")
     def install_license(body: LicenseIn):
@@ -49,6 +49,10 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/catalog-feed/check")
     def feed_check():
+        try:
+            require_feature(app.state.edition, "team_catalog_feeds", app.state.state.settings())
+        except LicenseError as exc:
+            raise HTTPException(403, str(exc)) from exc
         return app.state.catalog_feed.check()
 
     @app.post("/api/catalog-feed/apply")

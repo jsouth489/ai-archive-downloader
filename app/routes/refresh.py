@@ -9,6 +9,7 @@ from app.auto_refresh import parse_hhmm
 from app.compliance import ComplianceError, export_pack
 from app.dedupe import JobBusy
 from app.drill import run_drill
+from app.editions import LicenseError, require_feature
 from app.fit_advisor import advise_plan, detect_hardware
 from app.queue_manager import QueueError
 
@@ -51,6 +52,10 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/compliance/export")
     def compliance_export():
+        try:
+            require_feature(app.state.edition, "compliance_export", app.state.state.settings())
+        except LicenseError as exc:
+            raise HTTPException(403, str(exc)) from exc
         if not app.state.state.chosen:
             raise HTTPException(409, "Choose an archive folder first.")
         if not app.state.state.writable:
@@ -64,6 +69,10 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/drill")
     def drill():
+        try:
+            require_feature(app.state.edition, "airgap_drill_automation", app.state.state.settings())
+        except LicenseError as exc:
+            raise HTTPException(403, str(exc)) from exc
         if not app.state.state.chosen:
             raise HTTPException(409, "Choose an archive folder first.")
         try:

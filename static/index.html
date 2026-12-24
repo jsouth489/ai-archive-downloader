@@ -239,6 +239,10 @@
         <section data-view="plan" aria-labelledby="plan-title" hidden>
           <h2 class="view-title" id="plan-title">Plan a drive</h2>
           <p class="help">Start from a ready made set, or tell the planner about your drive and computer. It picks what fits and explains every choice.</p>
+          <h3>Drive recipes</h3>
+          <p class="help">Pick a curated recipe to see total size, model count and hardware fit before you queue anything.</p>
+          <div id="recipe-list" class="pack-grid" data-testid="recipe-list"></div>
+          <p id="recipe-status" data-testid="recipe-status" class="meta" role="status" aria-live="polite"></p>
           <h3>Starter sets</h3>
           <div id="starter-list" class="pack-grid" data-testid="starter-list"></div>
           <p id="starter-status" data-testid="starter-status" class="meta" role="status" aria-live="polite"></p>
@@ -568,6 +572,8 @@
               </select></label>
               <div class="row">
                 <button type="button" class="primary" id="license-report" data-testid="license-report">Download License Report</button>
+                <button type="button" id="license-summary-md" data-testid="license-summary-md">Download license summary</button>
+                <button type="button" id="license-summary-json" data-testid="license-summary-json">Download license JSON</button>
               </div>
               <p id="license-report-status" data-testid="license-report-status" class="meta" role="status"></p>
             </div>
@@ -935,7 +941,8 @@
           </div>
           <div class="card">
             <h3>Edition and license</h3>
-            <p class="help">Everything in the app is free today. A license file only adds your organization's name and support details.</p>
+            <p class="help">The default local policy leaves every feature open. Turn on license policy only when you are ready to gate Pro and Team features. A license file is checked offline.</p>
+            <label class="check"><input type="checkbox" id="license-policy-enforced" data-testid="license-policy-enforced"> Enforce license policy for Pro and Team features</label>
             <p id="edition-status" data-testid="edition-status" class="meta" role="status"></p>
             <label>License file text
               <textarea id="license-text" data-testid="license-text" placeholder="Paste the license file here"></textarea>

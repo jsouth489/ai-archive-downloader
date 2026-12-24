@@ -80,6 +80,7 @@ class SettingsIn(BaseModel):
     scan_pickles: bool | None = None
     lmstudio_models_dir: str | None = None
     catalog_feed_url: str | None = None
+    license_policy_enforced: bool | None = None
     team_session_hours: int | None = None
     wheel_python: str | None = None
     wheel_platform: str | None = None
