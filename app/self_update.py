@@ -72,7 +72,7 @@ def default_download(url: str, dest: Path, cancel=None) -> tuple[str, int]:
     dest.parent.mkdir(parents=True, exist_ok=True)
     partial = dest.with_name(dest.name + ".partial")
     try:
-        with urlopen(request, timeout=60) as response, partial.open("wb") as out:  # noqa: S310
+        with urlopen(request, timeout=60) as response, partial.open("wb") as out:  # noqa: S310  # nosec B310
             while True:
                 if cancel is not None and cancel.is_set():
                     raise InterruptedError

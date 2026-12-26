@@ -2,7 +2,7 @@
 from app.main import ROOT
 
 BANNED = ("\u2014", "\u2013")
-SCAN = [ROOT / "README.md", ROOT / "start.bat", ROOT / "start.ps1", ROOT / "static", ROOT / "docs"]
+SCAN = [ROOT / "README.md", ROOT / "SECURITY.md", ROOT / "start.bat", ROOT / "start.ps1", ROOT / "static", ROOT / "docs"]
 
 
 def test_ui_and_docs_have_no_em_dash():

@@ -48,13 +48,13 @@ def ghcr_manifest_digest(url: str) -> dict:
         return {}
     name = match.group(1)
     token_url = f"https://ghcr.io/token?scope=repository:{quote(name, safe='/')}:pull"
-    with urlopen(Request(token_url, headers={"User-Agent": "offline-ai-archive/1.0"}), timeout=30) as response:  # noqa: S310
+    with urlopen(Request(token_url, headers={"User-Agent": "offline-ai-archive/1.0"}), timeout=30) as response:  # noqa: S310  # nosec B310
         token = json.loads(response.read(MAX_TEXT_BYTES).decode("utf-8", errors="replace")).get("token") or ""
     headers = {"User-Agent": "offline-ai-archive/1.0", "Accept": MANIFEST_ACCEPT}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = Request(url, headers=headers, method="HEAD")  # noqa: S310
-    with urlopen(request, timeout=30) as response:  # noqa: S310
+    with urlopen(request, timeout=30) as response:  # noqa: S310  # nosec B310
         digest = response.headers.get("Docker-Content-Digest") or ""
     return {"digest": digest} if digest.startswith("sha256:") else {}
 
@@ -70,7 +70,7 @@ def default_fetch(url: str, token: str | None = None):
         if token and _is_hf(url):
             headers["Authorization"] = f"Bearer {token}"
         request = Request(url, headers=headers)  # noqa: S310 - https URLs built by this module
-        with urlopen(request, timeout=30) as response:  # noqa: S310
+        with urlopen(request, timeout=30) as response:  # noqa: S310  # nosec B310
             raw = response.read(MAX_TEXT_BYTES + 1).decode("utf-8", errors="replace")
             link = response.headers.get("Link")
         if url.endswith(".sha256"):

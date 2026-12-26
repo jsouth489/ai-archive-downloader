@@ -522,7 +522,7 @@ def download_http(spec: DownloadSpec, limiter: RateLimiter, control: Control, pr
         # Unredirected: urllib does not copy it to the CDN host that Civitai redirects to.
         request.add_unredirected_header("Authorization", f"Bearer {auth}")
     try:
-        response = urlopen(request, timeout=60)  # noqa: S310 - user supplied http(s) only
+        response = urlopen(request, timeout=60)  # noqa: S310  # nosec B310 - user supplied http(s) only
     except HTTPError as exc:
         if exc.code == 416 and done:
             whole = _total_from_content_range((exc.headers or {}).get("Content-Range") if exc.headers is not None else None)

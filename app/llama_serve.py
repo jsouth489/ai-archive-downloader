@@ -48,7 +48,7 @@ def find_free_port(start: int = PORT_START, end: int = PORT_END, host: str = HOS
 
 def default_health(url: str, timeout: float = 2.0) -> bool:
     try:
-        with urlopen(url, timeout=timeout) as response:  # noqa: S310 - loopback only
+        with urlopen(url, timeout=timeout) as response:  # noqa: S310  # nosec B310 - loopback only
             return 200 <= int(getattr(response, "status", 200)) < 500
     except (URLError, OSError, ValueError):
         return False

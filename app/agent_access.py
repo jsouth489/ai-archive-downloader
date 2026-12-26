@@ -23,7 +23,7 @@ MAX_AGENT_ITEMS = 20
 
 
 def local_url(host: str, port: int) -> str:
-    if not host or host in {"0.0.0.0", "::"}:  # noqa: S104 - comparing, not binding
+    if not host or host in {"0.0.0.0", "::"}:  # noqa: S104  # nosec B104
         host = "127.0.0.1"
     if ":" in host and not host.startswith("["):
         host = f"[{host}]"

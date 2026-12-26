@@ -23,7 +23,7 @@ def register(app: FastAPI) -> None:
             else:
                 from urllib.request import Request, urlopen
                 request = Request("https://huggingface.co/api/whoami-v2", headers={"Authorization": f"Bearer {token}", "User-Agent": "offline-ai-archive/1.0"})
-                with urlopen(request, timeout=20) as response:  # noqa: S310
+                with urlopen(request, timeout=20) as response:  # noqa: S310  # nosec B310
                     payload = json.loads(response.read().decode())
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "message": f"Hugging Face did not accept the token ({exc.__class__.__name__})."}

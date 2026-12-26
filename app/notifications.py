@@ -96,7 +96,7 @@ def default_poster(url: str, payload: dict) -> int:
         headers={"Content-Type": "application/json", "User-Agent": "offline-ai-archive/1.0"},
         method="POST",
     )
-    with urlopen(request, timeout=8) as response:  # noqa: S310
+    with urlopen(request, timeout=8) as response:  # noqa: S310  # nosec B310
         return int(getattr(response, "status", 200) or 200)
 
 

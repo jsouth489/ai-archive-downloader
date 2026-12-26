@@ -15,7 +15,7 @@ GH_REPOS = ["ggml-org/llama.cpp", "ollama/ollama", "vllm-project/vllm", "Comfy-O
 
 def default_fetch(url: str):
     request = Request(url, headers={"User-Agent": "offline-ai-archive/1.0", "Accept": "application/vnd.github+json"})  # noqa: S310 - fixed https URLs
-    with urlopen(request, timeout=30) as response:  # noqa: S310
+    with urlopen(request, timeout=30) as response:  # noqa: S310  # nosec B310
         return json.loads(response.read().decode())
 
 

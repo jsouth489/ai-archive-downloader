@@ -170,7 +170,7 @@ def test_catalog_refresh_workflow_opens_a_pull_request_and_never_pushes_main():
 def test_release_installers_do_not_wait_on_the_docker_push():
     text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     publish = text[text.index("\n  publish:"):]
-    assert "needs: [python-package, windows, macos]\n" in publish
+    assert "needs: [python-package, windows, macos, provenance]\n" in publish
     assert "docker" not in publish.split("steps:")[0].split("needs:")[1].splitlines()[0]
     assert "workflow_dispatch:\n    inputs:\n      tag:" in text
     assert "inputs.tag != ''" in publish

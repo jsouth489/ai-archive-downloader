@@ -35,7 +35,7 @@ class TrayApp:
 
     def __init__(self, app, host: str, port: int, server_factory=None):
         self.app = app
-        self.url = f"http://{'127.0.0.1' if host in {'0.0.0.0', '::'} else host}:{port}"  # noqa: S104
+        self.url = f"http://{'127.0.0.1' if host in {'0.0.0.0', '::'} else host}:{port}"  # noqa: S104  # nosec B104
         if server_factory is None:
             import uvicorn
 

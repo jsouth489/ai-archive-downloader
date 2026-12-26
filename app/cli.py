@@ -143,7 +143,7 @@ def run_server(args) -> int:
     from app.main import create_app
 
     app = create_app(AppConfig.from_env())
-    print(f"Offline AI Archive {__version__} at http://{'127.0.0.1' if host in {'0.0.0.0', '::'} else host}:{args.port}")  # noqa: S104
+    print(f"Offline AI Archive {__version__} at http://{'127.0.0.1' if host in {'0.0.0.0', '::'} else host}:{args.port}")  # noqa: S104  # nosec B104
     print(f"Settings and keys: {data_dir}")
     uvicorn.run(app, host=host, port=args.port, log_level="info")
     return 0

@@ -30,7 +30,7 @@ class SourceError(Exception):
 
 def get_json(url: str, headers: dict | None = None, timeout: float = 30.0):
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json", **(headers or {})})  # noqa: S310 - fixed https hosts
-    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - fixed https hosts
+    with urlopen(request, timeout=timeout) as response:  # noqa: S310  # nosec B310 - fixed https hosts
         return json.loads(response.read().decode("utf-8"))
 
 

@@ -60,7 +60,7 @@ USER_AGENT = "offline-ai-archive-catalog-refresh/1.0"
 
 def default_fetch(url: str):
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})  # noqa: S310
-    with urlopen(request, timeout=30) as response:  # noqa: S310
+    with urlopen(request, timeout=30) as response:  # noqa: S310  # nosec B310
         return json.loads(response.read().decode())
 
 
