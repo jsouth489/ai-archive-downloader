@@ -105,7 +105,7 @@ def port_owner(host: str, port: int) -> tuple[str, str]:
 
     The version is empty for 9.0.1 and older, which did not say.
     """
-    target = "127.0.0.1" if host in {"0.0.0.0", "::", ""} else host.strip("[]")  # noqa: S104 - comparing, not binding
+    target = "127.0.0.1" if host in {"0.0.0.0", "::", ""} else host.strip("[]")  # noqa: S104  # nosec B104
     probe = http.client.HTTPConnection(target, port, timeout=1)
     try:
         probe.connect()

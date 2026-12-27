@@ -117,7 +117,7 @@ Install Python 3.11 or newer, then run `start.bat` or `start.ps1` on Windows, or
 
 ### Building the installers
 
-Pushing a tag such as `v9.0.2` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Mac install script, the Docker image and `SHA256SUMS.txt` to the release. Run it by hand from the Actions tab to build without publishing.
+Pushing a tag such as `v9.0.2` runs `.github/workflows/release.yml`, which attaches the wheel and source package, the Windows app folder, installer and portable zip (PyInstaller and Inno Setup, from `packaging/windows/`), the Mac app zip and DMG, the Mac install script, the Docker image, `SHA256SUMS.txt`, and a Cosign bundle for each file. GitHub also stores a build provenance attestation for each artifact. Run it by hand from the Actions tab to build without publishing. How to verify those files is in [docs/VERIFY-RELEASE.md](docs/VERIFY-RELEASE.md).
 
 To build the Windows installer yourself:
 
@@ -130,7 +130,7 @@ iscc /DAppVersion=9.0.2 packaging\windows\installer.iss
 
 To sign the Windows build, add signing secrets and the workflow signs the app and the installer. A `.pfx` uses `WINDOWS_CERT_PFX` (the file, base64 encoded) and `WINDOWS_CERT_PASSWORD`. Azure Artifact Signing (Trusted Signing) uses `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT` and `AZURE_CERT_PROFILE`. Without those secrets the builds are published unsigned. Step by step setup is in [docs/WINDOWS-SIGNING.md](docs/WINDOWS-SIGNING.md). An EV certificate on a hardware token needs a cloud signing service such as Azure Artifact Signing.
 
-Releases carry no Mac app bundle: the install script makes the Applications entry on the Mac itself. Signing a bundle you build yourself is covered in [docs/MACOS-SIGNING.md](docs/MACOS-SIGNING.md).
+To sign and notarize the Mac app and DMG, add `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD` and `MACOS_SIGNING_IDENTITY`, plus either the App Store Connect API key secrets or the Apple ID notarization secrets. Step by step setup is in [docs/MACOS-SIGNING.md](docs/MACOS-SIGNING.md). Without those secrets the Mac zip and DMG are published unsigned. The install script remains the usual way to set up a Mac, and it still makes the Applications entry on that computer.
 
 ## Quick start
 
@@ -393,7 +393,7 @@ python -m pytest
 ruff check .
 ```
 
-GitHub Actions runs lint and tests on Windows, macOS and Ubuntu with Python 3.11 and 3.13, starts the app with `start.sh` and installs the wheel on macOS and Ubuntu, runs the browser tests, and audits the pinned packages. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`. Catalog refresh lives in `tools/refresh_catalog.py` and `.github/workflows/catalog-refresh.yml`. Windows signing setup is in `docs/WINDOWS-SIGNING.md`. macOS signing and notarization setup is in `docs/MACOS-SIGNING.md`.
+GitHub Actions runs lint and tests on Windows, macOS and Ubuntu with Python 3.11 and 3.13, starts the app with `start.sh` and installs the wheel on macOS and Ubuntu, runs the browser tests, audits the pinned packages, runs Bandit and ShellCheck, scans git history with Gitleaks, and runs CodeQL with the security-extended queries. After changing `requirements.txt`, rebuild the lock with `uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt`. Catalog refresh lives in `tools/refresh_catalog.py` and `.github/workflows/catalog-refresh.yml`. Vulnerability reports go through [SECURITY.md](SECURITY.md). Windows signing setup is in `docs/WINDOWS-SIGNING.md`. macOS signing and notarization setup is in `docs/MACOS-SIGNING.md`. Release verification is in `docs/VERIFY-RELEASE.md`.
 
 ## Archive folder layout
 

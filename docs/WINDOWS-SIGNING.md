@@ -1,6 +1,6 @@
 # Windows code signing
 
-Until the Windows build is signed, SmartScreen warns that the publisher is unknown. The release workflow signs the app and the installer when the matching repository secrets are set. Without those secrets the same workflow still publishes unsigned builds.
+Until the Windows build is signed, SmartScreen warns that the publisher is unknown. The release workflow signs the app and the installer when the matching repository secrets are set. Without those secrets the same workflow still publishes unsigned Windows binaries, and still writes checksums, GitHub attestations and Cosign signatures. See [VERIFY-RELEASE.md](VERIFY-RELEASE.md).
 
 Signing never runs on a pull request from a fork, and the certificate or client secret never goes into the repository.
 
@@ -10,6 +10,7 @@ Signing never runs on a pull request from a fork, and the certificate or client 
 | --- | --- | --- |
 | PFX certificate | You already have a code-signing `.pfx` whose private key can sit in GitHub Actions | `WINDOWS_CERT_PFX`, `WINDOWS_CERT_PASSWORD` |
 | Azure Artifact Signing | You want a cloud signing account (the current name for Azure Trusted Signing). This is the usual path for an EV certificate or a hardware-backed key | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_CERT_PROFILE` |
+| SignPath Foundation | Free Authenticode signing for qualifying open source projects | SignPath project secrets, after SignPath approves the project |
 | Unsigned | No secrets yet | none |
 
 If both Azure Artifact Signing secrets and PFX secrets are set, the workflow uses Azure Artifact Signing.
@@ -25,7 +26,7 @@ In the GitHub repository: Settings, Secrets and variables, Actions, New reposito
 3. Save that string as `WINDOWS_CERT_PFX`.
 4. Save the `.pfx` password as `WINDOWS_CERT_PASSWORD`.
 
-The Windows release job writes the `.pfx` to the runner temp folder, signs every `.exe` and `.dll` in the app folder plus the installer, timestamps with RFC 3161, verifies each signature, then deletes the `.pfx`. `packaging/windows/sign.ps1` signs. `packaging/windows/verify.ps1` checks.
+The Windows release job writes the `.pfx` to the runner temp folder, signs every `.exe` and `.dll` in the app folder plus the installer, timestamps with RFC 3161, verifies each signature with `signtool verify /pa`, then deletes the `.pfx`. `packaging/windows/sign.ps1` signs. `packaging/windows/verify.ps1` checks.
 
 ### Azure Artifact Signing (Trusted Signing)
 
@@ -42,6 +43,10 @@ The Windows release job writes the `.pfx` to the runner temp folder, signs every
 
 The workflow calls `azure/artifact-signing-action` only when every Azure secret above is present.
 
+### SignPath Foundation (free OSS option)
+
+[SignPath Foundation](https://signpath.org/) offers free code signing for qualifying open source projects. Apply with this repository, wait for approval, then follow SignPath's GitHub Actions guide for Authenticode. Keep the SignPath API token in repository secrets. Do not commit it. After SignPath is wired, still verify with `signtool verify /pa`. Until then, PFX or Azure Artifact Signing are the paths this workflow already runs.
+
 ## EV certificate on a hardware token
 
 An EV certificate whose private key lives on a USB token cannot be copied into `WINDOWS_CERT_PFX`. Use Azure Artifact Signing, or another cloud signing service that exposes the key to `signtool`, then put that service's credentials in the Azure secrets (or extend `sign.ps1` for that vendor). After the first signed release, SmartScreen reputation still builds over downloads, but the publisher name is present from the first signed build.
@@ -53,6 +58,7 @@ An EV certificate whose private key lives on a USB token cannot be copied into `
 3. Download `OfflineAIArchive-Setup-<version>.exe`.
 4. On Windows: `signtool verify /pa /v OfflineAIArchive-Setup-<version>.exe`. The output should list the publisher and a timestamp.
 5. Install it. SmartScreen should show the publisher name from the certificate.
+6. Also check the keyless signatures in [VERIFY-RELEASE.md](VERIFY-RELEASE.md). Those work even when the Windows build is still unsigned.
 
 ## Local signing
 

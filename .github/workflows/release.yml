@@ -156,11 +156,83 @@ jobs:
           name: windows
           path: dist/installer/*
 
+  macos:
+    runs-on: macos-latest
+    env:
+      HAS_MACOS_CERT: ${{ secrets.MACOS_CERTIFICATE_P12 != '' && secrets.MACOS_CERTIFICATE_PASSWORD != '' && secrets.MACOS_SIGNING_IDENTITY != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build the wheel
+        run: |
+          python -m pip install build
+          python -m build --wheel
+      - name: Read the version
+        id: version
+        run: |
+          v="$(python -c "import app; print(app.__version__)")"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Make the Mac app bundle
+        run: |
+          APP="dist/OfflineAIArchive.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp dist/*.whl "$APP/Contents/Resources/"
+          cp packaging/macos/install-macos.sh "$APP/Contents/Resources/"
+          cp packaging/macos/release-launcher.sh "$APP/Contents/MacOS/launcher"
+          cat > "$APP/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Offline AI Archive</string>
+            <key>CFBundleDisplayName</key><string>Offline AI Archive</string>
+            <key>CFBundleIdentifier</key><string>local.offline-ai-archive</string>
+            <key>CFBundleVersion</key><string>${{ steps.version.outputs.version }}</string>
+            <key>CFBundleShortVersionString</key><string>${{ steps.version.outputs.version }}</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleExecutable</key><string>launcher</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>LSUIElement</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          chmod 755 "$APP/Contents/MacOS/launcher"
+      - name: Sign, notarize, staple, and build the DMG
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: bash packaging/macos/sign-and-notarize.sh dist/OfflineAIArchive.app "dist/OfflineAIArchive-macos-${{ steps.version.outputs.version }}.dmg"
+      - name: Note an unsigned Mac build
+        if: env.HAS_MACOS_CERT != 'true'
+        run: echo "No macOS signing secrets are set, so the app stays unsigned. See docs/MACOS-SIGNING.md."
+      - name: Zip the Mac app
+        run: |
+          ditto -c -k --keepParent dist/OfflineAIArchive.app "dist/OfflineAIArchive-macos-${{ steps.version.outputs.version }}.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: |
+            dist/OfflineAIArchive-macos-*.zip
+            dist/OfflineAIArchive-macos-*.dmg
+
   docker:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -170,6 +242,7 @@ jobs:
       - name: Push to GitHub Container Registry (tags only)
         # A refused push fails this job only. The installers are still attached to the release.
         if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        id: push
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -181,23 +254,68 @@ jobs:
           docker tag ai-archive:build "$image:latest"
           docker push "$image:$version"
           docker push "$image:latest"
+          digest="$(docker buildx imagetools inspect "$image:$version" --format '{{.Manifest.Digest}}')"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Attest the container image
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.push.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Sign the container image with Cosign
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Cosign sign the image digest
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        run: cosign sign --yes "${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}"
+
+  provenance:
+    # Checksums, GitHub attestations and keyless Cosign signatures for every release file.
+    # These steps always run. Paid Windows and macOS certificates are optional.
+    needs: [python-package, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Write checksums
+        run: cd artifacts && sha256sum -- * > SHA256SUMS.txt
+      - name: Attest release artifacts
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: artifacts/*
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign release artifacts with Cosign
+        # packaging/release/cosign-blobs.sh runs cosign sign-blob and writes
+        # <file>.sigstore.json plus <file>.bundle for every release file.
+        run: bash packaging/release/cosign-blobs.sh artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-bundle
+          path: artifacts/*
 
   publish:
-    # Attach the installers and the Python package to the GitHub release for the tag.
+    # Attach the installers, checksums and signatures to the GitHub release for the tag.
     # Runs for a tag push, or a manual run given a tag. The Docker image is not needed here,
     # so a refused registry push never holds back the installers.
     if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
-    needs: [python-package, windows]
+    needs: [python-package, windows, macos, provenance]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
+          name: release-bundle
           path: artifacts
-          merge-multiple: true
-      - name: Write checksums
-        run: cd artifacts && sha256sum * > SHA256SUMS.txt
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

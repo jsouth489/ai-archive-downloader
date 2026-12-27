@@ -35,7 +35,7 @@ def new_api_token() -> str:
 
 def build_allowed_hosts(bind_host: str, extra: tuple[str, ...] | list[str] = ()) -> frozenset[str]:
     hosts = set(LOOPBACK_HOSTS)
-    if bind_host and bind_host not in {"0.0.0.0", "::"}:  # noqa: S104 - comparing, not binding
+    if bind_host and bind_host not in {"0.0.0.0", "::"}:  # noqa: S104  # nosec B104
         hosts.add(bind_host.strip("[]").lower())
     hosts.update(value.strip().strip("[]").lower() for value in extra if value and value.strip())
     env = os.environ.get("AI_ARCHIVE_ALLOWED_HOSTS", "")

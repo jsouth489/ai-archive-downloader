@@ -1,6 +1,7 @@
-# Dependabot keeps the GitHub Actions in .github/workflows current.
-# Python packages are pinned with hashes in requirements.lock, which Dependabot
-# does not read, so the weekly "Dependencies" workflow checks those instead.
+# Dependabot keeps GitHub Actions, Python packages and the Docker base image current.
+# Python packages are also pinned with hashes in requirements.lock. After a pip
+# update lands, rebuild the lock with:
+#   uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.lock requirements.txt
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -13,3 +14,20 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: ci
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      python:
+        patterns: ["*"]
+    commit-message:
+      prefix: deps
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: docker

@@ -156,11 +156,17 @@ def test_release_workflow_signs_only_with_secrets():
     assert "verify.ps1" in text
 
 
-def test_release_ships_the_mac_install_script_and_no_app_bundle():
-    """The bundle only ran pip with the Mac's own Python, which is too old, and showed nothing when it failed."""
+def test_release_ships_the_mac_install_script_and_a_startable_app_bundle():
+    """The release bundle finds Python 3.11 or newer. The Mac's own python3 is too old to start the app."""
     text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    launcher = (ROOT / "packaging" / "macos" / "release-launcher.sh").read_text(encoding="utf-8")
     assert "cp packaging/macos/install-macos.sh dist/" in text
-    assert "\n  macos:" not in text and "OfflineAIArchive-macos" not in text
+    assert "\n  macos:" in text
+    assert "OfflineAIArchive-macos-" in text
+    assert "packaging/macos/release-launcher.sh" in text
+    assert "/usr/bin/python3 -m pip" not in text
+    assert "sys.version_info >= (3, 11)" in launcher
+    assert "offline-ai-archive" in launcher and "tray" in launcher
 
 
 def test_the_windows_app_has_no_console_window_and_a_command_beside_it():
@@ -189,7 +195,7 @@ def test_catalog_refresh_workflow_opens_a_pull_request_and_never_pushes_main():
 def test_release_installers_do_not_wait_on_the_docker_push():
     text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     publish = text[text.index("\n  publish:"):]
-    assert "needs: [python-package, windows]\n" in publish
+    assert "needs: [python-package, windows, macos, provenance]\n" in publish
     assert "docker" not in publish.split("steps:")[0].split("needs:")[1].splitlines()[0]
     assert "workflow_dispatch:\n    inputs:\n      tag:" in text
     assert "inputs.tag != ''" in publish
