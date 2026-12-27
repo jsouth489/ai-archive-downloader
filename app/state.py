@@ -26,6 +26,10 @@ class StateStore:
         # One writer per archive folder; see app/archive_lock.py.
         self.archive_lock = ArchiveLock(kind=lock_kind)
         self._blocked = False
+        # True while the state file is there but could not be read. Nothing is written over it until it is read.
+        self._unread = False
+        # True when no state file was found and none has been written yet, such as an archive share that is not mounted.
+        self._absent = False
         # False until the user picks a folder: state then lives in memory only.
         self.chosen = chosen
         self._last_save = 0.0
@@ -49,6 +53,7 @@ class StateStore:
         path = Path(self._path())
         try:
             loaded = read_json(path)
+            self._absent = loaded is None
             if loaded is None or isinstance(loaded, dict):
                 return loaded
             raise ValueError("the file does not hold a JSON object")
@@ -110,8 +115,14 @@ class StateStore:
 
     @property
     def writable(self) -> bool:
-        """False while another copy of the app or a sync holds this archive."""
-        return not self.chosen or self.archive_lock.held
+        """False while another copy of the app or a sync holds this archive, or its state file cannot be read."""
+        return not self.chosen or (self.archive_lock.held and not self._unread)
+
+    def hold_reason(self) -> str:
+        """Why nothing is written now, as the start of a sentence."""
+        if self._unread and self.archive_lock.held:
+            return "The archive's state file cannot be read right now"
+        return "Another copy of the app holds this archive"
 
     def release_lock(self) -> None:
         with self._lock:
@@ -146,8 +157,36 @@ class StateStore:
                 self.data["queue"].append(item_id)
         self.save()
 
-    def load(self) -> None:
+    READ_RETRY_SECONDS = (0.2, 0.6)
+
+    def _read_state_with_retries(self, waits: tuple[float, ...]) -> dict | None:
+        """A share often answers again within a second, so try a few times before giving up."""
+        for wait in waits:
+            try:
+                return self._read_state()
+            except OSError:
+                time.sleep(wait)
+        return self._read_state()
+
+    def _read_again(self) -> None:
+        """Try the state file again after a failed read. What was changed here meanwhile is kept."""
+        mine = self.data
+        self.load(waits=())
+        if self._unread:
+            self.data = mine
+            return
+        for key, value in mine.get("settings", {}).items():
+            if key in DEFAULT_SETTINGS and value != DEFAULT_SETTINGS[key]:
+                self.data["settings"][key] = value
+        self.data["manual_checks"].update(mine.get("manual_checks") or {})
+        names = {row.get("name") for row in mine.get("presets") or []}
+        self.data["presets"] = [row for row in self.data["presets"] if row.get("name") not in names] + list(mine.get("presets") or [])
+        self._carry_over(mine)
+
+    def load(self, waits: tuple[float, ...] | None = None) -> None:
         with self._lock:
+            self._unread = False
+            self._absent = False
             if not self.chosen:
                 self.data = self._empty()
                 self.warning = None
@@ -155,9 +194,15 @@ class StateStore:
             self.warning = None
             self._take_lock()
             try:
-                loaded = self._read_state()
+                loaded = self._read_state_with_retries(self.READ_RETRY_SECONDS if waits is None else waits)
             except OSError as exc:
-                self.warning = f"Could not read archive state: {exc}"
+                # The saved queue is probably fine and only out of reach, so it must not be replaced.
+                self._unread = True
+                held = f"{self.warning} " if self.warning else ""
+                self.warning = (
+                    f"{held}Could not read archive state: {exc}. Nothing downloads and nothing is saved until it can be read. "
+                    "The app keeps trying, and the saved queue is untouched."
+                )
                 self.data = self._empty()
                 return
             if not loaded:
@@ -210,6 +255,10 @@ class StateStore:
                 self.warning = self.archive_lock.message()
                 return
             self._blocked = False
+            if self._unread or (self._absent and os.path.exists(self._path())):
+                # The file was out of reach before. Read it first, so the saved queue is never replaced by an empty one.
+                self._read_again()
+                return
             if was_blocked:
                 # The other copy stopped. Its writes are on disk, so read them before writing ours.
                 self.load()
@@ -220,6 +269,7 @@ class StateStore:
 
                 self._rotate_backup(Path(path))
                 atomic_write_json(Path(path), self.data)
+                self._absent = False
                 if self.warning and self.warning.startswith("Could not write archive state"):
                     self.warning = None
             except OSError as exc:

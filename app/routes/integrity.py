@@ -185,7 +185,7 @@ def register(app: FastAPI) -> None:
         if not isinstance(paths, list) or not paths or len(paths) > 10000 or not all(isinstance(p, str) for p in paths):
             raise HTTPException(400, "List the files to delete.")
         if not app.state.state.writable:
-            raise HTTPException(409, "Another copy of the app holds this archive, so nothing was deleted.")
+            raise HTTPException(409, f"{app.state.state.hold_reason()}, so nothing was deleted.")
         item = _require_item(app, item_id)
         if item.get("method") == "git":
             raise HTTPException(400, "Git repos track their own files. Run git pull in the folder instead.")

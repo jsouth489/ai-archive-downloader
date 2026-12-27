@@ -16,7 +16,7 @@ from app.queue_manager import QueueError
 
 class RefreshIn(BaseModel):
     download: bool = True
-    confirm_space: bool = True
+    confirm_space: bool = False
 
 
 def register(app: FastAPI) -> None:
@@ -59,7 +59,7 @@ def register(app: FastAPI) -> None:
         if not app.state.state.chosen:
             raise HTTPException(409, "Choose an archive folder first.")
         if not app.state.state.writable:
-            raise HTTPException(409, "Another copy of the app holds this archive, so nothing was written.")
+            raise HTTPException(409, f"{app.state.state.hold_reason()}, so nothing was written.")
         items = app.state.catalog.all_items(app.state.custom.items())
         records = app.state.state.snapshot()["items"]
         try:

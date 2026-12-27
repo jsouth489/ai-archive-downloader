@@ -1977,8 +1977,8 @@ document.getElementById("offline-smoke").addEventListener("click", async () => {
   box.textContent = "Running the offline checks...";
   try {
     const result = await api("/api/manifest/smoke", { method: "POST" });
-    const lines = result.checks.map((check) => (check.ok ? "PASS " : "FAIL ") + check.name + " (" + check.checked + " checked)" + (check.problems.length ? ": " + check.problems.slice(0, 5).join("; ") : ""));
-    lines.push(result.ok ? "The archive is consistent. Same check from a terminal: python -m app smoke --archive <folder> --offline" : "Fix the failures above before you disconnect the network.");
+    const lines = result.checks.map((check) => check.state.toUpperCase() + " " + check.name + " (" + check.checked + " checked)" + (check.detail ? " " + check.detail : "") + (check.problems.length ? ": " + check.problems.slice(0, 5).join("; ") : ""));
+    lines.push(result.message, "Same check from a terminal: offline-ai-archive smoke --archive <folder> --offline");
     box.textContent = lines.join("\n");
   } catch (err) {
     box.textContent = err.message;
@@ -2366,22 +2366,28 @@ async function pollRefresh() {
   if (job.status === "running") line.push("Checking archived repos: " + (job.checked || 0) + " of " + (job.total || 0) + (job.current ? " (" + job.current + ")" : ""));
   else if (job.message) line.push(job.message);
   if (auto.enabled) line.push("Daily refresh at " + auto.time + (auto.last_success_at ? ", last ran " + auto.last_success_at : "") + ".");
+  if (auto.enabled && auto.last_error && auto.retry_at) line.push("The last daily refresh failed: " + auto.last_error + " Next try at " + auto.retry_at + ".");
+  document.getElementById("refresh-anyway").hidden = job.status === "running" || !(job.held_for_space || []).length;
   setText("refresh-status", line.join(" "));
   if (job.status === "running") setTimeout(() => pollRefresh().catch(() => {}), 1000);
   return job;
 }
 
-document.getElementById("refresh-archive").addEventListener("click", async () => {
+async function startRefresh(confirmSpace) {
   setText("refresh-status", "Checking every archived repo for newer files...");
+  document.getElementById("refresh-anyway").hidden = true;
   try {
-    await api("/api/refresh", jsonOptions({ download: true, confirm_space: true }));
+    await api("/api/refresh", jsonOptions({ download: true, confirm_space: confirmSpace }));
     await pollRefresh();
     flash("Update started. Newer files download through the queue, with the usual resume and checks.");
   } catch (err) {
     setText("refresh-status", err.message);
     flash(err.message);
   }
-});
+}
+
+document.getElementById("refresh-archive").addEventListener("click", () => startRefresh(false));
+document.getElementById("refresh-anyway").addEventListener("click", () => startRefresh(true));
 document.getElementById("updates-close").addEventListener("click", () => { document.getElementById("updates-drawer").hidden = true; });
 document.getElementById("updates-apply").addEventListener("click", async () => {
   const result = await api("/api/updates/apply", jsonOptions({ items: state.pendingUpdates || [] }));
@@ -2728,6 +2734,7 @@ async function boot() {
     await refreshSoon();
     startShell();
     schedulePoll();
+    pollRefresh().catch(() => {});
   } catch (err) {
     flash(err.message);
   }

@@ -4,6 +4,7 @@
     offline-ai-archive --no-browser    start without opening a browser
     offline-ai-archive mcp             run the MCP server on stdin and stdout
     offline-ai-archive verify PATH     check an archive's manifest offline
+    offline-ai-archive update          check every archived repo, download newer files, then exit
     offline-ai-archive sync            download everything queued, then exit (no browser, no listener)
     offline-ai-archive tray            start with a tray icon (needs pystray and Pillow; otherwise the same as no command)
     offline-ai-archive --version
@@ -18,6 +19,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from app import __version__
@@ -64,11 +66,20 @@ def build_parser() -> argparse.ArgumentParser:
     licenses.add_argument("--scope", choices=("archive", "all"), default="archive", help="Archive items or the whole catalog")
     licenses.add_argument("--json", action="store_true", help="Print JSON instead of Markdown")
     licenses.add_argument("--out", help="Write the summary to this file instead of stdout")
-    update = sub.add_parser("update", help="Check every archived repo and download newer files, then exit")
+    update = sub.add_parser(
+        "update",
+        help="Check every archived repo and download newer files, then exit",
+        description="Check every archived repo, queue the files that changed, run the queue until it is empty, then exit. "
+        "Anything already waiting in the queue downloads too. Exit codes: 0 done, 1 a repo could not be checked or a download failed, "
+        "2 no archive folder, 3 stopped early or held back for space, 4 another copy of the app holds the archive.",
+    )
     update.add_argument("--archive", help="The archive folder (a UNC path is fine). Defaults to the folder chosen in the app.")
     update.add_argument("--check-only", action="store_true", help="Report newer revisions without downloading")
+    update.add_argument("--ignore-space", action="store_true", help="Queue updates even when they may not fit on the drive")
+    update.add_argument("--max-hours", type=float, help="Stop after this many hours. Anything unfinished stays queued.")
     update.add_argument("--json", action="store_true", help="Print the full result as JSON")
-    sub.add_parser("tray", help="Start the app with a tray icon: Open, Pause queue, Quit")
+    tray = sub.add_parser("tray", help="Start the app with a tray icon: Open, Pause queue, Quit")
+    tray.add_argument("--check", action="store_true", help="Only say whether the tray icon packages are installed")
     from app.sync import SCHEDULE_HELP
 
     sync = sub.add_parser(
@@ -123,8 +134,37 @@ def network_warning(host: str, data_dir: Path, allow_network: bool = True) -> st
     )
 
 
+def already_running(host: str, port: int, open_browser: bool) -> bool:
+    """True when this same version already runs here, after showing it. A clash with anything else is an error."""
+    from app.agent_access import local_url
+    from app.desktop import port_owner
+
+    owner, version = port_owner(host, port)
+    if owner == "free":
+        return False
+    url = local_url(host, port)
+    if owner == "other":
+        raise CliError(
+            f"Something else on this computer already uses port {port}, so Offline AI Archive did not start. "
+            f"Close that program, or pick another port: offline-ai-archive --port {port + 1}"
+        )
+    if version != __version__:
+        raise CliError(
+            f"Another version of Offline AI Archive ({version or '9.0.1 or older'}) is still running at {url}, so version {__version__} did not start. "
+            "Quit the running one first (Quit on its tray or menu bar icon, or close its window), then start the app again."
+        )
+    print(f"Offline AI Archive {version} is already running at {url}")
+    if open_browser:
+        import webbrowser
+
+        webbrowser.open(url)
+    return True
+
+
 def run_server(args) -> int:
     host = check_host(args.host, args.allow_network)
+    if already_running(host, args.port, not args.no_browser):
+        return 0
     data_dir = _data_dir(args.data_dir)
     allow_network = bool(args.allow_network or os.environ.get("AI_ARCHIVE_ALLOW_NETWORK") == "1")
     if allow_network:
@@ -276,60 +316,84 @@ def run_drill_command(args) -> int:
     return 0 if result["ok"] else 1
 
 
-def run_update_command(args) -> int:
-    data_dir = _data_dir(args.data_dir)
-    os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
-    os.environ["AI_ARCHIVE_NO_DEFAULT_APP"] = "1"
-    os.environ["AI_ARCHIVE_AUTOSTART"] = "0"
-    if args.archive:
-        os.environ["AI_ARCHIVE_BASE"] = args.archive
-    from app.config import AppConfig
-    from app.main import create_app
-
-    config = AppConfig.from_env()
-    if not config.base_dir_chosen:
-        print("No archive folder is set. Pass --archive or choose a folder in the app first.", file=sys.stderr)
-        return 2
-    app = create_app(config)
-    try:
-        result = app.state.repo_refresh.run_now(download=not args.check_only, confirm_space=True)
-    finally:
-        app.state.queue.shutdown()
-        app.state.llama_serve.shutdown()
-    print(json.dumps(result, indent=2) if args.json else (result.get("message") or result.get("status")))
-    return 0 if result.get("status") in {"done", "done_with_errors"} else 1
-
-
-def run_sync_command(args) -> int:
-    data_dir = _data_dir(args.data_dir)
-    os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
-    os.environ["AI_ARCHIVE_NO_DEFAULT_APP"] = "1"
-    os.environ["AI_ARCHIVE_AUTOSTART"] = "0"
-    if args.archive:
-        os.environ["AI_ARCHIVE_BASE"] = args.archive
-    from app.config import AppConfig
-
-    config = AppConfig.from_env()
-    if not config.base_dir_chosen:
-        print("No archive folder is set. Pass --archive or choose a folder in the app first.", file=sys.stderr)
-        return 2
-    if not Path(config.base_dir).is_dir():
-        print(f"The archive folder is not reachable: {config.base_dir}", file=sys.stderr)
-        return 2
-    return sync_with_config(config, args)
-
-
-def sync_with_config(config, args) -> int:
+def _archive_config(args):
+    """The config for a command that works on the archive and then exits, or None after saying why not."""
     import dataclasses
 
+    data_dir = _data_dir(args.data_dir)
+    os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
+    os.environ["AI_ARCHIVE_NO_DEFAULT_APP"] = "1"
+    os.environ["AI_ARCHIVE_AUTOSTART"] = "0"
+    if args.archive:
+        os.environ["AI_ARCHIVE_BASE"] = args.archive
+    from app.config import AppConfig
+
+    config = AppConfig.from_env()
+    if not config.base_dir_chosen:
+        print("No archive folder is set. Pass --archive or choose a folder in the app first.", file=sys.stderr)
+        return None
+    if not Path(config.base_dir).is_dir():
+        print(f"The archive folder is not reachable: {config.base_dir}", file=sys.stderr)
+        return None
+    return dataclasses.replace(config, lock_kind="sync")
+
+
+def run_update_command(args) -> int:
+    config = _archive_config(args)
+    return 2 if config is None else update_with_config(config, args)
+
+
+def update_with_config(config, args, sleep=time.sleep) -> int:
     from app.main import create_app
     from app.sync import run_sync
 
-    config = dataclasses.replace(config, lock_kind="sync")
+    app = create_app(config)
+    try:
+        if not app.state.state.writable:
+            print(app.state.state.warning or app.state.state.archive_lock.message(), file=sys.stderr)
+            return 4
+        result = app.state.repo_refresh.run_now(download=not args.check_only, confirm_space=args.ignore_space)
+        code, report = 0, None
+        if not args.check_only and result.get("status") in {"done", "done_with_errors"}:
+            if not args.json:
+                print(result.get("message") or "", flush=True)
+            max_seconds = args.max_hours * 3600 if args.max_hours else None
+            code, report = run_sync(app, max_seconds=max_seconds, sleep=sleep)
+    finally:
+        app.state.queue.shutdown()
+        app.state.llama_serve.shutdown()
+    held = result.get("held_for_space") or []
+    if args.json:
+        print(json.dumps({**result, "sync": report}, indent=2))
+    elif report is None:
+        print(result.get("message") or result.get("status"))
+    else:
+        print(f"Downloaded {len(report['completed'])} item(s). {len(report['failed'])} failed.")
+    for row in result.get("errors") or []:
+        print(f"Could not check {row['path']}: {row['message']}", file=sys.stderr)
+    if held:
+        print(f"Held back for space: {', '.join(held)}. Free some space, or run it again with --ignore-space.", file=sys.stderr)
+    if report and report["stopped"]:
+        print(report["stopped"], file=sys.stderr)
+    if result.get("status") not in {"done", "done_with_errors"} or result.get("failed") or code == 1:
+        return 1
+    return 3 if held or code == 3 else 0
+
+
+def run_sync_command(args) -> int:
+    config = _archive_config(args)
+    return 2 if config is None else sync_with_config(config, args)
+
+
+def sync_with_config(config, args) -> int:
+    from app.main import create_app
+    from app.sync import run_sync
+
     app = create_app(config)
     if not args.no_download and not app.state.state.writable:
+        reason = app.state.state.warning or app.state.state.archive_lock.message()
         app.state.queue.shutdown()
-        print(app.state.state.archive_lock.message(), file=sys.stderr)
+        print(reason, file=sys.stderr)
         return 4
     max_seconds = args.max_hours * 3600 if args.max_hours else None
     try:
@@ -368,6 +432,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_server(args)
     except CliError as exc:
         print(str(exc), file=sys.stderr)
+        if args.command == "tray":  # started from an icon, so there may be no terminal to read
+            from app.desktop import alert
+
+            alert(str(exc))
         return 2
 
 

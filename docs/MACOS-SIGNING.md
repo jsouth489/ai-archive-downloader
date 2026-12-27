@@ -1,8 +1,8 @@
 # macOS signing and notarization
 
-Until the Mac app is signed and notarized, Gatekeeper warns that the developer cannot be verified. The release workflow signs, notarizes and staples when the matching repository secrets are set. Without those secrets the same workflow still publishes an unsigned app zip.
+Releases do not carry a Mac app bundle yet. On a Mac, `install-macos.sh` installs the app and makes its entry in `~/Applications` on that computer, so there is nothing to sign and Gatekeeper does not get in the way. This page is for signing an app bundle you build yourself, and for a signed Mac app in a later release.
 
-Signing never runs on a pull request from a fork, and the certificate or Apple password never goes into the repository.
+The certificate or Apple password never goes into the repository.
 
 ## What you need from Apple
 
@@ -10,9 +10,9 @@ Signing never runs on a pull request from a fork, and the certificate or Apple p
 2. A Developer ID Application certificate, exported as a `.p12` that includes the private key.
 3. Either an App Store Connect API key, or an Apple ID with an app-specific password.
 
-## Add the secrets
+## The values the script reads
 
-In the GitHub repository: Settings, Secrets and variables, Actions, New repository secret.
+`packaging/macos/sign-and-notarize.sh` reads these as environment variables. No workflow uses them yet.
 
 ### Certificate
 
@@ -36,15 +36,7 @@ In the GitHub repository: Settings, Secrets and variables, Actions, New reposito
 
 If both the API key secrets and the Apple ID secrets are set, the script uses the API key.
 
-## Confirm a release is signed
-
-1. Push a version tag such as `v9.1.0`, or run the Release workflow by hand.
-2. Open the macOS job log. You should see either the sign and notarize steps, or a note that the app stays unsigned.
-3. Download `OfflineAIArchive-macos-<version>.zip` and unpack it.
-4. On a Mac: `codesign --verify --deep --strict --verbose=2 OfflineAIArchive.app` and `spctl --assess --type execute -vv OfflineAIArchive.app`.
-5. `stapler validate OfflineAIArchive.app` should succeed after notarization.
-
-## Local signing
+## Sign
 
 From a Mac with Xcode command line tools:
 
@@ -59,3 +51,8 @@ bash packaging/macos/sign-and-notarize.sh dist/OfflineAIArchive.app
 ```
 
 Leave those variables unset to keep a local build unsigned.
+
+## Confirm the app is signed
+
+1. `codesign --verify --deep --strict --verbose=2 OfflineAIArchive.app` and `spctl --assess --type execute -vv OfflineAIArchive.app`.
+2. `stapler validate OfflineAIArchive.app` should succeed after notarization.

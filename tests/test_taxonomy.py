@@ -1,4 +1,5 @@
 import json
+import re
 
 from app.catalog import filter_items
 from app.categories import (
@@ -223,6 +224,13 @@ def _items():
     return _catalog()["items"]
 
 
+def _reviewed_name(name):
+    """The weekly refresh moves release versions, so look names up as they were reviewed."""
+    for project, version in (("llama.cpp", "b13171"), ("Ollama", "v0.40.22"), ("ComfyUI", "v0.48.0")):
+        name = re.sub(rf"^{re.escape(project)} [bv]\d[\w.]* ", f"{project} {version} ", name)
+    return name
+
+
 def test_every_catalog_item_has_the_reviewed_mapping():
     items = _items()
     assert len(items) == 289
@@ -231,7 +239,7 @@ def test_every_catalog_item_has_the_reviewed_mapping():
         if item["suite"] == 12:
             assert "cyber-security" in item["tags"], item["name"]
         elif item["suite"] != 11:
-            assert EXPECTED[item["name"]] == (item["maker"], item["model_family"], item["section"], item["category"])
+            assert EXPECTED[_reviewed_name(item["name"])] == (item["maker"], item["model_family"], item["section"], item["category"])
         else:
             assert "uncensored" in item["tags"], item["name"]
         fresh = assign_taxonomy(item)
@@ -324,8 +332,8 @@ def test_hyphen_and_version_spellings_do_not_fall_through():
 
 def test_static_assets_are_cache_busted_at_v7():
     html = INDEX.read_text(encoding="utf-8")
-    assert 'styles.css?v=15' in html
-    assert 'app.js?v=15' in html
+    assert 'styles.css?v=16' in html
+    assert 'app.js?v=16' in html
     assert "\u2014" not in html
     assert "\u2013" not in html
 

@@ -53,6 +53,9 @@ LICENSE_LABELS = {
     "gemma": "Gemma",
     "qwen": "Qwen",
 }
+RELEASE_ASSET = re.compile(r"^https://github\.com/([^/\s]+/[^/\s]+)/releases/download/([^/\s]+)/([^/\s?#]+)$")
+RELEASE_TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,60}")
+RELEASE_NOTE = re.compile(r"\s*Latest upstream release \S+\.(?=\s|$)")
 MAX_NEW_ITEMS = 20
 HF_LIST_LIMIT = 8
 USER_AGENT = "offline-ai-archive-catalog-refresh/1.0"
@@ -396,41 +399,64 @@ def refresh_existing_hf(item: dict, model: dict) -> list[str]:
     return changes
 
 
-def github_release_update(item: dict, repo: str, release: dict) -> list[str]:
+def release_repo(item: dict) -> str:
+    """The GitHub owner/repo a row comes from, or an empty string for every other row."""
+    if item.get("method") == "git" and item.get("kind") == "gh":
+        return str(item.get("src") or "")
+    if item.get("method") == "http":
+        match = RELEASE_ASSET.match(str(item.get("download_url") or ""))
+        return match.group(1) if match else ""
+    return ""
+
+
+def retag(text: str, old: str, new: str) -> str:
+    """Swap one release tag, or its bare version, for another as a whole word."""
+    for before, after in {old: new, old.removeprefix("v"): new.removeprefix("v")}.items():
+        text = re.sub(rf"(?<![A-Za-z0-9.]){re.escape(before)}(?![A-Za-z0-9]|\.\d)", lambda _match, value=after: value, text)
+    return text
+
+
+def github_release_update(item: dict, release: dict) -> tuple[list[str], str]:
+    """Move one row to a newer release. Returns the changes, or why the row was left alone.
+
+    A release file moves only when the new release lists the same file under the new tag.
+    The saved path (relpath) stays as it is, because archives that already hold the file
+    look for it there.
+    """
     tag = str(release.get("tag_name") or "")
-    if not tag:
-        return []
-    changes = []
-    blob = " ".join([str(item.get("name") or ""), str(item.get("note") or ""), str(item.get("src") or ""), str(item.get("download_url") or "")])
-    if tag in blob or tag.lstrip("v") in blob:
-        return []
-    assets = release.get("assets") if isinstance(release.get("assets"), list) else []
-    if item.get("method") == "http" and item.get("download_url"):
-        current = str(item["download_url"])
-        for asset in assets:
-            url = str((asset or {}).get("browser_download_url") or "")
-            if not url:
-                continue
-            current_name = current.rsplit("/", 1)[-1]
-            asset_name = url.rsplit("/", 1)[-1]
-            stem = re.sub(r"b?\d[\w.-]*", "", current_name)
-            asset_stem = re.sub(r"b?\d[\w.-]*", "", asset_name)
-            if stem and stem == asset_stem:
-                changes.append(f"{item['id']}: download_url -> {url}")
-                item["download_url"] = url
-                break
-        tag_in_url = re.search(r"/download/([^/]+)/", current)
-        if tag_in_url and tag_in_url.group(1) != tag and f"/download/{tag}/" not in str(item.get("download_url")):
-            new_url = current.replace(f"/download/{tag_in_url.group(1)}/", f"/download/{tag}/")
-            if new_url != item.get("download_url"):
-                changes.append(f"{item['id']}: release tag {tag_in_url.group(1)} -> {tag}")
-                item["download_url"] = new_url
-    note = str(item.get("note") or "")
-    marker = f"Latest upstream release {tag}."
-    if marker not in note and (repo.split("/")[-1].lower() in blob.lower() or repo.lower() in blob.lower()):
-        item["note"] = (note + " " + marker).strip()
-        changes.append(f"{item['id']}: noted release {tag}")
-    return changes
+    if not RELEASE_TAG.fullmatch(tag):
+        return [], ""
+    if item.get("method") == "git":
+        note = RELEASE_NOTE.sub("", str(item.get("note") or "")).strip()
+        note = f"{note} Latest upstream release {tag}.".strip()
+        if note == item.get("note"):
+            return [], ""
+        item["note"] = note
+        return [f"{item['id']}: noted release {tag}"], ""
+    current = str(item.get("download_url") or "")
+    match = RELEASE_ASSET.match(current)
+    if not match:
+        return [], ""
+    repo, old_tag, old_file = match.groups()
+    if old_tag == tag:
+        return [], ""
+    wanted = retag(old_file, old_tag, tag)
+    new_url = f"https://github.com/{repo}/releases/download/{tag}/{wanted}"
+    assets = [row for row in release.get("assets") or [] if isinstance(row, dict)]
+    asset = next((row for row in assets if str(row.get("browser_download_url") or "").lower() == new_url.lower()), None)
+    if asset is None:
+        return [], f"{item['id']}: release {tag} has no file named {wanted}, kept {old_tag}"
+    item["download_url"] = new_url
+    item["src"] = str(item.get("src") or "").replace(f"/releases/tag/{old_tag}", f"/releases/tag/{tag}")
+    for field in ("name", "catalog_key"):
+        item[field] = retag(str(item.get(field) or ""), old_tag, tag)
+    if item.get("source_command"):
+        item["source_command"] = str(item["source_command"]).replace(current, new_url)
+    size = int(asset.get("size") or 0)
+    if size > 0:
+        item["gb"] = round(size / 1_000_000_000, 3)
+        item["size_bytes_est"] = size
+    return [f"{item['id']}: release {old_tag} -> {tag} ({wanted})"], ""
 
 
 def collect_and_apply(catalog: dict, fetch, *, add_new: bool = True) -> dict:
@@ -507,14 +533,13 @@ def collect_and_apply(catalog: dict, fetch, *, add_new: bool = True) -> dict:
         tag = str(release.get("tag_name") or "")
         matched = False
         for item in catalog.get("items") or []:
-            blob = " ".join([str(item.get("name") or ""), str(item.get("src") or ""), str(item.get("maker") or "")]).lower()
-            needle = repo.split("/")[-1].lower().replace(".cpp", "")
-            if needle not in blob and repo.lower() not in blob:
+            if release_repo(item).lower() != repo.lower():
                 continue
             matched = True
-            changes = github_release_update(item, repo, release)
-            if changes:
-                report["updated_items"].extend(changes)
+            changes, skipped = github_release_update(item, release)
+            report["updated_items"].extend(changes)
+            if skipped:
+                report["skipped"].append(skipped)
         if tag and not matched:
             report["skipped"].append(f"{repo} {tag}: no catalog row matched this runtime")
 
@@ -584,7 +609,7 @@ def main(argv: list[str] | None = None) -> int:
         for problem in report.get("problems") or []:
             print(f"  {problem}", file=sys.stderr)
         return 1
-    print(json.dumps({key: report[key] for key in ("ok", "changed", "version", "item_count", "new_items", "updated_items", "errors") if key in report}, indent=2))
+    print(json.dumps({key: report[key] for key in ("ok", "changed", "version", "item_count", "new_items", "updated_items", "skipped", "errors") if key in report}, indent=2))
     if args.write and report.get("changed"):
         write_catalog(path, updated)
         print(f"Wrote {path} version {updated.get('version')}.")

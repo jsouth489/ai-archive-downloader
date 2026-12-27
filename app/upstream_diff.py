@@ -25,6 +25,10 @@ class DiffError(Exception):
     pass
 
 
+class NotComparable(DiffError):
+    """The item has no upstream this app can compare. Any other DiffError is a lookup that failed."""
+
+
 def _listing(item: dict, revision: str, fetch, token: str | None) -> dict[str, dict]:
     probe = {**item, "pinned_revision": revision, "resolved_revision": revision}
     return {row["path"]: row for row in _hf_files(probe, fetch, token)}
@@ -46,7 +50,7 @@ def diff_item(item: dict, record: dict | None, base_dir: str, fetch, token: str 
         return _diff_docker(item, record, base_dir, fetch)
     src = str(item.get("src") or "")
     if method not in {"hf_snapshot", "hf_files"} or "/" not in src or src.startswith("http"):
-        raise DiffError("Only Hugging Face, git, GitHub release and Docker items can be compared with upstream.")
+        raise NotComparable("Only Hugging Face, git, GitHub release and Docker items can be compared with upstream.")
     baseline = baseline_revision(item, record)
     head = upstream_head(item, fetch, token)
     if head.get("error") or not head.get("sha"):
@@ -121,7 +125,7 @@ def _dest(base_dir: str, item: dict) -> Path:
 def _diff_git(item: dict, record: dict | None, base_dir: str, fetch) -> dict:
     src = str(item.get("src") or "")
     if "/" not in src or src.startswith("http"):
-        raise DiffError("Only GitHub repos can be compared commit by commit.")
+        raise NotComparable("Only GitHub repos can be compared commit by commit.")
     baseline = baseline_revision(item, record)
     head = upstream_head(item, fetch)
     if head.get("error") or not head.get("sha"):
@@ -173,7 +177,7 @@ def _diff_release(item: dict, record: dict | None, base_dir: str, fetch) -> dict
     url = str(record.get("upstream_url") or item.get("download_url") or item.get("src") or "")
     parts = release_parts(url)
     if parts is None:
-        raise DiffError("Only GitHub release files can be compared with upstream.")
+        raise NotComparable("Only GitHub release files can be compared with upstream.")
     repo, tag, name = parts
     info = _call(fetch, f"https://api.github.com/repos/{repo}/releases/latest", None)
     if not isinstance(info, dict) or not info.get("tag_name"):
@@ -204,7 +208,7 @@ def _diff_release(item: dict, record: dict | None, base_dir: str, fetch) -> dict
 def _diff_docker(item: dict, record: dict | None, base_dir: str, fetch) -> dict:
     image = str(item.get("docker_image") or "")
     if not image:
-        raise DiffError("No Docker image on this item.")
+        raise NotComparable("No Docker image on this item.")
     baseline = baseline_revision(item, record)
     head = upstream_head(item, fetch)
     if head.get("error") or not head.get("sha"):

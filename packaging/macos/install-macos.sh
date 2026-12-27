@@ -7,7 +7,7 @@
 #
 # Usage:
 #   bash install-macos.sh                    use the .whl from the release beside this script or in Downloads
-#   bash install-macos.sh --wheel FILE.whl   use this wheel
+#   bash install-macos.sh --wheel FILE.whl   use this wheel (a .whl.zip from a browser is fine too)
 #   bash packaging/macos/install-macos.sh    from a source folder, installs that folder
 # Options: --yes (no questions), --no-open (do not open the app at the end),
 #          --no-app (skip the Applications entry), --uninstall, --help
@@ -89,6 +89,17 @@ pipx_bin_dir() {
   printf '%s\n' "$dir"
 }
 
+# Browsers rename downloads: "name.whl.zip", "name (1).whl", "name-1.whl". pipx only takes the real
+# name, so hand it a copy under that name. Prints the path to install from.
+wheel_with_real_name() {
+  local file="$1" base="" real=""
+  base="$(basename "$file")"
+  real="$(printf '%s\n' "$base" | sed -n 's/^\(offline_ai_archive-[0-9][0-9A-Za-z.]*-py3-none-any\)[^/]*\.whl\(\.zip\)\{0,1\}$/\1.whl/p')"
+  if [ -z "$real" ] || [ "$real" = "$base" ]; then printf '%s\n' "$file"; return; fi
+  cp "$file" "$WORK_DIR/$real"
+  printf '%s\n' "$WORK_DIR/$real"
+}
+
 # ---------- uninstall ----------
 if [ "$UNINSTALL" = "1" ]; then
   if BREW="$(find_brew)"; then eval "$("$BREW" shellenv)"; fi
@@ -106,6 +117,8 @@ fi
 
 # ---------- pick what to install ----------
 SOURCE=""
+WORK_DIR="$(mktemp -d)"
+trap 'rm -rf "${WORK_DIR:?}"' EXIT
 if [ -n "$WHEEL" ]; then
   [ -f "$WHEEL" ] || fail "No wheel at $WHEEL"
   SOURCE="$(cd "$(dirname "$WHEEL")" && pwd)/$(basename "$WHEEL")"
@@ -114,7 +127,7 @@ elif [ -f "$SCRIPT_DIR/../../pyproject.toml" ] && grep -q "^name = \"$PACKAGE\""
 else
   for folder in "$SCRIPT_DIR" "$HOME/Downloads"; do
     # The newest wheel in the folder, so a fresh download wins over an old one.
-    found="$(ls -t "$folder"/offline_ai_archive-*.whl 2>/dev/null | head -n 1 || true)"
+    found="$(ls -t "$folder"/offline_ai_archive-*.whl "$folder"/offline_ai_archive-*.whl.zip 2>/dev/null | head -n 1 || true)"
     if [ -n "$found" ]; then SOURCE="$found"; break; fi
   done
 fi
@@ -124,6 +137,7 @@ fi
 
 say "Installing $APP_NAME on this Mac"
 note "From: $SOURCE"
+if [ -f "$SOURCE" ]; then SOURCE="$(wheel_with_real_name "$SOURCE")"; fi
 
 # ---------- Homebrew ----------
 if ! BREW="$(find_brew)"; then
@@ -199,12 +213,6 @@ PLIST
     printf 'BREW_PREFIX=%q\n' "$BREW_PREFIX"
     printf 'LOG_FILE=%q\n' "$LOG_FILE"
     cat <<'LAUNCHER'
-PORT="${AI_ARCHIVE_PORT:-8765}"
-# Already running: just show it.
-if /usr/bin/curl -fsS -m 2 "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
-  /usr/bin/open "http://127.0.0.1:$PORT/"
-  exit 0
-fi
 # Apps opened from Finder get a short PATH, so add Homebrew's tools (git, git-lfs, aria2, par2).
 export PATH="$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$PATH"
 # Older macOS passes a -psn_ process id; drop it and keep any real options.
@@ -213,7 +221,8 @@ for arg in "$@"; do
   case "$arg" in -psn_*) ;; *) args+=("$arg") ;; esac
 done
 mkdir -p "$(dirname "$LOG_FILE")"
-# The menu bar icon has Open, Pause queue and Quit.
+# The menu bar icon has Open, Pause queue and Quit. When this version already runs, the app opens it
+# in the browser instead; an older copy or another program on the port gets a message on screen.
 exec "$APP_BIN" ${args[@]+"${args[@]}"} tray >>"$LOG_FILE" 2>&1
 LAUNCHER
   } > "$APP_DIR/Contents/MacOS/launcher"

@@ -23,10 +23,11 @@ INTERFACE_NAMES = {
     "LM Studio installers (Windows, Linux, macOS)",
     "Open WebUI source",
     "Open WebUI Docker image",
-    "ComfyUI v0.48.0 portable (NVIDIA)",
-    "ComfyUI v0.48.0 portable (NVIDIA cu126)",
     "Kiwix Desktop source",
 }
+
+# The catalog refresh moves the version in these names.
+COMFYUI_PORTABLE = re.compile(r"ComfyUI v[\w.]+ portable ")
 
 
 def assign_category(item: dict) -> str:
@@ -36,7 +37,7 @@ def assign_category(item: dict) -> str:
         return chosen if chosen in CATEGORY_IDS else "custom"
     name = item.get("name") or ""
     lower = name.lower()
-    if name in INTERFACE_NAMES:
+    if name in INTERFACE_NAMES or COMFYUI_PORTABLE.match(name):
         return "interface_ui"
     if "text encoder" in lower or (re.search(r"\bvae\b", lower) and "bundle" not in lower):
         return "encoders_vaes"
