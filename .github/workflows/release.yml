@@ -55,18 +55,27 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Install the app's locked packages and PyInstaller
+      - name: Install the app's locked packages, the tray icon packages and PyInstaller
         run: |
           python -m pip install --require-hashes -r requirements.lock
-          python -m pip install pyinstaller
+          python -m pip install pyinstaller "pystray>=0.19,<1" "Pillow>=10,<13"
       - name: Build the app folder
         run: python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
       - name: Smoke test the build
         shell: pwsh
         run: |
-          $out = & dist\OfflineAIArchive\OfflineAIArchive.exe --version
+          # The command: prints in the terminal, and has what the tray icon needs.
+          $out = & dist\OfflineAIArchive\offline-ai-archive.exe --version
           Write-Host $out
           if ($out -notmatch "offline-ai-archive") { exit 1 }
+          & dist\OfflineAIArchive\offline-ai-archive.exe tray --check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # The app without a console window: starts, and writes its output to the log.
+          $data = Join-Path $env:RUNNER_TEMP "archive-data"
+          $app = Start-Process dist\OfflineAIArchive\OfflineAIArchive.exe -ArgumentList "--data-dir", "`"$data`"", "--version" -Wait -PassThru
+          $log = Get-Content -Raw (Join-Path $data "offline-ai-archive.log")
+          Write-Host $log
+          if ($app.ExitCode -ne 0 -or $log -notmatch "offline-ai-archive") { exit 1 }
       - name: Read the version
         id: version
         shell: pwsh
@@ -173,6 +182,7 @@ jobs:
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           cp dist/*.whl "$APP/Contents/Resources/"
           cp packaging/macos/install-macos.sh "$APP/Contents/Resources/"
+          cp packaging/macos/release-launcher.sh "$APP/Contents/MacOS/launcher"
           cat > "$APP/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -186,15 +196,10 @@ jobs:
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleExecutable</key><string>launcher</string>
             <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>LSUIElement</key><true/>
           </dict>
           </plist>
           PLIST
-          cat > "$APP/Contents/MacOS/launcher" <<'LAUNCH'
-          #!/bin/bash
-          ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-          WHEEL="$(ls "$ROOT/Resources/"offline_ai_archive-*.whl | head -n 1)"
-          exec /usr/bin/python3 -m pip install --user "$WHEEL"
-          LAUNCH
           chmod 755 "$APP/Contents/MacOS/launcher"
       - name: Sign, notarize, staple, and build the DMG
         env:

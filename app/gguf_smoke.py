@@ -1,9 +1,10 @@
 """Load and invoke an archived GGUF during the air-gap smoke check.
 
 The check reads each finished GGUF header, then asks llama.cpp or Ollama to load the
-file and produce one token. When neither binary is installed, a mock runner still
-proves the header is readable so standard CI stays fast. Files larger than the size
-cap are header-checked only, so a drill never pulls a 30 GB model into RAM.
+file and produce one token. When neither binary is installed, or a file is larger than
+the size cap (so a drill never pulls a 30 GB model into RAM), only the header is read.
+That proves the file is a GGUF and nothing more, so the check then says "not tested" or
+"partly tested" and never plain PASS.
 """
 
 from __future__ import annotations
@@ -59,16 +60,18 @@ def find_runtime(which=None) -> tuple[str, str] | None:
     return None
 
 
-def mock_runner(path: Path) -> dict:
+def header_only(path: Path) -> dict:
+    """What can be said with no runtime installed: the header reads. The model was not loaded."""
     header = read_gguf_header(path)
     if not header:
-        return {"ok": False, "runner": "mock", "error": f"{path.name} is not a readable GGUF"}
-    return {"ok": True, "runner": "mock", "output": "mock loaded", "header": header}
+        return {"ok": False, "loaded": False, "runner": "header", "error": f"{path.name} is not a readable GGUF"}
+    return {"ok": True, "loaded": False, "runner": "header", "output": "", "header": header}
 
 
 def _run(argv: list[str], timeout: float = INVOKE_TIMEOUT) -> tuple[int, str, str]:
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603
+        # No keyboard: a runtime that opens a chat prompt must end, not wait for the timeout.
+        done = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603
     except FileNotFoundError:
         return 127, "", f"{argv[0]} was not found."
     except subprocess.TimeoutExpired:
@@ -82,7 +85,7 @@ def invoke_llamacpp(binary: str, path: Path, runner=_run) -> dict:
     text = (out or "") + (err or "")
     if code != 0:
         return {"ok": False, "runner": "llamacpp", "error": text.strip() or f"exit {code}", "argv": argv}
-    return {"ok": True, "runner": "llamacpp", "output": text.strip()[:500], "argv": argv}
+    return {"ok": True, "loaded": True, "runner": "llamacpp", "output": text.strip()[:500], "argv": argv}
 
 
 def invoke_ollama(binary: str, path: Path, runner=_run) -> dict:
@@ -102,19 +105,19 @@ def invoke_ollama(binary: str, path: Path, runner=_run) -> dict:
         text = (out or "") + (err or "")
         if code != 0:
             return {"ok": False, "runner": "ollama", "error": text.strip() or f"exit {code}"}
-        return {"ok": True, "runner": "ollama", "output": text.strip()[:500]}
+        return {"ok": True, "loaded": True, "runner": "ollama", "output": text.strip()[:500]}
 
 
 def invoke_gguf(path: Path, *, which=None, runner=None, command_runner=None) -> dict:
-    """Load and invoke one GGUF. Uses a mock runner when llama.cpp and Ollama are missing."""
+    """Load and invoke one GGUF. Reads only the header when llama.cpp and Ollama are missing."""
     header = read_gguf_header(path)
     if not header:
-        return {"ok": False, "runner": "header", "error": f"{path.name} is not a readable GGUF"}
+        return {"ok": False, "loaded": False, "runner": "header", "error": f"{path.name} is not a readable GGUF"}
     if runner is not None:
         return runner(path)
     runtime = find_runtime(which)
     if runtime is None:
-        return mock_runner(path)
+        return header_only(path)
     kind, binary = runtime
     command_runner = command_runner or _run
     if kind == "llamacpp":
@@ -122,77 +125,58 @@ def invoke_gguf(path: Path, *, which=None, runner=None, command_runner=None) -> 
     return invoke_ollama(binary, path, runner=command_runner)
 
 
-def check_gguf_run(base: str, items: list[dict], *, which=None, runner=None, command_runner=None) -> dict:
-    from app.smoke import DONE, _check, _target
+def _check_files(files: list[tuple[str, Path]], *, which=None, runner=None, command_runner=None) -> dict:
+    """One check over (label, path) pairs. Counts files that loaded apart from files only read."""
+    from app.smoke import _check
 
     problems: list[str] = []
-    checked = 0
-    invoked = 0
-    skipped_large = 0
-    used_runner = "none"
+    loaded = no_runtime = too_large = 0
+    used_runner = ""
     cap = max_invoke_bytes()
+    for label, path in files:
+        if not read_gguf_header(path):
+            problems.append(f"{label} is not a readable GGUF")
+            continue
+        if path.stat().st_size > cap:
+            too_large += 1
+            continue
+        result = invoke_gguf(path, which=which, runner=runner, command_runner=command_runner)
+        if not result.get("ok"):
+            problems.append(f"{label} did not load ({result.get('error') or 'invoke failed'})")
+        elif result.get("loaded", True):
+            loaded += 1
+            used_runner = str(result.get("runner") or used_runner)
+        else:
+            no_runtime += 1
+    if not files:
+        return _check("gguf_run", problems, 0, "no archived GGUF files")
+    parts = []
+    if loaded:
+        parts.append(f"{loaded} loaded with {used_runner}")
+    if no_runtime:
+        parts.append(f"{no_runtime} header only, not loaded (llama.cpp and Ollama are not installed)")
+    if too_large:
+        parts.append(f"{too_large} header only, not loaded (larger than the {cap // (1024 * 1024)} MB limit, see AI_ARCHIVE_SMOKE_GGUF_MAX_MB)")
+    return {**_check("gguf_run", problems, len(files), "; ".join(parts), untested=no_runtime + too_large), "loaded": loaded}
+
+
+def check_gguf_run(base: str, items: list[dict], *, which=None, runner=None, command_runner=None) -> dict:
+    from app.smoke import DONE, _target
+
+    files: list[tuple[str, Path]] = []
     for row in items:
         if row.get("status") not in DONE:
             continue
         target = _target(base, row)
         if target is None:
             continue
-        files = find_gguf_files(target) if target.is_dir() else ([target] if target.suffix.lower() == ".gguf" else [])
-        for path in files:
-            checked += 1
-            header = read_gguf_header(path)
-            if not header:
-                problems.append(f"{row.get('id')}: {path.name} is not a readable GGUF")
-                continue
-            size = path.stat().st_size if path.is_file() else 0
-            if size > cap:
-                skipped_large += 1
-                continue
-            result = invoke_gguf(path, which=which, runner=runner, command_runner=command_runner)
-            used_runner = result.get("runner") or used_runner
-            invoked += 1
-            if not result.get("ok"):
-                problems.append(f"{row.get('id')}: {path.name} did not load ({result.get('error') or 'invoke failed'})")
-    if checked == 0:
-        detail = "no archived GGUF files"
-    elif used_runner == "mock":
-        detail = f"{invoked} invoked with the mock runner (llama.cpp and Ollama not installed)"
-    elif skipped_large:
-        detail = f"{invoked} invoked, {skipped_large} larger than the size cap (header only)"
-    else:
-        detail = f"{invoked} invoked with {used_runner}"
-    return _check("gguf_run", problems, checked, detail)
+        found = find_gguf_files(target) if target.is_dir() else ([target] if target.suffix.lower() == ".gguf" else [])
+        files.extend((f"{row.get('id')}: {path.name}", path) for path in found)
+    return _check_files(files, which=which, runner=runner, command_runner=command_runner)
 
 
 def check_gguf_tree(root: str | Path, *, which=None, runner=None, command_runner=None) -> dict:
     """Same GGUF load-and-invoke check, walking a whole archive or mirror folder."""
-    from app.smoke import _check
-
-    problems: list[str] = []
-    checked = 0
-    invoked = 0
-    used_runner = "none"
-    cap = max_invoke_bytes()
     folder = Path(root)
-    for path in find_gguf_files(folder):
-        checked += 1
-        header = read_gguf_header(path)
-        rel = path.relative_to(folder).as_posix() if path.is_relative_to(folder) else path.name
-        if not header:
-            problems.append(f"{rel} is not a readable GGUF")
-            continue
-        size = path.stat().st_size if path.is_file() else 0
-        if size > cap:
-            continue
-        result = invoke_gguf(path, which=which, runner=runner, command_runner=command_runner)
-        used_runner = result.get("runner") or used_runner
-        invoked += 1
-        if not result.get("ok"):
-            problems.append(f"{rel} did not load ({result.get('error') or 'invoke failed'})")
-    if checked == 0:
-        detail = "no archived GGUF files"
-    elif used_runner == "mock":
-        detail = f"{invoked} invoked with the mock runner (llama.cpp and Ollama not installed)"
-    else:
-        detail = f"{invoked} invoked with {used_runner}"
-    return _check("gguf_run", problems, checked, detail)
+    files = [(path.relative_to(folder).as_posix(), path) for path in find_gguf_files(folder)]
+    return _check_files(files, which=which, runner=runner, command_runner=command_runner)

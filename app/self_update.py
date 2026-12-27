@@ -50,12 +50,7 @@ def pick_asset(assets: list[dict], platform: str | None = None) -> dict | None:
             lambda name: name.startswith("OfflineAIArchive-Setup-") and name.endswith(".exe"),
             lambda name: name.startswith("OfflineAIArchive-portable-") and name.endswith(".zip"),
         ]
-    elif platform == "darwin":
-        rules = [
-            lambda name: name.startswith("OfflineAIArchive-macos-") and name.endswith(".zip"),
-            lambda name: name.endswith(".whl") and "offline_ai_archive" in name,
-        ]
-    else:
+    else:  # on a Mac too: install-macos.sh installs the wheel
         rules = [lambda name: name.endswith(".whl") and "offline_ai_archive" in name]
     rules.append(lambda name: name.endswith(".whl"))
     for rule in rules:

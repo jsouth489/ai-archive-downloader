@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.cli import main
 from app.main import create_app
-from app.smoke import REPORT_NAME, run_smoke
+from app.smoke import REPORT_NAME, run_smoke, summary_lines
 from app.wheels import write_lock
 from tests.conftest import AUTH, make_config
 
@@ -112,7 +112,9 @@ def test_a_changed_wheel_and_a_missing_digest_fail(tmp_path, no_network):
     assert not by_name["manifest"]["ok"]
 
 
-def test_cli_exit_codes_and_report(tmp_path, capsys, no_network):
+def test_cli_exit_codes_and_report(tmp_path, capsys, no_network, monkeypatch):
+    monkeypatch.setattr("app.gguf_smoke.find_runtime", lambda which=None: ("llamacpp", "llama-cli"))
+    monkeypatch.setattr("app.gguf_smoke._run", lambda argv, timeout=60: (0, "offline", ""))
     base = _archive(tmp_path / "nas")
     data = tmp_path / "appdata"
     assert main(["--data-dir", str(data), "smoke", "--archive", str(base), "--offline", "--report"]) == 0
@@ -142,11 +144,63 @@ def test_gguf_run_fails_when_the_header_is_unreadable(tmp_path, no_network):
     assert "not a readable GGUF" in gguf["problems"][0]
 
 
-def test_gguf_run_uses_the_mock_runner_when_no_binary_is_installed(tmp_path, no_network):
+def _gguf(result: dict) -> dict:
+    return next(check for check in result["checks"] if check["name"] == "gguf_run")
+
+
+def test_a_model_is_not_a_pass_when_nothing_could_load_it(tmp_path, no_network):
     base = _archive(tmp_path / "nas")
     result = run_smoke(str(base), gguf_which=lambda _name: None)
-    gguf = next(check for check in result["checks"] if check["name"] == "gguf_run")
-    assert gguf["ok"] and "mock runner" in gguf["detail"]
+    gguf = _gguf(result)
+    assert result["ok"] and gguf["ok"], "nothing failed"
+    assert gguf["state"] == "not tested" and gguf["loaded"] == 0 and gguf["untested"] == 1
+    assert "header only, not loaded" in gguf["detail"]
+    lines = summary_lines(result)
+    assert any(line.startswith("NOT TESTED") and "gguf_run" in line for line in lines)
+    assert not any(line.startswith("PASS") and "gguf_run" in line for line in lines)
+    assert "consistent" not in lines[-1] and "not loaded" in lines[-1]
+    assert result["message"] == lines[-1]
+
+
+def test_a_model_above_the_size_limit_is_reported_as_not_loaded(tmp_path, no_network, monkeypatch):
+    base = _archive(tmp_path / "nas")
+    big = base / "01-llms" / "model" / "big.gguf"
+    write_tiny_gguf(big)
+    big.write_bytes(big.read_bytes() + b"\0" * 500)
+    loaded = []
+
+    def load(path):
+        loaded.append(path.name)
+        return {"ok": True, "runner": "llamacpp"}
+
+    limit = (base / "01-llms" / "model" / "weights.gguf").stat().st_size
+    monkeypatch.setattr("app.gguf_smoke.max_invoke_bytes", lambda: limit)
+    gguf = _gguf(run_smoke(str(base), gguf_runner=load))
+    assert loaded == ["weights.gguf"]
+    assert gguf["state"] == "partly tested" and gguf["loaded"] == 1 and gguf["untested"] == 1
+    assert "1 loaded with llamacpp" in gguf["detail"] and "1 header only, not loaded" in gguf["detail"]
+
+
+def test_a_loaded_model_is_a_pass(tmp_path, no_network):
+    result = run_smoke(str(_archive(tmp_path / "nas")), gguf_runner=lambda path: {"ok": True, "runner": "llamacpp"})
+    assert _gguf(result)["state"] == "pass" and result["untested"] == 0
+    assert summary_lines(result)[-1] == "Archive is consistent."
+
+
+def test_the_runtime_gets_no_keyboard(monkeypatch):
+    import subprocess
+
+    from app import gguf_smoke
+
+    seen = {}
+
+    def fake_run(argv, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(gguf_smoke.subprocess, "run", fake_run)
+    gguf_smoke._run(["llama-cli"])
+    assert seen["stdin"] is subprocess.DEVNULL
 
 
 def test_gguf_run_invokes_llama_cli_when_it_is_on_path(tmp_path, no_network):

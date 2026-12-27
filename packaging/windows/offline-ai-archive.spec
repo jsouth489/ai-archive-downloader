@@ -1,10 +1,15 @@
-# PyInstaller spec for the Windows build (one folder, console window kept for the log).
+# PyInstaller spec for the Windows build: one folder with two programs that share everything.
+#     OfflineAIArchive.exe      the app: a double-click shows the tray icon and no console window
+#     offline-ai-archive.exe    the same app as a command, for a terminal or a scheduled task
 # Build from the repository root:
-#     python -m pip install pyinstaller
+#     python -m pip install pyinstaller "pystray>=0.19,<1" "Pillow>=10,<13"
 #     python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
-# The result is dist/OfflineAIArchive/OfflineAIArchive.exe. The UI and the shipped catalog
+# Without pystray and Pillow there is no tray icon, and so no Quit, so the app then keeps its
+# console window and closing that window ends it.
+# The result is in dist/OfflineAIArchive. The UI and the shipped catalog
 # go inside the bundle as app/webui and app/shipped, where app/config.py looks for them.
 # Settings, keys and state go to %APPDATA%\Offline AI Archive, never into the install folder.
+import importlib.util
 import pathlib
 
 from PyInstaller.utils.hooks import collect_submodules
@@ -19,22 +24,25 @@ vendor_keys = ROOT / "app" / "vendor_keys"
 if vendor_keys.is_dir():
     datas.append((str(vendor_keys), "app/vendor_keys"))
 
+HAS_TRAY = all(importlib.util.find_spec(name) for name in ("pystray", "PIL"))
+# pystray picks its backend at run time, so PyInstaller cannot see it.
+TRAY_IMPORTS = ["pystray", "pystray._win32", "PIL.Image", "PIL.ImageDraw"] if HAS_TRAY else []
+
 a = Analysis(  # noqa: F821
     [str(ROOT / "packaging" / "windows" / "launcher.py")],
     pathex=[str(ROOT)],
     datas=datas,
-    hiddenimports=collect_submodules("app") + collect_submodules("uvicorn"),
+    hiddenimports=collect_submodules("app") + collect_submodules("uvicorn") + TRAY_IMPORTS,
     excludes=["tkinter.test", "unittest", "pytest"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)  # noqa: F821
-exe = EXE(  # noqa: F821
-    pyz,
-    a.scripts,
-    [],
-    exclude_binaries=True,
-    name="OfflineAIArchive",
-    console=True,
-    icon=None,
-)
-coll = COLLECT(exe, a.binaries, a.datas, name="OfflineAIArchive")  # noqa: F821
+
+
+def program(name, console):
+    return EXE(pyz, a.scripts, [], exclude_binaries=True, name=name, console=console, icon=None)  # noqa: F821
+
+
+window_app = program("OfflineAIArchive", console=not HAS_TRAY)
+command = program("offline-ai-archive", console=True)
+coll = COLLECT(window_app, command, a.binaries, a.datas, name="OfflineAIArchive")  # noqa: F821

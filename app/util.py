@@ -29,9 +29,16 @@ def atomic_write_json(path: Path, payload: dict) -> None:
 
 
 def read_json(path: Path) -> dict | None:
-    if not path.exists():
+    """The file's JSON, or None when there is no such file. Any other read error is raised.
+
+    Path.exists() is not used here: newer Python versions answer False for every OS error, so a
+    share that dropped for a moment would look like a file that was never written.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (FileNotFoundError, NotADirectoryError):
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(text)
 
 
 REPO_TYPES = ("model", "dataset", "space")

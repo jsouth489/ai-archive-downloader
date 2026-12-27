@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=15">
+  <link rel="stylesheet" href="/static/styles.css?v=16">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the main content</a>
@@ -70,6 +70,7 @@
           <button type="button" id="sign-out" data-testid="sign-out" hidden>Sign out</button>
           <button type="button" id="check-updates" data-testid="check-updates">Check for Updates <span id="update-badge" class="count" data-testid="update-badge"></span></button>
           <button type="button" class="primary" id="refresh-archive" data-testid="refresh-archive" data-role-min="operator">Update</button>
+          <button type="button" id="refresh-anyway" data-testid="refresh-anyway" data-role-min="operator" hidden>Queue anyway</button>
           <span id="refresh-status" data-testid="refresh-status" class="meta" role="status"></span>
           <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open" data-role-min="admin">Add model</button>
         </div>
@@ -1125,6 +1126,6 @@
     <div id="updates-list" data-testid="updates-list"></div>
     <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=15"></script>
+  <script src="/static/app.js?v=16"></script>
 </body>
 </html>

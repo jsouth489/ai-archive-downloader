@@ -96,7 +96,7 @@ def test_guided_cuda_capture_needs_an_nvidia_https_link():
     ) == ["https://developer.download.nvidia.com/compute/cuda/cuda.exe"]
 
 
-def test_airgap_drill_saves_report_and_loads_gguf(tmp_path):
+def test_airgap_drill_saves_report_and_says_what_was_not_loaded(tmp_path):
     base = _archive(tmp_path / "nas")
     data = tmp_path / "data"
     data.mkdir()
@@ -106,7 +106,10 @@ def test_airgap_drill_saves_report_and_loads_gguf(tmp_path):
     assert (data / "drill-report.json").is_file()
     assert (data / "drill-checklist.txt").is_file()
     names = [check["name"] for check in result["smoke"]["checks"]]
-    assert "gguf_run" in names or any("gguf" in name for name in names)
+    assert "gguf_run" in names
+    assert result["ok"] and result["untested"] == 1
+    assert any(line.startswith("NOT TESTED") for line in result["summary"])
+    assert "NOT TESTED" in (data / "drill-checklist.txt").read_text(encoding="utf-8")
 
 
 def test_llama_server_start_health_and_stop(tmp_path):

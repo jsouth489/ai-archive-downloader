@@ -165,4 +165,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - run: shellcheck --severity=warning start.sh packaging/macos/install-macos.sh packaging/macos/sign-and-notarize.sh packaging/release/cosign-blobs.sh
+      - run: shellcheck --severity=warning start.sh packaging/macos/install-macos.sh packaging/macos/sign-and-notarize.sh packaging/macos/release-launcher.sh packaging/release/cosign-blobs.sh

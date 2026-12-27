@@ -191,7 +191,7 @@ class QueueManager:
         items = self.state.snapshot()["items"]
         return tuple(sorted((key, (value or {}).get("status")) for key, value in items.items())), tuple(self.state.queue())
 
-    def enqueue(self, item_ids: list[str], *, confirm_space: bool = False, force: bool = False) -> dict:
+    def enqueue(self, item_ids: list[str], *, confirm_space: bool = False, force: bool = False, reserved: int = 0) -> dict:
         with self._lock:
             accepted = []
             skipped = []
@@ -215,7 +215,7 @@ class QueueManager:
                     skipped.append({"id": item_id, "reason": "policy", "detail": blocked})
                     continue
                 accepted.append(item_id)
-            preflight = self.preflight(accepted)
+            preflight = self.preflight(accepted, reserved)
             if accepted and not preflight["ok"] and not confirm_space:
                 raise SpaceRequired(preflight)
             queue = self.state.queue()
@@ -231,9 +231,11 @@ class QueueManager:
             self.state.save()
             return {"queued": accepted, "skipped": skipped, "warnings": warnings, "preflight": preflight}
 
-    def preflight(self, item_ids: list[str]) -> dict:
+    def preflight(self, item_ids: list[str], reserved: int = 0) -> dict:
+        """Compare free space with what these items still need. `reserved` is space other queued files will take."""
         need = 0
         already = 0
+        update_bytes = 0
         measured = True
         deadline = time.monotonic() + PREFLIGHT_MEASURE_SECONDS
         records = self.state.snapshot()["items"]
@@ -241,8 +243,11 @@ class QueueManager:
             item = self._item(item_id)
             if not item or item.get("method") == "manual":
                 continue
-            status = item_status(item, records.get(item_id))
+            record = records.get(item_id) or {}
+            status = item_status(item, record)
             if status in DONE_STATUSES:
+                # An update keeps the archived files and adds the newer ones beside them until it finishes.
+                update_bytes += int((record.get("update_plan") or {}).get("bytes") or 0)
                 continue
             estimate = int(item.get("size_bytes_est") or 0)
             need += estimate
@@ -254,7 +259,7 @@ class QueueManager:
                     already += min(on_disk, estimate)
         if not measured:
             already = 0
-        need = max(0, need - already)
+        need = max(0, need - already) + update_bytes + max(0, reserved)
         reserve = int(float(self.state.settings().get("min_free_gb") or 0) * 1_000_000_000)
         free = self.disk.free_bytes(self.state.base_dir)
         base = {"need_bytes": need, "already_bytes": already, "reserve_bytes": reserve}
@@ -295,7 +300,7 @@ class QueueManager:
             self.state.update_record(item_id, status="cancelled", auto_retry=False, error=None, update_plan=None)
             self.state.save()
 
-    def apply_update(self, item_id: str, plan: dict, *, confirm_space: bool = False) -> dict:
+    def apply_update(self, item_id: str, plan: dict, *, confirm_space: bool = False, reserved: int = 0) -> dict:
         """Queue only the files an upstream diff found, at the newest revision. Never deletes files."""
         with self._lock:
             item = self._item(item_id)
@@ -319,7 +324,7 @@ class QueueManager:
                 return {"queued": [], "skipped": [], "warnings": [], "message": "Nothing to fetch. The archive already has every file."}
             self.state.update_record(item_id, update_plan=plan)
             try:
-                result = self.enqueue([item_id], confirm_space=confirm_space, force=True)
+                result = self.enqueue([item_id], confirm_space=confirm_space, force=True, reserved=reserved)
             except Exception:
                 self.state.update_record(item_id, update_plan=None)
                 raise
@@ -423,7 +428,7 @@ class QueueManager:
             if item.get("method") == "manual":
                 raise QueueError("Manual installers are tracked on the Manual tab.")
             if not self.state.writable:
-                raise QueueError("Another copy of the app holds this archive, so nothing was deleted.")
+                raise QueueError(f"{self.state.hold_reason()}, so nothing was deleted.")
             record = self.state.snapshot()["items"].get(item_id)
             if item_status(item, record) in {"downloading", "verifying"}:
                 raise QueueError("This item is downloading now. Cancel it first, then delete its files.")

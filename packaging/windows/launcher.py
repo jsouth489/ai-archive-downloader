@@ -1,9 +1,12 @@
-"""Entry point for the Windows build: the same as the offline-ai-archive command."""
+"""Entry point for the Windows build.
 
-from app.cli import main
+OfflineAIArchive.exe has no console window: a double-click starts the tray icon and writes its log
+to the data folder. offline-ai-archive.exe, beside it, is the same app for a terminal or a script.
+"""
+
+import sys
+
+from app.desktop import run
 
 if __name__ == "__main__":
-    import sys
-
-    # A double-click starts the tray icon, which falls back to the plain app when it cannot show one.
-    raise SystemExit(main(sys.argv[1:] or ["tray"]))
+    raise SystemExit(run(sys.argv[1:]))

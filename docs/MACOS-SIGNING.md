@@ -2,6 +2,8 @@
 
 Until the Mac app is signed and notarized, Gatekeeper warns that the developer cannot be verified. The release workflow signs the `.app` and the `.dmg`, notarizes both, and staples both when the matching repository secrets are set. Without those secrets the same workflow still publishes an unsigned app zip and DMG, and still writes checksums, GitHub attestations and Cosign signatures. See [VERIFY-RELEASE.md](VERIFY-RELEASE.md).
 
+The usual Mac setup is still `install-macos.sh`, which installs the app and makes its entry in `~/Applications` on that computer. The release zip and DMG carry a bundle whose launcher looks for Python 3.11 or newer, installs the wheel inside the bundle, and starts the menu bar app.
+
 Signing never runs on a pull request from a fork, and the certificate or Apple password never goes into the repository.
 
 ## What you need from Apple
@@ -50,7 +52,7 @@ When the certificate secrets are set, notarization secrets are required. The rel
 
 ## Confirm a release is signed
 
-1. Push a version tag such as `v9.1.0`, or run the Release workflow by hand.
+1. Push a version tag such as `v9.0.2`, or run the Release workflow by hand.
 2. Open the macOS job log. You should see either the sign and notarize steps, or a note that the app stays unsigned.
 3. Download `OfflineAIArchive-macos-<version>.zip` and `OfflineAIArchive-macos-<version>.dmg`.
 4. On a Mac: `codesign --verify --deep --strict --verbose=2 OfflineAIArchive.app` and `spctl --assess --type execute -vv OfflineAIArchive.app`.

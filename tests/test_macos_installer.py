@@ -77,9 +77,9 @@ case "$1" in
   environment) echo "{pipx_bin}" ;;
   install)
     mkdir -p "{pipx_bin}"
-    printf '#!/bin/bash\\nif [ "$1" = "--version" ]; then echo "offline-ai-archive 9.0.1"; exit 0; fi\\necho "app $*" >> "{log}"\\n' > "{pipx_bin}/offline-ai-archive"
+    printf '#!/bin/bash\\nif [ "$1" = "--version" ]; then echo "offline-ai-archive 9.0.2"; exit 0; fi\\necho "app $*" >> "{log}"\\n' > "{pipx_bin}/offline-ai-archive"
     chmod 755 "{pipx_bin}/offline-ai-archive" ;;
-  list) echo "offline-ai-archive 9.0.1" ;;
+  list) echo "offline-ai-archive 9.0.2" ;;
 esac
 ''',
     )
@@ -94,7 +94,7 @@ def _run(world: dict, script: Path, *args: str) -> subprocess.CompletedProcess:
 @posix_only
 def test_install_from_wheel_sets_up_tools_app_and_launcher(tmp_path):
     world = _world(tmp_path)
-    wheel = world["home"] / "Downloads" / "offline_ai_archive-9.0.1-py3-none-any.whl"
+    wheel = world["home"] / "Downloads" / "offline_ai_archive-9.0.2-py3-none-any.whl"
     wheel.write_bytes(b"wheel")
     script = tmp_path / "install-macos.sh"  # outside the source folder, as a download would be
     shutil.copy(SCRIPT, script)
@@ -112,17 +112,46 @@ def test_install_from_wheel_sets_up_tools_app_and_launcher(tmp_path):
 
     app = world["home"] / "Applications" / "Offline AI Archive.app" / "Contents"
     info = plistlib.loads((app / "Info.plist").read_bytes())
-    assert info["CFBundleExecutable"] == "launcher" and info["CFBundleShortVersionString"] == "9.0.1" and info["LSUIElement"] is True
+    assert info["CFBundleExecutable"] == "launcher" and info["CFBundleShortVersionString"] == "9.0.2" and info["LSUIElement"] is True
     launcher = app / "MacOS" / "launcher"
     assert os.access(launcher, os.X_OK)
     assert subprocess.run(["bash", "-n", str(launcher)], check=False).returncode == 0
 
-    # Nothing answers on port 9, so the launcher starts the app in menu bar mode with Homebrew's tools on PATH,
+    # The launcher always hands over to the app, which checks what is on the port (tests/test_desktop.py),
     # and drops the -psn_ argument older macOS adds.
+    assert "curl" not in launcher.read_text(encoding="utf-8")
     env = dict(world["env"], AI_ARCHIVE_PORT="9")
     started = subprocess.run([str(launcher), "-psn_0_1234", "--no-browser"], env=env, capture_output=True, text=True, timeout=30)
     assert started.returncode == 0, started.stderr
     assert "app --no-browser tray" in world["log"].read_text(encoding="utf-8")
+
+
+@posix_only
+@pytest.mark.parametrize(
+    "saved_as",
+    ["offline_ai_archive-9.0.2-py3-none-any.whl.zip", "offline_ai_archive-9.0.2-py3-none-any (1).whl", "offline_ai_archive-9.0.2-py3-none-any-1.whl"],
+)
+@pytest.mark.parametrize("by_option", [False, True])
+def test_a_wheel_the_browser_renamed_installs_under_its_real_name(tmp_path, saved_as, by_option):
+    world = _world(tmp_path)
+    folder = tmp_path / "elsewhere" if by_option else world["home"] / "Downloads"
+    folder.mkdir(exist_ok=True)
+    saved = folder / saved_as
+    saved.write_bytes(b"wheel bytes")
+    fake = Path(world["env"]["PATH"].split(":")[0])
+    body = (fake / "pipx").read_text(encoding="utf-8")
+    copied = tmp_path / "installed.whl"
+    (fake / "pipx").write_text(body.replace("  install)\n", f'  install)\n    cp "${{@: -1}}" "{copied}"\n'), encoding="utf-8")
+    script = tmp_path / "install-macos.sh"
+    shutil.copy(SCRIPT, script)
+    done = _run(world, script, "--yes", "--no-open", "--no-app", *(["--wheel", str(saved)] if by_option else []))
+    assert done.returncode == 0, done.stdout + done.stderr
+    install = next(line for line in world["log"].read_text(encoding="utf-8").splitlines() if line.startswith("pipx install"))
+    used = Path(install.split("python3.13 ", 1)[1])
+    assert used.name == "offline_ai_archive-9.0.2-py3-none-any.whl"
+    assert copied.read_bytes() == b"wheel bytes"
+    assert not used.parent.exists(), "the copy is removed at the end"
+    assert saved.exists()
 
 
 @posix_only
