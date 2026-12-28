@@ -72,6 +72,8 @@ def _plan(app: FastAPI, body: PlannerIn) -> dict:
             fit = advise_item(item, records.get(item["id"]), body.ram_gb, body.vram_gb, fit_free)
             row["fit"] = fit["fit"]
             row["fit_reason"] = fit["reason"]
+            row["gpu_fit"] = fit.get("gpu_fit")
+            row["gpu_ram_fit"] = fit.get("gpu_ram_fit")
     return result
 
 

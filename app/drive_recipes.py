@@ -58,10 +58,10 @@ def get_recipe(recipe_id: str) -> dict | None:
     return None
 
 
-def _hardware_fit(items: list[dict], records: dict, ram_gb, vram_gb, drive_gb) -> str:
+def _hardware_fit(items: list[dict], records: dict, ram_gb, vram_gb, free_gb) -> str:
     if not items:
         return "unknown"
-    rows = advise_plan(items, records, ram_gb, vram_gb, drive_gb)
+    rows = advise_plan(items, records, ram_gb, vram_gb, free_gb)
     labels = [row.get("fit") or "unknown" for row in rows]
     if not labels:
         return "unknown"
@@ -85,7 +85,7 @@ def plan_recipe(recipe: dict, items: list[dict], records: dict, suites: list[dic
     by_id = {item["id"]: item for item in items}
     picked = [by_id[row["id"]] for row in result["items"] if row["id"] in by_id]
     model_count = sum(1 for item in picked if is_model(item))
-    fit = _hardware_fit(picked, records, recipe.get("ram_gb"), recipe.get("vram_gb"), recipe["drive_gb"])
+    fit = _hardware_fit(picked, records, recipe.get("ram_gb"), recipe.get("vram_gb"), result.get("free_gb"))
     summary = (
         f"{recipe['title']}: {len(picked)} items, {model_count} models, "
         f"{result['total_gb']:g} GB on a {recipe['drive_gb']:g} GB drive. Hardware fit: {fit}."
