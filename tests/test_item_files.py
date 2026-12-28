@@ -1,6 +1,7 @@
 """Space per item, deleting an item's files, and pruning files that upstream removed."""
 
 import os
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -33,10 +34,10 @@ def test_space_counts_files_and_side_files(tmp_path):
     assert root.exists()
 
 
-def test_delete_refuses_a_folder_other_items_share(tmp_path):
+def test_delete_refuses_identical_shared_ownership(tmp_path):
     _write(tmp_path, "01-llms/small", ["a.bin"])
-    other = {**ITEM, "id": "inner", "relpath": "01-llms/small/inner"}
-    assert [row["id"] for row in sharing_items(ITEM, [ITEM, other])] == ["inner"]
+    other = {**ITEM, "id": "twin", "name": "Twin copy", "relpath": "01-llms/small"}
+    assert [row["id"] for row in sharing_items(ITEM, [ITEM, other])] == ["twin"]
     try:
         delete_item_files(str(tmp_path), ITEM, [ITEM, other])
     except ValueError as exc:
@@ -44,6 +45,98 @@ def test_delete_refuses_a_folder_other_items_share(tmp_path):
     else:
         raise AssertionError("shared folder was deleted")
     assert (tmp_path / "01-llms" / "small" / "a.bin").exists()
+
+
+PARENT = {
+    **ITEM,
+    "id": "llama-src",
+    "name": "llama.cpp source",
+    "method": "git",
+    "relpath": "09-runtimes/llama.cpp",
+}
+CHILD = {
+    **ITEM,
+    "id": "llama-zip",
+    "name": "llama.cpp Windows zip",
+    "method": "http",
+    "relpath": "09-runtimes/llama.cpp/llama-b13171-bin-win-cpu-x64.zip",
+}
+
+
+def test_nested_child_is_not_shared_ownership(tmp_path):
+    parent_dir = tmp_path / "09-runtimes" / "llama.cpp"
+    parent_dir.mkdir(parents=True)
+    (parent_dir / "README.md").write_text("src")
+    (parent_dir / "llama-b13171-bin-win-cpu-x64.zip").write_text("zip!")
+    assert sharing_items(PARENT, [PARENT, CHILD]) == []
+    assert sharing_items(CHILD, [PARENT, CHILD]) == []
+
+
+def test_delete_parent_keeps_nested_child_files(tmp_path):
+    parent_dir = tmp_path / "09-runtimes" / "llama.cpp"
+    parent_dir.mkdir(parents=True)
+    (parent_dir / "README.md").write_text("src!")
+    (parent_dir / "ggml.c").write_text("code")
+    child = parent_dir / "llama-b13171-bin-win-cpu-x64.zip"
+    child.write_text("zip!")
+    (parent_dir / "llama-b13171-bin-win-cpu-x64.zip.partial").write_text("part")
+    (tmp_path / "09-runtimes" / "llama.cpp.partial").write_text("p")
+    result = delete_item_files(str(tmp_path), PARENT, [PARENT, CHILD])
+    assert result["files"] >= 2
+    assert not (parent_dir / "README.md").exists()
+    assert not (parent_dir / "ggml.c").exists()
+    assert child.exists() and child.read_text() == "zip!"
+    assert (parent_dir / "llama-b13171-bin-win-cpu-x64.zip.partial").exists()
+    assert parent_dir.is_dir()
+    assert not (tmp_path / "09-runtimes" / "llama.cpp.partial").exists()
+
+
+def test_delete_child_leaves_parent_files(tmp_path):
+    parent_dir = tmp_path / "09-runtimes" / "llama.cpp"
+    parent_dir.mkdir(parents=True)
+    (parent_dir / "README.md").write_text("src!")
+    child = parent_dir / "llama-b13171-bin-win-cpu-x64.zip"
+    child.write_text("zip!")
+    Path(str(child) + ".partial").write_text("xx")
+    Path(str(child) + ".partial.validator").write_text("v")
+    result = delete_item_files(str(tmp_path), CHILD, [PARENT, CHILD])
+    assert result["files"] == 1
+    assert not child.exists()
+    assert not Path(str(child) + ".partial").exists()
+    assert not Path(str(child) + ".partial.validator").exists()
+    assert (parent_dir / "README.md").exists()
+    assert parent_dir.is_dir()
+
+
+def test_delete_parent_skips_nested_child_directory(tmp_path):
+    parent_dir = tmp_path / "09-runtimes" / "llama.cpp"
+    child_dir = parent_dir / "vendor-kit"
+    child_dir.mkdir(parents=True)
+    (parent_dir / "README.md").write_text("src")
+    (child_dir / "tool.bin").write_text("kit!")
+    child = {**CHILD, "id": "llama-kit", "relpath": "09-runtimes/llama.cpp/vendor-kit"}
+    delete_item_files(str(tmp_path), PARENT, [PARENT, child])
+    assert not (parent_dir / "README.md").exists()
+    assert (child_dir / "tool.bin").read_text() == "kit!"
+
+
+def test_delete_does_not_follow_symlinks_out_of_the_archive(tmp_path):
+    parent_dir = tmp_path / "09-runtimes" / "llama.cpp"
+    parent_dir.mkdir(parents=True)
+    (parent_dir / "README.md").write_text("src")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    secret = outside / "secret.bin"
+    secret.write_text("keep-me")
+    if hasattr(os, "symlink"):
+        try:
+            os.symlink(secret, parent_dir / "linked.bin")
+            os.symlink(outside, parent_dir / "linked-dir")
+        except OSError:
+            pass
+    delete_item_files(str(tmp_path), PARENT, [PARENT])
+    assert secret.exists() and secret.read_text() == "keep-me"
+    assert outside.exists()
 
 
 def test_delete_refuses_a_path_outside_the_archive(tmp_path):

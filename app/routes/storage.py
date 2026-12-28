@@ -46,6 +46,14 @@ def register(app: FastAPI) -> None:
             raise HTTPException(400, "Choose an archive folder first.")
         return app.state.state.base_dir
 
+    @app.get("/api/archive-space")
+    def archive_space():
+        return app.state.archive_space.status(base_dir())
+
+    @app.post("/api/archive-space/refresh")
+    def archive_space_refresh():
+        return app.state.archive_space.refresh(base_dir())
+
     @app.post("/api/dedupe/scan")
     def dedupe_scan(body: DedupeScanIn | None = None):
         body = body or DedupeScanIn()
