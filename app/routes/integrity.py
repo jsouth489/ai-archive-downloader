@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -57,24 +56,33 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/items/{item_id}/check-latest")
     def check_item_latest(item_id: str):
+        from datetime import UTC, datetime
+
         item = _require_item(app, item_id)
+        fetch = app.state.latest_fetch or app.state.checksum_fetch
         try:
-            result = check_latest(item, fetch=app.state.latest_fetch)
+            result = check_latest(item, fetch=fetch, token=app.state.tokens.get())
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(502, f"Could not check the latest release: {exc}") from exc
-        checked_at = datetime.now(UTC).replace(microsecond=0).isoformat()
-        fields = {"latest_checked_at": checked_at}
-        if result.get("version"):
-            fields["latest_version"] = result["version"]
-        if result.get("size") is not None:
-            fields["latest_size"] = result["size"]
-        if result.get("download_url"):
-            fields["latest_download_url"] = result["download_url"]
-        if result.get("updated_at"):
-            fields["latest_updated_at"] = result["updated_at"]
+        checked = datetime.now(UTC).replace(microsecond=0).isoformat()
+        updated = result.get("last_updated") or result.get("updated_at") or ""
+        result["id"] = item_id
+        result["last_checked"] = checked
+        result["latest_checked_at"] = checked
+        result["latest_updated_at"] = updated
+        fields = {
+            "last_checked": checked,
+            "last_updated": updated,
+            "latest_checked_at": checked,
+            "latest_updated_at": updated,
+            "latest_version": result.get("version") or "",
+            "latest_size": result.get("size"),
+            "latest_message": result.get("message") or "",
+            "latest_download_url": result.get("download_url") or "",
+        }
         app.state.state.update_record(item_id, **fields)
         app.state.state.save()
-        return {**result, "latest_checked_at": checked_at, **{key: fields[key] for key in fields if key != "latest_checked_at"}}
+        return result
 
     @app.post("/api/hash/generate")
     def hash_generate(body: HashIn):

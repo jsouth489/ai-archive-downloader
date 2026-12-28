@@ -84,6 +84,7 @@ class SettingsIn(BaseModel):
     team_session_hours: int | None = None
     wheel_python: str | None = None
     wheel_platform: str | None = None
+    auto_resolve_hf: bool | None = None
     scrub_interval_hours: int | None = None
     parity_percent: StrictInt | None = None
     app_update_repo: str | None = None

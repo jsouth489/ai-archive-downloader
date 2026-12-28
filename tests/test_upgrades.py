@@ -46,8 +46,12 @@ def test_categories_cover_catalog_and_suggestions(client):
 
 def test_install_plans_and_venv_hf(tmp_path):
     darwin = install_plan("hf", {"os": "Darwin", "managers": ["brew", "pip"]})
-    assert "huggingface_hub[cli]" in " ".join(darwin["argv"])
-    assert darwin["fallback_argv"][:2] == ["brew", "install"]
+    if darwin.get("library_ok"):
+        assert darwin["argv"] == []
+        assert "huggingface_hub" in darwin["display"]
+    else:
+        assert "huggingface_hub[cli]" in " ".join(darwin["argv"])
+        assert darwin["fallback_argv"][:2] == ["brew", "install"]
     windows = install_plan("git", {"os": "Windows", "managers": ["winget"]})
     assert "Git.Git" in windows["argv"]
     linux = install_plan("docker", {"os": "Linux", "managers": ["apt-get"]})

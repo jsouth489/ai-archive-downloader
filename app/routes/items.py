@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.api import CaptureIn, ItemMetaIn, ManualIn, UrlOverrideIn, _open_path, _require_item
 from app.commands import SHELLS, default_shell, display_command
@@ -15,7 +15,7 @@ from app.util import license_group
 
 
 class DeleteFilesIn(BaseModel):
-    confirm: str = Field(default="", max_length=200)
+    confirm: bool | str = False
 
 
 CAPTURE_KEYS = ("captured_relpath", "captured_sha256", "captured_bytes", "captured_files", "url_override", "installer_sources")
@@ -69,13 +69,25 @@ def register(app: FastAPI) -> None:
         from app.item_files import item_space
 
         item = _require_item(app, item_id)
-        return {"id": item_id, **item_space(app.state.state.base_dir, item)}
+        space = item_space(app.state.state.base_dir, item)
+        if space.get("exists"):
+            app.state.state.update_record(item_id, disk_bytes=space.get("bytes"))
+            app.state.state.save()
+        return {"id": item_id, **space}
+
+    @app.get("/api/items/{item_id}/delete-preview")
+    def delete_preview_route(item_id: str):
+        from app.item_files import delete_preview
+
+        item = _require_item(app, item_id)
+        return delete_preview(app.state.state.base_dir, item)
 
     @app.post("/api/items/{item_id}/delete-files")
     def delete_files(item_id: str, body: DeleteFilesIn):
         _require_item(app, item_id)
-        if body.confirm != item_id:
-            raise HTTPException(400, "Type the item id to confirm. Deleting files cannot be undone.")
+        confirmed = body.confirm is True or body.confirm == item_id or str(body.confirm).lower() == "true"
+        if not confirmed:
+            raise HTTPException(400, "Confirm delete to remove this item's files. Deleting files cannot be undone.")
         try:
             result = app.state.queue.delete_files(item_id)
         except QueueError as exc:
@@ -108,8 +120,10 @@ def register(app: FastAPI) -> None:
                 "checked": checked,
                 "license_group": license_group(item["license"]),
                 "guided": guided,
-                "latest_checked_at": record.get("latest_checked_at") or "",
-                "latest_updated_at": record.get("latest_updated_at") or "",
+                "latest_checked_at": record.get("latest_checked_at") or record.get("last_checked") or "",
+                "latest_updated_at": record.get("latest_updated_at") or record.get("last_updated") or "",
+                "last_checked": record.get("last_checked") or record.get("latest_checked_at") or "",
+                "last_updated": record.get("last_updated") or record.get("latest_updated_at") or "",
                 "latest_version": record.get("latest_version") or "",
                 "latest_size": record.get("latest_size"),
                 "latest_download_url": record.get("latest_download_url") or "",

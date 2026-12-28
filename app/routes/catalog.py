@@ -167,13 +167,17 @@ def register(app: FastAPI) -> None:
                     "hardware": hardware,
                     "user_note": (record or {}).get("user_note") or "",
                     "user_tags": list((record or {}).get("user_tags") or []),
-                    "latest_checked_at": (record or {}).get("latest_checked_at") or "",
-                    "latest_updated_at": (record or {}).get("latest_updated_at") or "",
-                    "latest_version": (record or {}).get("latest_version") or "",
-                    "latest_size": (record or {}).get("latest_size"),
+                    "latest_checked_at": (record or {}).get("latest_checked_at") or (record or {}).get("last_checked") or "",
+                    "latest_updated_at": (record or {}).get("latest_updated_at") or (record or {}).get("last_updated") or "",
                     "latest_download_url": (record or {}).get("latest_download_url") or "",
                     "favorite": item["id"] in favorites,
                     "lists": list(membership.get(item["id"], [])),
+                    "last_checked": (record or {}).get("last_checked") or (record or {}).get("latest_checked_at") or "",
+                    "last_updated": (record or {}).get("last_updated") or (record or {}).get("latest_updated_at") or "",
+                    "latest_version": (record or {}).get("latest_version") or "",
+                    "latest_size": (record or {}).get("latest_size"),
+                    "latest_message": (record or {}).get("latest_message") or "",
+                    "disk_bytes": (record or {}).get("disk_bytes"),
                 }
             )
         return {"items": rows, "count": len(rows)}
