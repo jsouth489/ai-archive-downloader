@@ -103,12 +103,12 @@ def test_relational_qwen_and_checksums_and_updates(tmp_path, clock, disk):
         assert "Qwen" not in (llama.get("related_makers") or [])
         assert any("qwen_3_4b" in item["name"] and "Qwen" in (item.get("related_makers") or []) for item in related)
         qwen = client.get("/api/items", params={"maker": "Qwen"}).json()["items"]
-        assert any(item["name"].startswith("Qwen4-35B-A3B (BF16") for item in qwen)
+        bf16 = next(item for item in qwen if item["name"].startswith("Qwen4-35B-A3B (BF16"))
         assert all(not item["name"].startswith("llama.cpp") for item in qwen)
         folder = tmp_path / "nas" / "01-llms" / "Qwen4-35B-A3B"
         folder.mkdir(parents=True)
         (folder / "weights.safetensors").write_bytes(b"data")
-        checked = client.post(f"/api/items/{qwen[0]['id']}/checksum?compute_local=true").json()
+        checked = client.post(f"/api/items/{bf16['id']}/checksum?compute_local=true").json()
         assert checked["files"][0]["status"] == "match"
         status = client.post("/api/updates/check").json()
         assert status["feed_count"] >= 1

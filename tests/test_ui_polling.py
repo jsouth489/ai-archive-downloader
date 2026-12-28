@@ -25,3 +25,9 @@ def test_a_lost_connection_shows_a_banner_with_a_reload_button():
 
 def test_validation_errors_read_as_sentences():
     assert "Array.isArray(detail)" in JS and "function validationText(rows)" in JS
+
+
+def test_catalog_makers_and_items_sort_case_insensitively():
+    assert 'sensitivity: "base"' in JS
+    assert "localeCompare" in JS
+    assert "makers.forEach((maker)" in JS

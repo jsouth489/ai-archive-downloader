@@ -16,6 +16,7 @@ import json
 import re
 import sys
 from datetime import UTC, datetime
+from fnmatch import fnmatch
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -24,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from app.catalog_feed import catalog_problem, version_key  # noqa: E402
 from app.catalog_updater import GH_REPOS, HF_AUTHORS  # noqa: E402
+from app.categories import SECTIONS  # noqa: E402
 from app.mirror import safe_relative  # noqa: E402
 
 CATALOG_PATH = ROOT / "data" / "catalog.json"
@@ -59,6 +61,8 @@ RELEASE_NOTE = re.compile(r"\s*Latest upstream release \S+\.(?=\s|$)")
 MAX_NEW_ITEMS = 20
 HF_LIST_LIMIT = 8
 USER_AGENT = "offline-ai-archive-catalog-refresh/1.0"
+SECTION_ORDER = {section_id: index for index, (section_id, _label) in enumerate(SECTIONS)}
+MANUAL_ROOTS = ("10-glue/",)
 
 
 def default_fetch(url: str):
@@ -90,6 +94,61 @@ def bump_version(catalog: dict, today: str | None = None) -> str:
     catalog["version"] = version
     catalog["verified_on"] = today
     return version
+
+
+def item_sort_key(item: dict) -> tuple:
+    """Case-insensitive maker, then name, grouped by catalog section."""
+    section = str(item.get("section") or "")
+    return (
+        SECTION_ORDER.get(section, len(SECTION_ORDER)),
+        str(item.get("maker") or "").casefold(),
+        str(item.get("name") or "").casefold(),
+        str(item.get("id") or ""),
+    )
+
+
+def sort_catalog_items(catalog: dict) -> None:
+    """Keep items alphabetical by maker and name inside each section."""
+    items = catalog.get("items")
+    if isinstance(items, list):
+        catalog["items"] = sorted((item for item in items if isinstance(item, dict)), key=item_sort_key) + [
+            item for item in items if not isinstance(item, dict)
+        ]
+
+
+def catalog_is_sorted(items: list) -> bool:
+    keys = [item_sort_key(item) for item in items if isinstance(item, dict)]
+    return keys == sorted(keys)
+
+
+def relpath_key(rel: str) -> str:
+    return str(rel or "").replace("\\", "/").strip("/").casefold()
+
+
+def include_matches(path: str, pattern: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    return fnmatch(path, pattern) or fnmatch(name, pattern)
+
+
+def sibling_names(model: dict) -> list[str]:
+    names = []
+    for row in model.get("siblings") or []:
+        if isinstance(row, dict) and row.get("rfilename"):
+            names.append(str(row["rfilename"]))
+    return names
+
+
+def include_problems(item: dict, files: list[str]) -> list[str]:
+    """Each include pattern must match at least one upstream file."""
+    problems = []
+    patterns = [str(pattern) for pattern in (item.get("include") or []) if str(pattern).strip()]
+    if not patterns or not files:
+        return problems
+    item_id = str(item.get("id") or "?")
+    for pattern in patterns:
+        if not any(include_matches(path, pattern) for path in files):
+            problems.append(f"Item {item_id} include pattern {pattern!r} matches no upstream files.")
+    return problems
 
 
 def license_label(raw: str) -> str:
@@ -128,7 +187,7 @@ def validate_catalog(catalog) -> list[str]:
         suite_dirs[int(row["n"])] = str(row["dir"])
     seen_ids: set[str] = set()
     seen_keys: set[str] = set()
-    seen_rel: set[str] = set()
+    seen_rel: dict[str, str] = {}
     for item in items:
         if not isinstance(item, dict):
             problems.append("An item is not an object.")
@@ -173,18 +232,27 @@ def validate_catalog(catalog) -> list[str]:
             if not HTTP_URL.fullmatch(url):
                 problems.append(f"Item {item_id} needs an https download_url.")
         rel = item.get("relpath")
-        if rel:
+        if not rel:
+            problems.append(f"Item {item_id} has no relpath.")
+        else:
             if safe_relative(str(rel)) is None:
                 problems.append(f"Item {item_id} has a folder that leaves the archive.")
-            elif str(rel) in seen_rel and item.get("method") != "manual":
-                problems.append(f"Item {item_id} reuses folder {rel}.")
-            seen_rel.add(str(rel))
+            key = relpath_key(str(rel))
+            if key in seen_rel:
+                problems.append(f"Item {item_id} reuses folder {rel} (same as {seen_rel[key]} on a case-insensitive disk).")
+            else:
+                seen_rel[key] = item_id
             expected_dir = suite_dirs.get(suite)
-            if expected_dir and not str(rel).replace("\\", "/").startswith(expected_dir + "/"):
+            path = str(rel).replace("\\", "/")
+            in_suite = bool(expected_dir) and path.startswith(expected_dir + "/")
+            in_manual_root = item.get("method") == "manual" and any(path.startswith(root) for root in MANUAL_ROOTS)
+            if expected_dir and not in_suite and not in_manual_root:
                 problems.append(f"Item {item_id} folder {rel} is outside suite dir {expected_dir}.")
         blob = json.dumps(item, ensure_ascii=False)
         if "\u2014" in blob or "\u2013" in blob:
             problems.append(f"Item {item_id} contains an em dash or en dash.")
+    if items and not catalog_is_sorted(items):
+        problems.append("Catalog items are not sorted alphabetically by maker and name within each section.")
     known_ids = {str(item.get("id")) for item in items if isinstance(item, dict)}
     pack_ids = set()
     numbers = []
@@ -468,6 +536,7 @@ def collect_and_apply(catalog: dict, fetch, *, add_new: bool = True) -> dict:
         "errors": [],
         "checked_hf": 0,
         "checked_github": 0,
+        "include_errors": [],
     }
     known = known_sources(catalog)
     authors = known_hf_authors(catalog)
@@ -484,6 +553,8 @@ def collect_and_apply(catalog: dict, fetch, *, add_new: bool = True) -> dict:
         report["checked_hf"] += 1
         if not isinstance(model, dict):
             continue
+        files = sibling_names(model)
+        report["include_errors"].extend(include_problems(item, files))
         changes = refresh_existing_hf(item, model)
         if changes:
             report["updated_items"].extend(changes)
@@ -512,7 +583,7 @@ def collect_and_apply(catalog: dict, fetch, *, add_new: bool = True) -> dict:
                 if item is None:
                     report["skipped"].append(f"{repo}: no license on the model card")
                     continue
-                if any(existing.get("relpath") == item["relpath"] for existing in catalog["items"]):
+                if any(relpath_key(str(existing.get("relpath") or "")) == relpath_key(item["relpath"]) for existing in catalog["items"]):
                     report["skipped"].append(f"{repo}: folder {item['relpath']} is already used")
                     continue
                 catalog["items"].append(item)
@@ -543,11 +614,13 @@ def collect_and_apply(catalog: dict, fetch, *, add_new: bool = True) -> dict:
         if tag and not matched:
             report["skipped"].append(f"{repo} {tag}: no catalog row matched this runtime")
 
+    sort_catalog_items(catalog)
     catalog["item_count"] = len(catalog.get("items") or [])
     return report
 
 
 def write_catalog(path: Path, catalog: dict) -> None:
+    sort_catalog_items(catalog)
     path.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -564,6 +637,8 @@ def refresh(
     fetch = fetch or default_fetch
     working = json.loads(json.dumps(catalog))
     report = collect_and_apply(working, fetch, add_new=add_new)
+    if report.get("include_errors"):
+        return catalog, {"ok": False, "problems": list(report["include_errors"]), "changed": False, **report}
     changed = bool(report["new_items"] or report["updated_items"])
     if changed:
         bump_version(working, today)

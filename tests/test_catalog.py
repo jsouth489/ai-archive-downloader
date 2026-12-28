@@ -61,7 +61,7 @@ def test_sources_and_urls_are_well_formed():
         if item["method"] == "http":
             assert HTTP_URL.fullmatch(item["download_url"]), item
             assert item["relpath"] and ".." not in item["relpath"]
-        if item["method"] in {"hf_snapshot", "hf_files", "git", "pip", "docker"}:
+        if item["method"] in {"hf_snapshot", "hf_files", "git", "pip", "docker", "manual"}:
             assert item["relpath"] and ".." not in item["relpath"]
             assert not item["relpath"].startswith("/")
         if item["suite"] == 3 and item["method"].startswith("hf"):
@@ -84,10 +84,17 @@ def test_started_gated_manual_and_solo_packs():
         "orcarouter/Inkling-2-Mini-abliterated-GGUF",
         "orcarouter/Flint-abliterated-GGUF",
     }
-    manual = [item["name"] for item in items if item["method"] == "manual"]
+    manual = [item for item in items if item["method"] == "manual"]
     assert len(manual) == 5
-    assert not any(name.startswith("7-Zip") for name in manual)
-    assert any(name.startswith("LM Studio") for name in manual)
+    assert not any(item["name"].startswith("7-Zip") for item in manual)
+    assert any(item["name"].startswith("LM Studio") for item in manual)
+    assert all(item.get("relpath") for item in manual)
+    by_id = {item["id"]: item for item in manual}
+    assert by_id["s09-020"]["download_url"] == "https://lmstudio.ai/download/latest/win32/x64"
+    assert by_id["s10-001"]["download_url"].endswith("cuda_13.5.0_windows_x86_64.exe")
+    assert by_id["s10-003"]["download_url"].endswith("python-3.14.11-amd64.exe")
+    assert by_id["s10-002"]["download_url"] is None
+    assert by_id["s10-006"]["download_url"] is None
     packs_for = {}
     for pack in data["packs"]:
         for item_id in pack["item_ids"]:
@@ -122,6 +129,14 @@ def test_known_urls_were_not_rewritten():
     qwen = items["Qwen4-35B-A3B Q4_K_M GGUF + vision projector"]
     assert qwen["src"] == "ggml-org/Qwen4-35B-A3B-GGUF"
     assert qwen["include"] == ["*Q4_K_M*", "mmproj*"]
+    heretic = items["DavidAU Qwen3.8-27B Ultimate Heretic Q4_K_M GGUF + vision projector"]
+    assert heretic["include"][0] == "Qwen3.8-27B-Ultimate-Heretic-2.1ARA-Uncn-Turbo-Brilli-50x-AGI-NEO-MTP-Q4_K_M.gguf"
+    image = items["Qwen-Image 2.1 Uncensored Q4_K_M GGUF with text encoder and VAE"]
+    assert image["include"][0] == "qwen-image-2.1-turbo-Q4_K_M.gguf"
+    dealign = next(item for item in catalog()["items"] if item["id"] == "s11-071")
+    atomic = next(item for item in catalog()["items"] if item["id"] == "s11-069")
+    assert dealign["relpath"].casefold() != atomic["relpath"].casefold()
+    assert dealign["relpath"] == "11-uncensored/dealignai-Qwen4-35B-A3B-UNCENSORED-GGUF"
     assert items["LTX-2.5 (video with synced audio)"]["src"] == "Lightricks/LTX-2.5"
     docker = items["vLLM Docker image (vllm/vllm-openai)"]
     assert docker["docker_image"] == "vllm/vllm-openai:latest"

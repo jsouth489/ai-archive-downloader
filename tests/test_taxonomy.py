@@ -298,17 +298,17 @@ def test_dropdown_facets_have_no_empty_options_and_filters_combine():
 
     flux = [item["name"] for item in filter_items(items, {}, model="FLUX.2")]
     assert flux == [
+        "FLUX.2 klein 4B canonical repo",
         "FLUX.2 klein 4B diffusion model",
         "FLUX.2 klein 4B text encoder (qwen_3_4b)",
         "FLUX.2 klein 4B VAE",
-        "FLUX.2 klein 4B canonical repo",
     ]
     both = filter_items(items, {}, maker="Qwen", model="Qwen4")
     assert [item["name"] for item in both if item["suite"] != 11] == [
         "Qwen4-35B-A3B (BF16 safetensors)",
+        "Qwen4-35B-A3B abliterated Q4_K_M (community)",
         "Qwen4-35B-A3B FP8",
         "Qwen4-35B-A3B Q4_K_M GGUF + vision projector",
-        "Qwen4-35B-A3B abliterated Q4_K_M (community)",
     ]
     assert all("uncensored" in item["tags"] for item in both if item["suite"] == 11)
     assert "OBLITERATUS Qwen4-35B-A3B (safetensors)" in [item["name"] for item in both]
@@ -316,7 +316,7 @@ def test_dropdown_facets_have_no_empty_options_and_filters_combine():
     unsloth = [item["name"] for item in filter_items(items, {}, q="unsloth")]
     assert "Gemma 4 31B Q4_K_M GGUF" in unsloth
     assert "Unsloth source" in unsloth
-    assert filter_items(items, {}, model="Qwen2.5")[0]["name"] == "Qwen-Image-Edit-2511 text encoder (qwen_2.5_vl_7b)"
+    assert any(item["name"] == "Qwen-Image-Edit-2511 text encoder (qwen_2.5_vl_7b)" for item in filter_items(items, {}, model="Qwen2.5"))
 
 
 def test_hyphen_and_version_spellings_do_not_fall_through():
@@ -332,8 +332,8 @@ def test_hyphen_and_version_spellings_do_not_fall_through():
 
 def test_static_assets_are_cache_busted_at_v7():
     html = INDEX.read_text(encoding="utf-8")
-    assert 'styles.css?v=17' in html
-    assert 'app.js?v=17' in html
+    assert 'styles.css?v=18' in html
+    assert 'app.js?v=18' in html
     assert "\u2014" not in html
     assert "\u2013" not in html
 
