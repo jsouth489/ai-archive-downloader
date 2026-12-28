@@ -6,7 +6,7 @@
 # this computer (the container's gateway). To use it from other computers, set
 # AI_ARCHIVE_ALLOW_NETWORK=1 and turn on team mode, ideally behind a reverse proxy.
 # Set TZ (for example -e TZ=America/Chicago) so the download window uses your local time.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git git-lfs curl aria2 par2 tzdata \
