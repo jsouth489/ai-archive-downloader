@@ -51,8 +51,9 @@ def normalize_folder_path(path: str) -> str:
     if is_unc(slashed) or slashed.startswith("\\\\"):
         parts = [part for part in slashed.split("\\") if part]
         return "\\\\" + "\\".join(parts) if parts else "\\\\"
-    if os.name == "nt":
-        return str(Path(text).expanduser())
+    if text.startswith("/") and not text.startswith("//"):
+        # A POSIX path stays as the dialog or the user wrote it, even on Windows.
+        return text
     return str(Path(text).expanduser())
 
 

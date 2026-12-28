@@ -16,6 +16,11 @@ def _allow_picker(monkeypatch):
     monkeypatch.setattr(fsbrowse, "in_container", lambda exists=None: False)
 
 
+def test_posix_dialog_paths_are_kept_on_windows(monkeypatch):
+    monkeypatch.setattr(fsbrowse.os, "name", "nt")
+    assert fsbrowse.normalize_folder_path("/media/sam/archive") == "/media/sam/archive"
+
+
 def test_unc_and_pasted_paths_keep_the_windows_share_form():
     assert fsbrowse.normalize_folder_path(r"\\GigaNAS\share\AI Archive") == r"\\GigaNAS\share\AI Archive"
     assert fsbrowse.normalize_folder_path("//GigaNAS/share/AI Archive") == r"\\GigaNAS\share\AI Archive"
