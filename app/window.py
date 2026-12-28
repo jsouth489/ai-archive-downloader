@@ -21,6 +21,7 @@ _window: Any = None
 _server = None
 _tray_icon = None
 _keep_running = False
+_shutting_down = False
 
 
 def headless(env: dict | None = None, platform: str | None = None) -> bool:
@@ -141,21 +142,53 @@ def _stop_server() -> None:
         server.should_exit = True
 
 
-def _on_closing():
-    """Hide to the tray when it is running; otherwise let the window close and stop the server."""
-    if _keep_running and _tray_icon is not None:
+def _stop_tray() -> None:
+    icon = _tray_icon
+    stop = getattr(icon, "stop", None)
+    if callable(stop):
         try:
-            _window.hide()
+            stop()
         except Exception:  # noqa: BLE001
-            return False
-        return False
+            return
+
+
+def reset_runtime_state() -> None:
+    """Clear process-wide window state. Used when a window session ends and in tests."""
+    global _window, _server, _tray_icon, _keep_running, _shutting_down
+    with _lock:
+        _window = None
+        _server = None
+        _tray_icon = None
+        _keep_running = False
+        _shutting_down = False
+
+
+def request_shutdown(*, destroy_window: bool = True) -> None:
+    """Stop the tray icon, the HTTP server, and optionally destroy the native window."""
+    global _keep_running, _shutting_down
+    with _lock:
+        already = _shutting_down
+        _keep_running = False
+        _shutting_down = True
+        window = _window
     _stop_server()
+    _stop_tray()
+    if destroy_window and not already and window is not None:
+        try:
+            window.destroy()
+        except Exception:  # noqa: BLE001
+            return
+
+
+def _on_closing():
+    """Closing the desktop window ends the whole app, including the server and tray icon."""
+    request_shutdown(destroy_window=False)
     return True
 
 
 def run_window(app, host: str, port: int, url: str, tray_icon=None) -> bool:
     """Show the native window. False when the window could not start."""
-    global _window, _server, _tray_icon, _keep_running
+    global _window, _server, _tray_icon, _keep_running, _shutting_down
     try:
         import uvicorn
         import webview
@@ -168,10 +201,12 @@ def run_window(app, host: str, port: int, url: str, tray_icon=None) -> bool:
         _server = server
         _tray_icon = tray_icon
         _keep_running = tray_icon is not None
+        _shutting_down = False
     thread.start()
     if not _wait_until_up(host, port):
         server.should_exit = True
         thread.join(timeout=5)
+        reset_runtime_state()
         return False
     try:
         created = webview.create_window(TITLE, url, width=1280, height=840, min_size=(900, 600))
@@ -184,16 +219,11 @@ def run_window(app, host: str, port: int, url: str, tray_icon=None) -> bool:
             _window = None
         server.should_exit = True
         thread.join(timeout=10)
+        reset_runtime_state()
         return False
-    with _lock:
-        _window = None
-        keep = _keep_running and _tray_icon is not None
-    if keep:
-        while thread.is_alive() and not server.should_exit:
-            time.sleep(0.2)
-    else:
-        server.should_exit = True
-        thread.join(timeout=60)
+    request_shutdown(destroy_window=False)
+    thread.join(timeout=60)
+    reset_runtime_state()
     return True
 
 
@@ -205,13 +235,4 @@ def attach_tray(icon) -> None:
 
 
 def shutdown_from_tray() -> None:
-    global _keep_running
-    with _lock:
-        _keep_running = False
-    window = _window
-    if window is not None:
-        try:
-            window.destroy()
-        except Exception:  # noqa: BLE001
-            window = None
-    _stop_server()
+    request_shutdown(destroy_window=True)

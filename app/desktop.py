@@ -20,8 +20,10 @@ TITLE = "Offline AI Archive"
 LOG_NAME = "offline-ai-archive.log"
 LOG_MAX_BYTES = 5 * 1024 * 1024
 CREATE_NO_WINDOW = 0x08000000
+INSTANCE_MUTEX = "OfflineAIArchive"
 
 _windowless = False
+_mutex_handle = None
 
 
 def _data_dir_argument(argv: list[str]) -> str | None:
@@ -77,6 +79,26 @@ def alert(text: str) -> bool:
             return False
         return True
     return False
+
+
+def _create_mutex(name: str):
+    import ctypes
+
+    return ctypes.windll.kernel32.CreateMutexW(None, True, name)
+
+
+def hold_instance_mutex(name: str = INSTANCE_MUTEX) -> bool:
+    """Create a named mutex that lasts until this process exits. True when this process holds it."""
+    global _mutex_handle
+    if sys.platform != "win32":
+        return False
+    if _mutex_handle:
+        return True
+    handle = _create_mutex(name)
+    if not handle:
+        return False
+    _mutex_handle = handle
+    return True
 
 
 def run(argv: list[str]) -> int:

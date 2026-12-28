@@ -181,6 +181,7 @@ def test_the_windows_app_has_no_console_window_and_a_command_beside_it():
     for package in ("pywebview>=5.0", "pystray>=0.19,<1", "Pillow>=10,<13"):  # the same pins on both systems
         assert f'"{package}"' in install and f'"{package}"' in script
     assert "webview.platforms.winforms" in spec and "clr_loader" in spec
+    assert "app.ico" in spec
     assert "offline-ai-archive.exe --version" in windows and "tray --check" in windows
 
 
