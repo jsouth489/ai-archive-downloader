@@ -200,6 +200,25 @@ def test_the_mac_alert_passes_its_text_as_data(monkeypatch):
     assert not any(text in part for part in calls[0][:-1])
 
 
+def test_windows_instance_mutex_is_held_for_the_life_of_the_process(monkeypatch):
+    created = []
+
+    class Kernel:
+        def CreateMutexW(self, security, owner, name):
+            created.append((owner, name))
+            return 42
+
+    monkeypatch.setattr(desktop.sys, "platform", "linux")
+    monkeypatch.setattr(desktop, "_mutex_handle", None)
+    assert desktop.hold_instance_mutex() is False
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+    monkeypatch.setattr(desktop, "_create_mutex", lambda name: created.append((True, name)) or 42)
+    assert desktop.hold_instance_mutex() is True
+    assert created == [(True, desktop.INSTANCE_MUTEX)]
+    assert desktop.hold_instance_mutex() is True
+    assert created == [(True, desktop.INSTANCE_MUTEX)], "the mutex is created once per process"
+
+
 def test_tray_check_says_whether_the_icon_can_show(monkeypatch, capsys):
     monkeypatch.setattr("app.tray.load_pystray", lambda: None)
     assert cli.main(["tray", "--check"]) == 1

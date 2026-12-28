@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=18">
+  <link rel="stylesheet" href="/static/styles.css?v=19">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the main content</a>
@@ -74,6 +74,7 @@
           <button type="button" id="refresh-anyway" data-testid="refresh-anyway" data-role-min="operator" hidden>Queue anyway</button>
           <span id="refresh-status" data-testid="refresh-status" class="meta" role="status"></span>
           <button class="primary" type="button" id="add-repo-open" data-testid="add-repo-open" data-role-min="admin">Add model</button>
+          <button type="button" id="quit-app" data-testid="quit-app">Quit</button>
         </div>
       </header>
 
@@ -783,6 +784,7 @@
               <label class="check"><input id="auto-verify-checksums" data-testid="auto-verify-checksums" type="checkbox" checked> Auto-verify upstream checksums after download</label>
               <label class="check"><input id="second-opinion-verify" data-testid="second-opinion-verify" type="checkbox" checked> Also run hf cache verify on Hugging Face downloads (a second, independent check)</label>
               <label class="check"><input id="scan-pickles" data-testid="scan-pickles" type="checkbox" checked> Scan pickle files after each download</label>
+              <label class="check"><input id="auto-resolve-hf" data-testid="auto-resolve-hf" type="checkbox" checked> Automatically resolve Hugging Face CLI / downloader when needed</label>
               <label>Max checksum mismatch retries
                 <input id="checksum-max-retries" data-testid="checksum-max-retries" type="number" min="0" max="10" value="2">
               </label>
@@ -1137,6 +1139,6 @@
     </div>
     <div id="updates-list" data-testid="updates-list"></div>
   </section>
-  <script src="/static/app.js?v=18"></script>
+  <script src="/static/app.js?v=19"></script>
 </body>
 </html>

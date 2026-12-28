@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import UTC, datetime
 from urllib.request import Request, urlopen
 
 logger = logging.getLogger("archive.updates")
@@ -23,11 +24,12 @@ class CatalogUpdater:
     def __init__(self, fetch=None, feed_url: str = DEFAULT_FEED):
         self.fetch = fetch or default_fetch
         self.feed_url = feed_url
-        self.last = {"checked": False, "feed_new": [], "upstream_new": [], "error": ""}
+        self.last = {"checked": False, "checked_at": "", "feed_new": [], "upstream_new": [], "error": ""}
 
     def status(self) -> dict:
         return {
             "checked": self.last.get("checked", False),
+            "checked_at": self.last.get("checked_at") or "",
             "feed_url": self.feed_url,
             "feed_count": len(self.last.get("feed_new") or []),
             "upstream_count": len(self.last.get("upstream_new") or []),
@@ -93,7 +95,8 @@ class CatalogUpdater:
                     "note": f"Newer GitHub release {tag}.",
                     "download_url": ((release.get("assets") or [{}])[0] or {}).get("browser_download_url"),
                 })
-        self.last = {"checked": True, "feed_new": feed_new, "upstream_new": upstream_new, "error": error}
+        checked_at = datetime.now(UTC).replace(microsecond=0).isoformat()
+        self.last = {"checked": True, "checked_at": checked_at, "feed_new": feed_new, "upstream_new": upstream_new, "error": error}
         return self.status()
 
 

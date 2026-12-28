@@ -47,7 +47,14 @@ def register(app: FastAPI) -> None:
         detected = detect_hardware(app.state.state.base_dir if app.state.state.chosen else None)
         items = app.state.catalog.all_items(app.state.custom.items())
         records = app.state.state.snapshot()["items"]
-        detected["fits"] = advise_plan(items, records, detected.get("ram_gb"), detected.get("vram_gb"), detected.get("free_gb"))
+        detected["fits"] = advise_plan(
+            items,
+            records,
+            detected.get("ram_gb"),
+            detected.get("vram_gb"),
+            detected.get("free_gb"),
+            bool(detected.get("unified_memory")),
+        )
         return detected
 
     @app.post("/api/compliance/export")

@@ -1,7 +1,8 @@
 """Entry point for the Windows build.
 
-OfflineAIArchive.exe has no console window: a double-click starts the tray icon and writes its log
-to the data folder. offline-ai-archive.exe, beside it, is the same app for a terminal or a script.
+OfflineAIArchive.exe has no console window: a double-click opens the desktop window and writes its log
+to the data folder. Closing that window ends the whole app. offline-ai-archive.exe, beside it, is the
+same app for a terminal or a script.
 """
 
 import sys

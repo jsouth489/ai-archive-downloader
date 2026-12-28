@@ -19,8 +19,12 @@ TITLE = "Offline AI Archive"
 _lock = threading.Lock()
 _window: Any = None
 _server = None
+_server_thread: threading.Thread | None = None
 _tray_icon = None
 _keep_running = False
+_shutting_down = False
+SHUTDOWN_SECONDS = 3.0
+_force_exit = bool(getattr(sys, "frozen", False)) or os.environ.get("AI_ARCHIVE_FORCE_EXIT") == "1"
 
 
 def headless(env: dict | None = None, platform: str | None = None) -> bool:
@@ -141,21 +145,73 @@ def _stop_server() -> None:
         server.should_exit = True
 
 
-def _on_closing():
-    """Hide to the tray when it is running; otherwise let the window close and stop the server."""
-    if _keep_running and _tray_icon is not None:
+def _stop_tray() -> None:
+    icon = _tray_icon
+    if icon is None or icon is True:
+        return
+    stop = getattr(icon, "stop", None)
+    if callable(stop):
         try:
-            _window.hide()
+            stop()
         except Exception:  # noqa: BLE001
-            return False
-        return False
+            return
+
+
+def reset_runtime_state() -> None:
+    """Clear process-wide window state. Used when a window session ends and in tests."""
+    global _window, _server, _server_thread, _tray_icon, _keep_running, _shutting_down
+    with _lock:
+        _window = None
+        _server = None
+        _server_thread = None
+        _tray_icon = None
+        _keep_running = False
+        _shutting_down = False
+
+
+def shutdown_runtime(timeout: float = SHUTDOWN_SECONDS, force: bool = True, destroy_window: bool = False) -> None:
+    """Stop the tray, the HTTP server, and background work. Force-exit if anything is still alive."""
+    global _shutting_down, _keep_running, _window
+    with _lock:
+        already = _shutting_down
+        _shutting_down = True
+        _keep_running = False
+    if already and not force:
+        return
+    _stop_tray()
+    window = _window
+    if destroy_window and window is not None:
+        try:
+            window.destroy()
+        except Exception:  # noqa: BLE001
+            window = None
     _stop_server()
+    thread = _server_thread
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=timeout)
+    if force and _force_exit:
+        # pywebview, pythonnet, and the tray can leave non-daemon threads on Windows.
+        os._exit(0)
+
+
+def request_shutdown(*, destroy_window: bool = True) -> None:
+    """Stop the tray icon, the HTTP server, and optionally destroy the native window."""
+    shutdown_runtime(timeout=SHUTDOWN_SECONDS, force=False, destroy_window=destroy_window)
+
+
+def _on_closing():
+    """The window X, Alt+F4, and the OS close signal all stop the whole app."""
+    shutdown_runtime(timeout=SHUTDOWN_SECONDS, force=False, destroy_window=False)
     return True
+
+
+def _on_closed():
+    shutdown_runtime(timeout=SHUTDOWN_SECONDS, force=True, destroy_window=False)
 
 
 def run_window(app, host: str, port: int, url: str, tray_icon=None) -> bool:
     """Show the native window. False when the window could not start."""
-    global _window, _server, _tray_icon, _keep_running
+    global _window, _server, _server_thread, _tray_icon, _keep_running, _shutting_down
     try:
         import uvicorn
         import webview
@@ -166,34 +222,40 @@ def run_window(app, host: str, port: int, url: str, tray_icon=None) -> bool:
     thread = threading.Thread(target=server.run, name="archive-server", daemon=True)
     with _lock:
         _server = server
-        _tray_icon = tray_icon
-        _keep_running = tray_icon is not None
+        _server_thread = thread
+        if tray_icon not in {None, True}:
+            _tray_icon = tray_icon
+        _keep_running = False
+        _shutting_down = False
+    state = getattr(app, "state", None)
+    if state is not None:
+        state.uvicorn_server = server
     thread.start()
     if not _wait_until_up(host, port):
         server.should_exit = True
         thread.join(timeout=5)
+        reset_runtime_state()
         return False
     try:
         created = webview.create_window(TITLE, url, width=1280, height=840, min_size=(900, 600))
         with _lock:
             _window = created
         created.events.closing += _on_closing
+        closed = getattr(created.events, "closed", None)
+        if closed is not None:
+            closed += _on_closed
         webview.start()
     except Exception:  # noqa: BLE001
         with _lock:
             _window = None
         server.should_exit = True
-        thread.join(timeout=10)
+        thread.join(timeout=SHUTDOWN_SECONDS)
+        reset_runtime_state()
         return False
     with _lock:
         _window = None
-        keep = _keep_running and _tray_icon is not None
-    if keep:
-        while thread.is_alive() and not server.should_exit:
-            time.sleep(0.2)
-    else:
-        server.should_exit = True
-        thread.join(timeout=60)
+    shutdown_runtime(timeout=SHUTDOWN_SECONDS, force=True, destroy_window=False)
+    reset_runtime_state()
     return True
 
 
@@ -201,17 +263,8 @@ def attach_tray(icon) -> None:
     global _tray_icon, _keep_running
     with _lock:
         _tray_icon = icon
-        _keep_running = icon is not None
+        _keep_running = False
 
 
 def shutdown_from_tray() -> None:
-    global _keep_running
-    with _lock:
-        _keep_running = False
-    window = _window
-    if window is not None:
-        try:
-            window.destroy()
-        except Exception:  # noqa: BLE001
-            window = None
-    _stop_server()
+    shutdown_runtime(timeout=SHUTDOWN_SECONDS, force=True, destroy_window=True)

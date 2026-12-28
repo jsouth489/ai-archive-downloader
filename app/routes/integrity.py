@@ -56,11 +56,27 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/items/{item_id}/check-latest")
     def check_item_latest(item_id: str):
+        from datetime import UTC, datetime
+
         item = _require_item(app, item_id)
+        fetch = app.state.latest_fetch or app.state.checksum_fetch
         try:
-            return check_latest(item, fetch=app.state.latest_fetch)
+            result = check_latest(item, fetch=fetch, token=app.state.tokens.get())
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(502, f"Could not check the latest release: {exc}") from exc
+        checked = datetime.now(UTC).replace(microsecond=0).isoformat()
+        result["id"] = item_id
+        result["last_checked"] = checked
+        fields = {
+            "last_checked": checked,
+            "last_updated": result.get("last_updated") or "",
+            "latest_version": result.get("version") or "",
+            "latest_size": result.get("size"),
+            "latest_message": result.get("message") or "",
+        }
+        app.state.state.update_record(item_id, **fields)
+        app.state.state.save()
+        return result
 
     @app.post("/api/hash/generate")
     def hash_generate(body: HashIn):

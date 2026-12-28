@@ -106,21 +106,34 @@ class PrereqChecker:
         return result
 
     def install_hf(self) -> dict:
+        from app.hf_download import huggingface_hub_ready
         from app.util import pip_command
 
+        if huggingface_hub_ready():
+            self.invalidate()
+            return {
+                "ok": True,
+                "command": "bundled huggingface_hub",
+                "output": "Hugging Face downloads use the huggingface_hub library that ships with this app. No separate Python install is required.",
+            }
         try:
             argv = pip_command("install", "-U", *HF_PACKAGES)
         except RuntimeError as exc:
             return {"ok": False, "command": "", "output": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - never leak a raw Python traceback to the UI
+            return {"ok": False, "command": "", "output": f"Could not start the Hugging Face install ({exc.__class__.__name__})."}
         code, out, err = self._run(argv)
         self.invalidate()
         return {"ok": code == 0, "command": " ".join(argv), "output": (out + "\n" + err).strip()}
 
     def _tool(self, name: str, fix: str) -> dict:
         if name == "hf":
+            from app.hf_download import huggingface_hub_ready
             from app.installers import find_hf_binary
 
             path = find_hf_binary()
+            if huggingface_hub_ready():
+                return {"ok": True, "path": path or "huggingface_hub", "fix": fix, "optional": False, "library": True}
         else:
             path = shutil.which(name) or shutil.which(name + ".exe")
         return {"ok": bool(path), "path": path, "fix": fix, "optional": False}

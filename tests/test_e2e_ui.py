@@ -98,7 +98,7 @@ def test_filters_packs_queue_and_prereqs(page):
     expect(tab.get_by_test_id("prereq-curl")).to_be_visible()
     expect(tab.get_by_test_id("add-repo-open")).to_be_visible()
     expect(tab.get_by_text("Copy fix")).to_have_count(0)
-    expect(tab.get_by_test_id("install-now-hf")).to_be_visible()
+    expect(tab.get_by_test_id("prereq-hf")).to_be_visible()
     expect(tab.get_by_test_id("set-token")).to_be_visible()
     tab.get_by_test_id("tab-catalog").click()
     expect(tab.get_by_test_id("section-open_weight_models")).to_be_visible()
@@ -177,9 +177,12 @@ def test_settings_manual_and_hashes(page):
     expect(tab.get_by_test_id(f"manual-{studio['id']}")).to_be_checked()
     tab.locator("[data-testid=manual-list] article", has_text="LM Studio").get_by_role("button", name="Check Latest Version & Size").click()
     expect(tab.get_by_test_id("flash")).to_contain_text("LM Studio")
-    tab.get_by_test_id("install-now-hf").click()
-    expect(tab.get_by_test_id("installer-status")).to_contain_text("finished", timeout=10000)
-    expect(tab.get_by_test_id("installer-status")).to_contain_text("huggingface_hub")
+    if tab.get_by_test_id("install-now-hf").count():
+        tab.get_by_test_id("install-now-hf").click()
+        expect(tab.get_by_test_id("installer-status")).to_contain_text("finished", timeout=10000)
+        expect(tab.get_by_test_id("installer-status")).to_contain_text("huggingface_hub")
+    else:
+        expect(tab.get_by_test_id("prereq-hf")).to_contain_text("ready")
     tab.get_by_test_id("prereq-hf_login").click()
     expect(tab.get_by_test_id("login-popover")).to_be_visible()
     tab.get_by_test_id("choose-folder").click()
@@ -399,8 +402,8 @@ def test_filters_tabs_and_modals(page):
     tab, _errors, _failed, ui = page
     script = tab.locator("script[src*='app.js']").get_attribute("src")
     style = tab.locator("link[href*='styles.css']").get_attribute("href")
-    assert script and "v=18" in script
-    assert style and "v=18" in style
+    assert script and "v=19" in script
+    assert style and "v=19" in style
 
     tab.get_by_test_id("tab-catalog").click()
     expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 289 of 289")
@@ -952,3 +955,41 @@ def test_v10_star_a_row_and_build_a_list(page):
     expect(tab.get_by_test_id("list-laptop-kit")).to_have_count(0)
     expect(tab.get_by_test_id("collection-filter")).to_have_value("all")
     tab.request.delete(ui["base"] + "/api/favorites/" + row["id"], headers={**AUTH, "Origin": ui["base"]})
+
+
+def test_joe_catalog_queue_delete_space_and_notices(page):
+    tab, _errors, _failed, ui = page
+    tab.get_by_test_id("tab-catalog").click()
+    tab.get_by_test_id("section-open_weight_models").click()
+    maker_buttons = tab.locator("#item-list button.section-head")
+    labels = maker_buttons.all_text_contents()
+    assert labels
+    assert all("Show " not in label and "Hide " not in label for label in labels)
+    names = [label.lstrip("▸▾ ").split(" (")[0].strip() for label in labels]
+    assert names == sorted(names, key=str.casefold)
+    tab.get_by_test_id("search").fill("Qwen4-35B-A3B (BF16")
+    card = tab.get_by_test_id("item-s01-001")
+    expect(card).to_be_visible()
+    card.get_by_role("button", name="Check Latest Version & Size").click()
+    expect(tab.get_by_test_id("item-feedback-s01-001")).to_be_visible(timeout=15000)
+    expect(tab.get_by_test_id("item-feedback-s01-001")).not_to_contain_text("single vendor release feed")
+    card.get_by_test_id("queue-s01-001").click()
+    expect(tab.get_by_test_id("item-feedback-s01-001")).to_contain_text("Queued", timeout=10000)
+    tab.get_by_test_id("tab-settings").click()
+    expect(tab.get_by_test_id("auto-resolve-hf")).to_be_checked()
+    tab.get_by_test_id("tab-catalog").click()
+    tab.get_by_test_id("search").fill("")
+    tab.get_by_test_id("suite-filter").select_option("3")
+    banner = tab.get_by_test_id("gguf-trap")
+    expect(banner).to_be_visible()
+    tab.get_by_test_id("dismiss-gguf-banner").click()
+    expect(banner).to_be_hidden()
+    expect(tab.get_by_test_id("stats")).to_contain_text("Archive uses")
+    tab.get_by_test_id("tab-queue").click()
+    if tab.locator("[data-action='cancel']").count():
+        tab.locator("[data-action='cancel']").first.click()
+        tab.get_by_test_id("tab-catalog").click()
+        tab.get_by_test_id("clear-filters").click()
+        tab.get_by_test_id("search").fill("Qwen4-35B-A3B (BF16")
+        expect(tab.get_by_test_id("delete-files-s01-001")).to_be_visible()
+        expect(tab.get_by_test_id("space-s01-001")).to_be_visible()
