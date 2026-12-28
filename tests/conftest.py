@@ -34,7 +34,8 @@ class FakeClock:
 
 
 def prereq_runner(argv):
-    if argv[:3] == ["hf", "auth", "whoami"]:
+    name = Path(argv[0]).name.lower() if argv else ""
+    if name in {"hf", "hf.exe"} and argv[1:3] == ["auth", "whoami"]:
         return (1, "", "not logged in")
     return (0, "ok", "")
 

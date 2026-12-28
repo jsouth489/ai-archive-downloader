@@ -31,7 +31,11 @@ TRAY_IMPORTS = ["pystray", "pystray._win32", "PIL.Image", "PIL.ImageDraw"] if HA
 WEBVIEW_DATAS, WEBVIEW_BINS, WEBVIEW_HIDDEN = collect_all("webview")
 PN_DATAS, PN_BINS, PN_HIDDEN = collect_all("pythonnet")
 CL_DATAS, CL_BINS, CL_HIDDEN = collect_all("clr_loader")
-datas += WEBVIEW_DATAS + PN_DATAS + CL_DATAS + collect_data_files("webview")
+# huggingface_hub is imported inside the download thread, and hf_xet is a native library.
+# collect_all pulls the package data and the xet binaries into the frozen folder.
+HUB_DATAS, HUB_BINS, HUB_HIDDEN = collect_all("huggingface_hub")
+XET_DATAS, XET_BINS, XET_HIDDEN = collect_all("hf_xet")
+datas += WEBVIEW_DATAS + PN_DATAS + CL_DATAS + HUB_DATAS + XET_DATAS + collect_data_files("webview")
 webview_imports = [
     "webview",
     "webview.platforms.winforms",
@@ -42,13 +46,20 @@ webview_imports = [
     *PN_HIDDEN,
     *CL_HIDDEN,
 ]
+hub_imports = [
+    "huggingface_hub",
+    "hf_xet",
+    *HUB_HIDDEN,
+    *XET_HIDDEN,
+    *collect_submodules("huggingface_hub"),
+]
 
 a = Analysis(  # noqa: F821
     [str(ROOT / "packaging" / "windows" / "launcher.py")],
     pathex=[str(ROOT)],
-    binaries=[*WEBVIEW_BINS, *PN_BINS, *CL_BINS],
+    binaries=[*WEBVIEW_BINS, *PN_BINS, *CL_BINS, *HUB_BINS, *XET_BINS],
     datas=datas,
-    hiddenimports=collect_submodules("app") + collect_submodules("uvicorn") + collect_submodules("huggingface_hub") + TRAY_IMPORTS + webview_imports,
+    hiddenimports=collect_submodules("app") + collect_submodules("uvicorn") + TRAY_IMPORTS + webview_imports + hub_imports,
     excludes=["tkinter.test", "unittest", "pytest"],
     noarchive=False,
 )

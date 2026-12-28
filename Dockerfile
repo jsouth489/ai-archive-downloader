@@ -16,8 +16,7 @@ RUN apt-get update \
 RUN useradd --create-home archive
 WORKDIR /app
 COPY requirements.lock ./
-RUN python -m pip install --no-cache-dir --require-hashes -r requirements.lock \
-    && python -m pip install --no-cache-dir "huggingface_hub[cli]>=2.7,<3" "hf_xet>=1.8,<2"
+RUN python -m pip install --no-cache-dir --require-hashes -r requirements.lock
 COPY app ./app
 COPY static ./static
 # The shipped catalog lives with the code, not in the data volume, so an upgrade is never

@@ -151,7 +151,9 @@ class PrereqChecker:
         if not hf_installed:
             result = {"ok": False, "detail": "Install the Hugging Face CLI, then run hf auth login.", "fix": LOGIN_FIX}
         else:
-            code, out, err = self._run(["hf", "auth", "whoami"])
+            from app.installers import find_hf_binary
+
+            code, out, err = self._run([find_hf_binary() or "hf", "auth", "whoami"])
             text = (out or "") + (err or "")
             if code == 0 and text.strip() and "not logged" not in text.lower():
                 result = {"ok": True, "detail": "Hugging Face CLI is logged in.", "fix": LOGIN_FIX}

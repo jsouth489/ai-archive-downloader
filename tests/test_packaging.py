@@ -182,6 +182,7 @@ def test_the_windows_app_has_no_console_window_and_a_command_beside_it():
         assert f'"{package}"' in install and f'"{package}"' in script
     assert "webview.platforms.winforms" in spec and "clr_loader" in spec
     assert "app.ico" in spec
+    assert 'collect_all("huggingface_hub")' in spec and 'collect_all("hf_xet")' in spec
     assert "offline-ai-archive.exe --version" in windows and "tray --check" in windows
 
 
