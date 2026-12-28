@@ -36,6 +36,72 @@ jobs:
       - run: python -m pip install "pytest>=8.3.0"
       - run: python -m pytest --ignore=tests/test_e2e_ui.py
 
+  windows-installer:
+    # Builds the Windows app and installer, installs it, checks shortcuts, then upgrades while the app is running.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install build packages
+        run: |
+          python -m pip install --require-hashes -r requirements.lock
+          python -m pip install pyinstaller "pywebview>=5.0" "pystray>=0.19,<1" "Pillow>=10,<13"
+      - name: Build the app folder and the installer
+        shell: pwsh
+        run: |
+          python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
+          choco install innosetup --no-progress -y
+          $version = python -c "import app; print(app.__version__)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Install, check shortcuts, upgrade over a running copy, then uninstall
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\installer\OfflineAIArchive-Setup-*.exe | Select-Object -First 1
+          if (-not $setup) { throw "The installer was not built." }
+          $dir = Join-Path $env:RUNNER_TEMP "Offline AI Archive"
+          $setupLog = Join-Path $env:RUNNER_TEMP "setup.log"
+          & $setup.FullName /VERYSILENT /NORESTART /SUPPRESSMSGBOXES /DIR="$dir" /LOG="$setupLog"
+          if ($LASTEXITCODE -ne 0) { Get-Content $setupLog; throw "Silent install failed with exit $LASTEXITCODE" }
+          if (-not (Test-Path (Join-Path $dir "OfflineAIArchive.exe"))) { throw "OfflineAIArchive.exe was not installed to $dir" }
+          $desktop = [Environment]::GetFolderPath("Desktop")
+          $desktopLink = Join-Path $desktop "Offline AI Archive.lnk"
+          if (-not (Test-Path $desktopLink)) { throw "Desktop shortcut missing: $desktopLink" }
+          $startLink = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Offline AI Archive\Offline AI Archive.lnk"
+          if (-not (Test-Path $startLink)) { throw "Start Menu shortcut missing: $startLink" }
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($link in @($desktopLink, $startLink)) {
+            $target = $shell.CreateShortcut($link).TargetPath
+            if ($target -ne (Join-Path $dir "OfflineAIArchive.exe")) { throw "$link points at $target" }
+          }
+          $uninstall = Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall" | Where-Object {
+            (Get-ItemProperty $_.PSPath).DisplayName -eq "Offline AI Archive"
+          }
+          if (-not $uninstall) { throw "Offline AI Archive is not registered in Apps & Features." }
+          $data = Join-Path $env:RUNNER_TEMP "archive-data"
+          $app = Start-Process (Join-Path $dir "OfflineAIArchive.exe") -ArgumentList "--data-dir", "`"$data`"", "--no-window" -PassThru
+          $ok = $false
+          for ($n = 0; $n -lt 40; $n++) {
+            try {
+              $health = Invoke-RestMethod "http://127.0.0.1:8765/api/health"
+              if ($health.app -eq "offline-ai-archive") { $ok = $true; break }
+            } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $ok) { throw "The installed app did not start." }
+          & $setup.FullName /VERYSILENT /NORESTART /SUPPRESSMSGBOXES /DIR="$dir" /LOG="$setupLog"
+          if ($LASTEXITCODE -ne 0) { Get-Content $setupLog; throw "Upgrade over a running copy failed with exit $LASTEXITCODE" }
+          Start-Sleep -Seconds 2
+          if (Get-Process -Name "OfflineAIArchive" -ErrorAction SilentlyContinue) { throw "Setup left OfflineAIArchive.exe running." }
+          if (-not $app.HasExited) { $app.Refresh(); if (-not $app.HasExited) { throw "The previous app process survived the upgrade." } }
+          $uninstaller = Join-Path $dir "unins000.exe"
+          if (-not (Test-Path $uninstaller)) { throw "Uninstaller missing." }
+          & $uninstaller /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
+          $deadline = (Get-Date).AddSeconds(30)
+          while ((Test-Path (Join-Path $dir "OfflineAIArchive.exe")) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+          if (Test-Path (Join-Path $dir "OfflineAIArchive.exe")) { throw "Uninstall left OfflineAIArchive.exe behind." }
+
   start-script:
     # Runs ./start.sh the way a Mac or Linux user would, then checks the app answers and the wheel installs.
     strategy:
