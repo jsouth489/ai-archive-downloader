@@ -221,9 +221,7 @@ class InstallerJobs:
 
 def find_hf_binary(prefix: Path | None = None, executable: Path | None = None) -> str | None:
     """Locate hf, including the active virtualenv Scripts or bin directory."""
-    found = shutil.which("hf") or shutil.which("hf.exe")
-    if found:
-        return found
+    explicit = prefix is not None or executable is not None
     prefix = prefix or Path(sys.prefix)
     executable = executable or Path(sys.executable)
     candidates = [
@@ -233,6 +231,13 @@ def find_hf_binary(prefix: Path | None = None, executable: Path | None = None) -
         executable.resolve().parent / "hf",
         executable.resolve().parent / "hf.exe",
     ]
+    if explicit:
+        for candidate in candidates:
+            if candidate.is_file():
+                return str(candidate)
+    found = shutil.which("hf") or shutil.which("hf.exe")
+    if found:
+        return found
     for candidate in candidates:
         if candidate.is_file():
             return str(candidate)
