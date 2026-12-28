@@ -175,6 +175,9 @@ def run_server(args) -> int:
     mode = ui_mode(args)
     if already_running(host, args.port, mode != "none", prefer_browser=mode == "browser"):
         return 0
+    from app.desktop import hold_instance_mutex
+
+    hold_instance_mutex()
     data_dir = _data_dir(args.data_dir)
     allow_network = bool(args.allow_network or os.environ.get("AI_ARCHIVE_ALLOW_NETWORK") == "1")
     if allow_network:

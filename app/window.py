@@ -149,10 +149,24 @@ def _stop_tray() -> None:
     icon = _tray_icon
     if icon is None or icon is True:
         return
-    try:
-        icon.stop()
-    except Exception:  # noqa: BLE001
-        return
+    stop = getattr(icon, "stop", None)
+    if callable(stop):
+        try:
+            stop()
+        except Exception:  # noqa: BLE001
+            return
+
+
+def reset_runtime_state() -> None:
+    """Clear process-wide window state. Used when a window session ends and in tests."""
+    global _window, _server, _server_thread, _tray_icon, _keep_running, _shutting_down
+    with _lock:
+        _window = None
+        _server = None
+        _server_thread = None
+        _tray_icon = None
+        _keep_running = False
+        _shutting_down = False
 
 
 def shutdown_runtime(timeout: float = SHUTDOWN_SECONDS, force: bool = True, destroy_window: bool = False) -> None:
@@ -178,6 +192,11 @@ def shutdown_runtime(timeout: float = SHUTDOWN_SECONDS, force: bool = True, dest
     if force and _force_exit:
         # pywebview, pythonnet, and the tray can leave non-daemon threads on Windows.
         os._exit(0)
+
+
+def request_shutdown(*, destroy_window: bool = True) -> None:
+    """Stop the tray icon, the HTTP server, and optionally destroy the native window."""
+    shutdown_runtime(timeout=SHUTDOWN_SECONDS, force=False, destroy_window=destroy_window)
 
 
 def _on_closing():
@@ -208,28 +227,35 @@ def run_window(app, host: str, port: int, url: str, tray_icon=None) -> bool:
             _tray_icon = tray_icon
         _keep_running = False
         _shutting_down = False
-    app.state.uvicorn_server = server
+    state = getattr(app, "state", None)
+    if state is not None:
+        state.uvicorn_server = server
     thread.start()
     if not _wait_until_up(host, port):
         server.should_exit = True
         thread.join(timeout=5)
+        reset_runtime_state()
         return False
     try:
         created = webview.create_window(TITLE, url, width=1280, height=840, min_size=(900, 600))
         with _lock:
             _window = created
         created.events.closing += _on_closing
-        created.events.closed += _on_closed
+        closed = getattr(created.events, "closed", None)
+        if closed is not None:
+            closed += _on_closed
         webview.start()
     except Exception:  # noqa: BLE001
         with _lock:
             _window = None
         server.should_exit = True
         thread.join(timeout=SHUTDOWN_SECONDS)
+        reset_runtime_state()
         return False
     with _lock:
         _window = None
     shutdown_runtime(timeout=SHUTDOWN_SECONDS, force=True, destroy_window=False)
+    reset_runtime_state()
     return True
 
 

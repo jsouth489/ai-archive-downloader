@@ -1,5 +1,5 @@
 # PyInstaller spec for the Windows build: one folder with two programs that share everything.
-#     OfflineAIArchive.exe      the app: a double-click shows the tray icon and no console window
+#     OfflineAIArchive.exe      the app: a double-click opens the desktop window and no console window
 #     offline-ai-archive.exe    the same app as a command, for a terminal or a scheduled task
 # Build from the repository root:
 #     python -m pip install pyinstaller "pywebview>=5.0" "pystray>=0.19,<1" "Pillow>=10,<13"
@@ -55,8 +55,11 @@ a = Analysis(  # noqa: F821
 pyz = PYZ(a.pure)  # noqa: F821
 
 
+ICON = str(ROOT / "packaging" / "windows" / "app.ico")
+
+
 def program(name, console):
-    return EXE(pyz, a.scripts, [], exclude_binaries=True, name=name, console=console, icon=None)  # noqa: F821
+    return EXE(pyz, a.scripts, [], exclude_binaries=True, name=name, console=console, icon=ICON)  # noqa: F821
 
 
 window_app = program("OfflineAIArchive", console=not HAS_TRAY)
