@@ -42,7 +42,10 @@ def register(app: FastAPI) -> None:
 
     @app.get("/api/update-watch")
     def update_watch_status():
-        return app.state.update_watch.status()
+        status = app.state.update_watch.status()
+        updater = app.state.updater.status()
+        status["catalog_checked_at"] = updater.get("checked_at") or ""
+        return status
 
     @app.post("/api/update-watch/run")
     def update_watch_run():
