@@ -61,7 +61,7 @@ offline-ai-archive tray               # start with a tray icon: Open, Pause queu
 offline-ai-archive --version
 ```
 
-The Windows and Mac apps open a desktop window. **Open in browser** in the header, or `--browser`, opens the same app in a web browser. Docker and other headless starts use `--no-window`. If the desktop window cannot start, the app falls back to the browser. The tray icon needs the optional `pystray` and `Pillow` packages. Closing the window hides it to the tray when the tray is running; Quit on the tray stops the app.
+The Windows and Mac apps open a desktop window. **Open in browser** in the header, or `--browser`, opens the same app in a web browser. Docker and other headless starts use `--no-window`. If the desktop window cannot start, the app falls back to the browser. The tray icon needs the optional `pystray` and `Pillow` packages. Closing the window, Alt+F4, tray Quit, or the Quit button stops the server and exits the app.
 
 **Settings, App version** shows the running version and checks the app's GitHub releases for a newer one. **Download and verify** saves the release file in the data folder after its SHA-256 matches `SHA256SUMS.txt`. The running app is not replaced, and the archive folder is not touched.
 

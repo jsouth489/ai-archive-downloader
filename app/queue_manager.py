@@ -826,6 +826,17 @@ class QueueManager:
             # An upstream update fetches only the files the diff found, at that exact commit.
             item.update(include=list(plan["include"]), exclude=[], pinned_revision=plan["revision"])
         settings = self.state.settings()
+        if item.get("gated") and not (self.token_getter() if self.token_getter else None):
+            self.state.update_record(
+                item_id,
+                status="failed",
+                error=(
+                    f"{item.get('name') or item_id} is gated. Paste a Hugging Face token with Set Token / Log In, "
+                    "accept the license on the model page at https://huggingface.co/settings/tokens, then retry."
+                ),
+                auto_retry=False,
+            )
+            return False
         try:
             spec = build_spec(item, self.state.base_dir, settings)
             # A new transfer has not finished yet, so an old marker must not say it has.

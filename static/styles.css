@@ -168,7 +168,11 @@ nav.tabs button.on { background: var(--accent-soft); color: var(--accent); font-
 .view-title { margin: 0 0 var(--s3); font-size: 1.4rem; }
 main section { margin-bottom: var(--s5); }
 .add-panel, .login-pop, .installer, .drawer { padding: var(--s3); margin-bottom: var(--s3); box-shadow: var(--shadow); }
-.banner { padding: 12px var(--s3); margin-bottom: var(--s3); border-color: var(--warn); background: var(--warn-soft); }
+.banner { padding: 12px var(--s3); margin-bottom: var(--s3); border-color: var(--warn); background: var(--warn-soft); position: relative; }
+.banner-close { position: absolute; top: 6px; right: 8px; min-height: 28px; padding: 0 8px; }
+.item-feedback { grid-column: 1 / -1; margin-top: var(--s2); padding: var(--s2) 12px; border-radius: 8px; border: 1px solid var(--line); }
+.item-feedback.ok { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
+.item-feedback.bad { color: #ffd4cc; border-color: #ff5a4a; background: #4a1518; font-weight: 650; }
 .banner.bad { border-color: var(--bad); background: var(--bad-soft); display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
 .banner.bad[hidden] { display: none; }
 .panel-head, .row { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }

@@ -43,7 +43,7 @@ def item_space(base_dir: str, item: dict, seconds: float = SPACE_SECONDS) -> dic
     try:
         target = _target(base_dir, item)
     except ItemFilesError:
-        return {"bytes": 0, "files": 0, "measured": True, "exists": False}
+        return {"bytes": 0, "files": 0, "measured": True, "exists": False, "path": ""}
     deadline = time.monotonic() + seconds
     total = files = 0
     try:
@@ -52,14 +52,14 @@ def item_space(base_dir: str, item: dict, seconds: float = SPACE_SECONDS) -> dic
             if extra.is_file():
                 total += extra.stat().st_size
         if target.is_file():
-            return {"bytes": total + target.stat().st_size, "files": 1, "measured": True, "exists": True}
+            return {"bytes": total + target.stat().st_size, "files": 1, "measured": True, "exists": True, "path": str(target)}
         if not target.is_dir():
-            return {"bytes": total, "files": 0, "measured": True, "exists": False}
+            return {"bytes": total, "files": 0, "measured": True, "exists": False, "path": str(target)}
         for current, dirs, names in os.walk(target):
             dirs[:] = [name for name in dirs if not os.path.islink(os.path.join(current, name))]
             for name in names:
                 if time.monotonic() > deadline:
-                    return {"bytes": total, "files": files, "measured": False, "exists": True}
+                    return {"bytes": total, "files": files, "measured": False, "exists": True, "path": str(target)}
                 path = os.path.join(current, name)
                 try:
                     info = os.lstat(path)
@@ -69,8 +69,57 @@ def item_space(base_dir: str, item: dict, seconds: float = SPACE_SECONDS) -> dic
                     total += info.st_size
                     files += 1
     except OSError:
-        return {"bytes": total, "files": files, "measured": False, "exists": True}
-    return {"bytes": total, "files": files, "measured": True, "exists": True}
+        return {"bytes": total, "files": files, "measured": False, "exists": True, "path": str(target)}
+    return {"bytes": total, "files": files, "measured": True, "exists": True, "path": str(target)}
+
+
+def archive_usage(base_dir: str, seconds: float = 8.0) -> dict:
+    """Bytes used by the archive folder, plus free space on that drive."""
+    import shutil
+
+    root = Path(base_dir)
+    used = 0
+    files = 0
+    measured = True
+    deadline = time.monotonic() + seconds
+    if root.is_dir():
+        for current, dirs, names in os.walk(root):
+            dirs[:] = [name for name in dirs if not os.path.islink(os.path.join(current, name))]
+            for name in names:
+                if time.monotonic() > deadline:
+                    measured = False
+                    break
+                path = os.path.join(current, name)
+                try:
+                    info = os.lstat(path)
+                except OSError:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    used += info.st_size
+                    files += 1
+            if not measured:
+                break
+    free = None
+    try:
+        if root.exists():
+            free = int(shutil.disk_usage(root).free)
+        elif root.parent.exists():
+            free = int(shutil.disk_usage(root.parent).free)
+    except OSError:
+        free = None
+    return {"path": str(root), "used_bytes": used, "files": files, "free_bytes": free, "measured": measured}
+
+
+def delete_preview(base_dir: str, item: dict) -> dict:
+    space = item_space(base_dir, item, seconds=8)
+    return {
+        "id": item.get("id"),
+        "name": item.get("name") or item.get("id"),
+        "path": space.get("path") or "",
+        "bytes": int(space.get("bytes") or 0),
+        "files": int(space.get("files") or 0),
+        "exists": bool(space.get("exists")),
+    }
 
 
 def sharing_items(item: dict, items: list[dict]) -> list[dict]:
