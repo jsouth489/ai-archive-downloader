@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 
 from app.prereqs import HF_PACKAGES
-from app.util import NO_PYTHON, python_command
+from app.util import python_command
 
 INSTALL_TIMEOUT = 300
 
@@ -37,9 +37,30 @@ def install_plan(tool: str, env: dict | None = None) -> dict:
     system = env.get("os") or ""
     managers = set(env.get("managers") or [])
     if tool == "hf":
+        from app.hf_download import huggingface_hub_ready
+
+        if huggingface_hub_ready():
+            return {
+                "argv": [],
+                "display": "bundled huggingface_hub",
+                "fallback_argv": None,
+                "fallback_display": "",
+                "next_action": "",
+                "library_ok": True,
+            }
         base = python_command()
         if base is None:
-            plan = {"argv": None, "display": "", "fallback_argv": None, "fallback_display": "", "next_action": NO_PYTHON}
+            plan = {
+                "argv": None,
+                "display": "",
+                "fallback_argv": None,
+                "fallback_display": "",
+                "next_action": (
+                    "Hugging Face downloads need the huggingface_hub library. This packaged app normally includes it. "
+                    "Reinstall Offline AI Archive, or install Python from python.org and try again."
+                ),
+                "library_ok": False,
+            }
         else:
             argv = [*base, "-m", "pip", "install", "-U", *HF_PACKAGES]
             plan = {
@@ -48,6 +69,7 @@ def install_plan(tool: str, env: dict | None = None) -> dict:
                 "fallback_argv": None,
                 "fallback_display": "",
                 "next_action": "",
+                "library_ok": False,
             }
         if system == "Darwin" and "brew" in managers:
             plan["fallback_argv"] = ["brew", "install", "huggingface-cli"]
@@ -145,6 +167,11 @@ class InstallerJobs:
         }
         with self._lock:
             self.jobs[job_id] = job
+        if plan.get("library_ok"):
+            job["status"] = "finished"
+            job["ok"] = True
+            job["log"] = "Hugging Face downloads use the huggingface_hub library that ships with this app."
+            return dict(job)
         if not plan["argv"]:
             job["status"] = "needs_action"
             job["ok"] = False

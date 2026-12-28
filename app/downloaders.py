@@ -330,6 +330,16 @@ class RealDownloader:
             except OSError:
                 pass
             return GitCheckoutHandle(spec, self.runner, env)
+        if spec.method in {"hf_snapshot", "hf_files"}:
+            from app.hf_download import HfHubHandle, huggingface_hub_ready
+
+            if huggingface_hub_ready() and isinstance(self.runner, SubprocessRunner):
+                parent = str(Path(spec.dest).parent)
+                try:
+                    Path(parent).mkdir(parents=True, exist_ok=True)
+                except OSError:
+                    pass
+                return HfHubHandle(spec, token)
         argv = self._argv(spec, limiter)
         env = os.environ.copy()
         if token:

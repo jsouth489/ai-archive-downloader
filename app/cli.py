@@ -202,7 +202,12 @@ def run_server(args) -> int:
             return 0
         print("The desktop window could not start, so the app is opening in the browser.", file=sys.stderr)
         open_in_browser(url)
-    uvicorn.run(app, host=host, port=args.port, log_level="info")
+    server = uvicorn.Server(uvicorn.Config(app, host=host, port=args.port, log_level="info"))
+    app.state.uvicorn_server = server
+    server.run()
+    from app.window import shutdown_runtime
+
+    shutdown_runtime(timeout=3.0, force=mode != "none", destroy_window=False)
     return 0
 
 

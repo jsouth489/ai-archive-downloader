@@ -48,7 +48,7 @@ a = Analysis(  # noqa: F821
     pathex=[str(ROOT)],
     binaries=[*WEBVIEW_BINS, *PN_BINS, *CL_BINS],
     datas=datas,
-    hiddenimports=collect_submodules("app") + collect_submodules("uvicorn") + TRAY_IMPORTS + webview_imports,
+    hiddenimports=collect_submodules("app") + collect_submodules("uvicorn") + collect_submodules("huggingface_hub") + TRAY_IMPORTS + webview_imports,
     excludes=["tkinter.test", "unittest", "pytest"],
     noarchive=False,
 )

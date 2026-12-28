@@ -46,6 +46,18 @@ def register(app: FastAPI) -> None:
             raise HTTPException(400, "Choose an archive folder first.")
         return app.state.state.base_dir
 
+    @app.get("/api/storage/usage")
+    def storage_usage():
+        from app.item_files import archive_usage
+
+        if not app.state.state.chosen:
+            return {"path": "", "used_bytes": 0, "files": 0, "free_bytes": None, "measured": True, "chosen": False}
+        usage = archive_usage(app.state.state.base_dir)
+        free = app.state.queue.disk.free_bytes(app.state.state.base_dir)
+        if free is not None:
+            usage["free_bytes"] = free
+        return usage
+
     @app.post("/api/dedupe/scan")
     def dedupe_scan(body: DedupeScanIn | None = None):
         body = body or DedupeScanIn()
