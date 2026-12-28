@@ -58,6 +58,7 @@ def test_install_plans_and_venv_hf(tmp_path):
     binary.parent.mkdir()
     binary.write_text("#!/bin/sh\n", encoding="utf-8")
     binary.chmod(0o755)
+    # huggingface_hub installs hf into the active Python, which may already be on PATH.
     assert find_hf_binary(prefix=tmp_path, executable=tmp_path / "bin" / "python") == str(binary)
     env = detect_environment()
     assert env["os"]
