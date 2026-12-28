@@ -1,9 +1,11 @@
-"""A second, independent check of a Hugging Face download using the hf tool's own verifier.
+"""A second, independent check of a Hugging Face download using huggingface_hub's own verifier.
 
 Our own check compares local SHA-256 digests with the file listing from the Hub API. The
-``hf cache verify`` command does the same job with different code, so when the two
-disagree the download deserves a closer look. A disagreement is shown as a warning and
-never deletes or re-downloads anything on its own.
+``HfApi.verify_repo_checksums`` call (the same code as ``hf cache verify``) does the same
+job with different code, so when the two disagree the download deserves a closer look. A
+disagreement is shown as a warning and never deletes or re-downloads anything on its own.
+When the library cannot run the check, a remaining ``hf`` binary is used through
+``find_hf_binary()``.
 """
 
 from __future__ import annotations
@@ -26,12 +28,15 @@ def applies_to(item: dict) -> bool:
     return (item.get("method") or "") in {"hf_snapshot", "hf_files"} and "/" in src and not src.startswith("http")
 
 
-def verify_argv(item: dict, base_dir: str) -> list[str]:
+def verify_argv(item: dict, base_dir: str, binary: str = "hf") -> list[str]:
     dest = join_path(base_dir, item.get("relpath") or item["id"])
-    argv = ["hf", "cache", "verify", safe_arg(item.get("src"), "repo id"), "--local-dir", dest]
+    argv = [binary, "cache", "verify", safe_arg(item.get("src"), "repo id"), "--local-dir", dest]
     revision = str(item.get("pinned_revision") or item.get("resolved_revision") or "").strip()
     if revision:
         argv.extend(["--revision", safe_arg(revision, "revision")])
+    repo_type = str(item.get("repo_type") or "").strip()
+    if repo_type in {"dataset", "space"}:
+        argv.extend(["--repo-type", repo_type])
     return argv
 
 
@@ -68,7 +73,62 @@ def run_second_opinion(item: dict, base_dir: str, token: str | None = None, runn
     if not root.is_dir():
         return {"status": "skipped", "detail": "The download folder is missing."}
     try:
-        argv = verify_argv(item, base_dir)
+        safe_arg(item.get("src"), "repo id")
+        revision = str(item.get("pinned_revision") or item.get("resolved_revision") or "").strip()
+        if revision:
+            safe_arg(revision, "revision")
+    except ValueError as exc:
+        return {"status": "error", "detail": str(exc)}
+    if runner is None:
+        in_process = _verify_in_process(item, str(root), token)
+        if in_process is not None:
+            return in_process
+        return _verify_with_cli(item, base_dir, token, SubprocessVerifyRunner())
+    return _verify_with_cli(item, base_dir, token, runner)
+
+
+def _verify_in_process(item: dict, local_dir: str, token: str | None) -> dict | None:
+    try:
+        from huggingface_hub import HfApi
+    except ImportError:
+        return None
+    revision = str(item.get("pinned_revision") or item.get("resolved_revision") or "").strip() or None
+    repo_type = str(item.get("repo_type") or "model")
+    if repo_type not in {"dataset", "space"}:
+        repo_type = "model"
+    try:
+        result = HfApi().verify_repo_checksums(
+            repo_id=str(item.get("src") or ""),
+            repo_type=repo_type,
+            revision=revision,
+            local_dir=local_dir,
+            token=token or None,
+        )
+    except Exception as exc:  # noqa: BLE001 - map Hub failures onto the existing status words
+        text = str(exc)
+        lowered = text.lower()
+        if any(hint in lowered for hint in ("offline", "connection", "timed out", "temporarily")):
+            return {"status": "error", "detail": _short(text) or "The Hugging Face verifier could not reach the Hub."}
+        if "not found" in lowered:
+            return {"status": "error", "detail": _short(text)}
+        return {"status": "error", "detail": _short(text) or type(exc).__name__}
+    if result.mismatches:
+        first = result.mismatches[0]
+        detail = f"{first['path']}: checksum mismatch"
+        if len(result.mismatches) > 1:
+            detail += f" and {len(result.mismatches) - 1} more"
+        return {"status": "mismatch", "detail": detail}
+    return {"status": "ok", "detail": "huggingface_hub checksum verification agrees with the download."}
+
+
+def _verify_with_cli(item: dict, base_dir: str, token: str | None, runner) -> dict:
+    from app.installers import find_hf_binary
+
+    binary = find_hf_binary()
+    if runner.__class__ is SubprocessVerifyRunner and not binary:
+        return {"status": "unavailable", "detail": "huggingface_hub is not available and the hf command is not installed, so the second check was skipped."}
+    try:
+        argv = verify_argv(item, base_dir, binary=binary or "hf")
     except ValueError as exc:
         return {"status": "error", "detail": str(exc)}
     env = os.environ.copy()
@@ -76,7 +136,6 @@ def run_second_opinion(item: dict, base_dir: str, token: str | None = None, runn
     if token:
         # The token goes in the environment so it never shows in a process list.
         env["HF_TOKEN"] = token
-    runner = runner or SubprocessVerifyRunner()
     try:
         code, output = runner.run(argv, env, TIMEOUT_SECONDS)
     except FileNotFoundError:

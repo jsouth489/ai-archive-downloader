@@ -90,7 +90,7 @@ jobs:
           "$HOME/.local/bin/offline-ai-archive" --version
           plutil -lint "$HOME/Applications/Offline AI Archive.app/Contents/Info.plist"
           venvs="$(pipx environment --value PIPX_LOCAL_VENVS)"
-          "$venvs/offline-ai-archive/bin/hf" --help > /dev/null
+          "$venvs/offline-ai-archive/bin/python" -c "import huggingface_hub, hf_xet; print('huggingface_hub', huggingface_hub.__version__)"
           "$venvs/offline-ai-archive/bin/python" -c "import webview, pystray, PIL; print('desktop window and menu bar packages present')"
           for tool in git git-lfs aria2c par2; do command -v "$tool"; done
       - name: Open the app from Applications and check it answers

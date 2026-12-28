@@ -125,22 +125,30 @@ def test_matching_checksum_completes_and_can_be_disabled(tmp_path, clock, disk):
 
 def test_pinned_revision_is_passed_to_hf_and_not_overwritten(tmp_path, clock, disk):
     resolved = "c" * 40
+    seen = []
 
     def fetch(url, token=None):
         return {"sha": resolved, "oid": resolved}
 
+    def fake_snapshot(**kwargs):
+        seen.append(kwargs)
+        dest = Path(kwargs["local_dir"])
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "README.txt").write_text("pinned\n", encoding="utf-8")
+        return str(dest)
+
     app = create_app(make_config(tmp_path, clock=clock, disk=disk, checksum_fetch=fetch, settings={"auto_verify_checksums": True}))
-    runner = RecordingRunner()
-    app.state.queue.downloader = RealDownloader(runner)
+    app.state.queue.downloader = RealDownloader(hf_snapshot=fake_snapshot)
     item = next(row for row in app.state.catalog.items.values() if row["method"] == "hf_snapshot")
     app.state.state.update_record(item["id"], pinned_revision=PIN)
     app.state.state.save()
     queue = app.state.queue
     queue.enqueue([item["id"]], confirm_space=True)
-    queue.tick()
-    queue.tick()
-    argv = runner.calls[0]["argv"]
-    assert argv[argv.index("--revision") + 1] == PIN
+    for _ in range(20):
+        queue.tick()
+        if queue.state.record(item["id"])["status"] in {"completed", "failed"}:
+            break
+    assert seen and seen[0]["revision"] == PIN
     record = queue.state.record(item["id"])
     assert record["status"] == "completed"
     assert record["pinned_revision"] == PIN

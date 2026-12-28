@@ -26,6 +26,8 @@ def test_argv_uses_local_dir_and_revision(tmp_path):
     argv = verify_argv({**HF_ITEM, "resolved_revision": "c" * 40}, str(tmp_path))
     assert argv[:4] == ["hf", "cache", "verify", "acme/model"]
     assert "--local-dir" in argv and argv[argv.index("--revision") + 1] == "c" * 40
+    found = verify_argv(HF_ITEM, str(tmp_path), binary="/opt/venv/bin/hf")
+    assert found[0] == "/opt/venv/bin/hf"
 
 
 def test_token_goes_in_the_environment_not_the_command(tmp_path):

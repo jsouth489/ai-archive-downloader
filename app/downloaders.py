@@ -288,8 +288,9 @@ class ImmediateProc:
 
 
 class RealDownloader:
-    def __init__(self, runner=None):
+    def __init__(self, runner=None, hf_snapshot=None):
         self.runner = runner or SubprocessRunner()
+        self.hf_snapshot = hf_snapshot
         self._capped: list = []  # curl and aria2 children that got a share of the speed cap
 
     def capped_share(self, limiter: RateLimiter) -> float:
@@ -319,6 +320,15 @@ class RealDownloader:
 
             source = modelscope if spec.method == "modelscope" else ollama
             return MultiFileHandle(spec, limiter, source.resolver(), label="files" if spec.method == "modelscope" else "blobs")
+        if spec.method in {"hf_snapshot", "hf_files"}:
+            from app.hf_download import HfDownloadHandle
+
+            parent = str(Path(spec.dest).parent)
+            try:
+                Path(parent).mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+            return HfDownloadHandle(spec, limiter, token, snapshot=self.hf_snapshot)
         if spec.method == "git":
             env = os.environ.copy()
             # Fetch LFS objects in one pull after the clone, not one by one during checkout,
@@ -332,9 +342,6 @@ class RealDownloader:
             return GitCheckoutHandle(spec, self.runner, env)
         argv = self._argv(spec, limiter)
         env = os.environ.copy()
-        if token:
-            env["HF_TOKEN"] = token
-            env["HUGGING_FACE_HUB_TOKEN"] = token
         parent = str(Path(spec.dest).parent)
         try:
             Path(parent).mkdir(parents=True, exist_ok=True)
@@ -346,8 +353,6 @@ class RealDownloader:
         return ProcDownloadHandle(spec, proc, token)
 
     def _argv(self, spec: DownloadSpec, limiter: RateLimiter) -> list[str]:
-        if spec.method in {"hf_snapshot", "hf_files"}:
-            return hf_argv(spec)
         if spec.method == "git":
             return git_argv(spec)
         if spec.method == "http":

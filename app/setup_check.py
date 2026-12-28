@@ -14,7 +14,7 @@ METHOD_TOOLS = {
     "pip": (),
     "http": (),
 }
-TOOL_LABELS = {"hf": "Hugging Face CLI", "git": "Git", "git_lfs": "Git LFS", "docker": "Docker", "curl": "curl"}
+TOOL_LABELS = {"hf": "Hugging Face downloader", "git": "Git", "git_lfs": "Git LFS", "docker": "Docker", "curl": "curl"}
 
 
 def _page(item: dict) -> str:

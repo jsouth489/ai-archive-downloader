@@ -142,7 +142,7 @@ To sign and notarize the Mac app and DMG, add `MACOS_CERTIFICATE_P12`, `MACOS_CE
 4. **Download.** Start the downloads and watch them in **Queue**. Downloads resume after a restart or a dropped connection.
 5. **Verify and prove.** When they finish, open **Verify and prove** and export the archive manifest, the AI bill of materials and the attestations. They are signed, so the archive can be checked on any computer, even one with no network.
 
-Before a gated download, accept the license on Hugging Face, then run `hf auth login` or paste a token in Settings. A pasted token stays in memory unless you tick **Remember token on this computer** in Settings.
+Before a gated download, accept the license on Hugging Face, then paste a token in Settings. A pasted token stays in memory unless you tick **Remember token on this computer** in Settings. Packaged builds already include the Hugging Face downloader, so a separate `hf` install is not required.
 
 ## How it works
 
@@ -156,8 +156,8 @@ The app is a small web server written in Python (FastAPI). Start it and it serve
 
 1. **Queued.** Adding an item writes a record in `_archive_state.json` in the archive folder. Download rules run first, so a blocked item never reaches the queue.
 2. **Waiting for a slot.** The queue starts items up to **Max simultaneous downloads** (2 by default). It holds back while the clock is outside the download window, while free space is under the floor (20 GB by default), or while you have paused it. The speed cap is shared by every running download.
-3. **Downloading.** The right tool runs for the item: `hf download` for Hugging Face, `git` for repos (with Git LFS files fetched in full), HTTP with range resume into a `.partial` file (optionally aria2 with several connections), `pip download` for wheels pinned to one Python version and platform, `docker save` for images, and each source's own method for ModelScope, Ollama and Civitai. Every line of output goes to `.logs/<item id>.log` in the archive, which rotates at 2 MB.
-4. **Verifying.** When the transfer ends, the app records the exact revision it got, lists the file formats, scans pickle files, and checks every file it can against the hash the source publishes. `hf cache verify` then gives a second opinion. A file that does not match is downloaded again a set number of times, then the item is marked failed.
+3. **Downloading.** The right tool runs for the item: the bundled `huggingface_hub` library for Hugging Face, `git` for repos (with Git LFS files fetched in full), HTTP with range resume into a `.partial` file (optionally aria2 with several connections), `pip download` for wheels pinned to one Python version and platform, `docker save` for images, and each source's own method for ModelScope, Ollama and Civitai. Every line of output goes to `.logs/<item id>.log` in the archive, which rotates at 2 MB.
+4. **Verifying.** When the transfer ends, the app records the exact revision it got, lists the file formats, scans pickle files, and checks every file it can against the hash the source publishes. The Hugging Face library's own checksum verifier then gives a second opinion. A file that does not match is downloaded again a set number of times, then the item is marked failed.
 5. **Completed or failed.** A completed item shows its checks and safety labels. A failed item shows why, keeps its log, and can be retried. A crash while checking never marks an item completed.
 
 Items can also be **Paused**, **Cancelled**, **Skipped** or marked **On NAS** when you copied the files by hand. Completed and On NAS both count as done.
@@ -190,7 +190,7 @@ The sidebar groups the app the same way.
 ### Start
 
 - **Home** shows storage, what is downloading, what needs a look and quick actions. The page updates only what changed, slows down while its tab is hidden, and shows a banner when the app stops or restarts.
-- **Setup check.** Before a starter set or plan is queued, the app lists what this computer is missing for that selection: tools such as `hf`, git, Git LFS or Docker, gated models whose license you still need to accept on Hugging Face (with links), and a FAT32 drive that cannot hold the files over 4 GB. When free space cannot be measured, for example on a share that is offline, the queue asks before it goes ahead instead of assuming there is room.
+- **Setup check.** Before a starter set or plan is queued, the app lists what this computer is missing for that selection: the Hugging Face downloader, git, Git LFS or Docker, gated models whose license you still need to accept on Hugging Face (with links), and a FAT32 drive that cannot hold the files over 4 GB. When free space cannot be measured, for example on a share that is offline, the queue asks before it goes ahead instead of assuming there is room.
 - **Plan a drive** picks the catalog items that fit a drive and the computer that will run them, with a plain reason for every item it picks or leaves out. It uses the memory read from a GGUF file's header or the model card when it has one, and only falls back to a guess from the file size. **Detect this computer** fills RAM, GPU memory and drive size when the system reports them. Each planned model is marked comfortable, tight, too large, or unknown. Starter sets are ready-made plans that keep working as the catalog changes.
 
 ### Get models
@@ -208,7 +208,7 @@ The sidebar groups the app the same way.
 ### Downloads
 
 - **Queue** pauses, resumes, cancels, retries and reorders downloads. Set how many run at once, a global MB/s cap, a clock window such as 22:00 to 07:00, and a free-space floor that pauses the queue.
-- Hugging Face snapshots resume with `hf download`, git pulls an existing clone, and HTTP uses range resume. Plain file URLs can use aria2 with 1 to 16 connections per file.
+- Hugging Face snapshots resume through the bundled `huggingface_hub` library, git pulls an existing clone, and HTTP uses range resume. Plain file URLs can use aria2 with 1 to 16 connections per file.
 - Each item can be pinned to a commit or image digest. The app records the resolved revision, flags upstream changes and can download only the files that changed.
 - **Download rules** (in Verify and prove) block items by license type, pickle risk, gated access or size before they are queued, with an allow list.
 - **Manual installs** lists the installers to check off by hand, such as LM Studio, CUDA, drivers, Python and Visual Studio Build Tools. Python and LM Studio have fixed links from their makers, so **Download into archive** saves them into `10-glue/installers/<item id>/` with their sizes checked and their hashes recorded. CUDA and the GPU driver use guided capture: follow the steps, paste the NVIDIA https link, then **Download into archive**, or copy a file you already downloaded. Each capture writes hashes and `CAPTURE.json`. The app never runs an installer, and ticking a row off stays yours.
@@ -219,7 +219,7 @@ The sidebar groups the app the same way.
 
 **Verify and prove:**
 
-- **Checksums.** With **Auto-verify upstream checksums** on (the default), each download is checked against the Hugging Face LFS SHA-256, the GitHub release digest or the release's checksum file, then by `hf cache verify` as a second opinion. Mismatches are retried and then flagged. `SHA256SUMS` files can be made and checked per folder.
+- **Checksums.** With **Auto-verify upstream checksums** on (the default), each download is checked against the Hugging Face LFS SHA-256, the GitHub release digest or the release's checksum file, then by the Hugging Face library's checksum verifier as a second opinion. Mismatches are retried and then flagged. `SHA256SUMS` files can be made and checked per folder.
 - **Archive manifest.** `ARCHIVE-MANIFEST.json` and `SHA256SUMS`, signed with an Ed25519 key kept in the data folder (`data/signing/`). Offline verify checks every file and the signature with no network. Export runs in the background with progress and can be stopped. It keeps a hash cache in the data folder, so files whose size and time have not changed are not read again. A full export reads everything.
 - **Signing key.** In Settings, **Back Up Key** seals the key with a passphrase of at least 12 characters into a file you can keep with the archive. **Restore** brings it back on a new computer. **Rotate** makes a new key and keeps the old one trusted, and you can add other public keys to trust, so older archives still check.
 - **AI bill of materials.** `AI-BOM.cdx.json`, a signed CycloneDX 1.6 ML-BOM with each item's source, revision, license, package URL and file digests.
@@ -342,7 +342,7 @@ Most settings are changed in the app and saved in `user_config.json` in the data
 The settings in the app, with their defaults:
 
 - **Downloads:** 2 at once, no speed cap, 20 GB free-space floor, no clock window, 5 retries with a growing wait, engine chosen automatically, 4 aria2 connections.
-- **Checks:** upstream checksums on, `hf cache verify` second opinion on, pickle scan on, checksum retries 2, upstream drift check every 24 hours, scrubber every 168 hours.
+- **Checks:** upstream checksums on, Hugging Face checksum second opinion on, pickle scan on, checksum retries 2, upstream drift check every 24 hours, scrubber every 168 hours.
 - **Wheels:** Python 3.12 for `win_amd64`. Pick the version and platform of the computer that will install them.
 - **Repair data:** 0 percent (off).
 - **Off until you turn them on:** model update checks, daily archive refresh, agent queueing, the clock window, the post-queue command, automatic manifest export, scheduled mirroring and team mode.

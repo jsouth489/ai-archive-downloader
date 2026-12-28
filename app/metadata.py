@@ -222,7 +222,7 @@ class MetadataService:
         name = card.get("pretty_name") or card.get("model_name") or parsed.src.split("/")[-1]
         warnings = []
         if gated:
-            warnings.append("This repo is gated. Accept the terms on Hugging Face and set a token, or run hf auth login.")
+            warnings.append("This repo is gated. Accept the terms on Hugging Face and paste a token in Settings.")
         if response.status_code in {401, 403}:
             warnings.append("The file list could not be read yet. Set a token and inspect again.")
         default_note = {"dataset": "Hugging Face dataset", "space": "Hugging Face Space (app source code)"}.get(parsed.repo_type, "Hugging Face snapshot")
