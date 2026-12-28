@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 
 from app.api import ApplyPresetIn, BaseDirIn, PresetIn, SettingsIn, _guard_command_settings, _imported_item_problem, _validate_settings
 from app.config import DEFAULT_SETTINGS
+from app.fsbrowse import ensure_folder, normalize_folder_path
 from app.item_meta import MetaError, clean_note, clean_tags
 from app.policy import validate_policy
 from app.queue_manager import SpaceRequired
@@ -46,9 +47,13 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/base-dir")
     def save_base(body: BaseDirIn):
-        path = body.path.strip()
+        path = normalize_folder_path(body.path)
         if not path:
             raise HTTPException(400, "Enter a folder path.")
+        try:
+            path = ensure_folder(path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
         app.state.state.set_base(path)
         app.state.custom.set_base(path)
         app.state.lists.set_base(path)

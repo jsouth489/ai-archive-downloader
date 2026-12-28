@@ -37,4 +37,7 @@ fi
 . .venv/bin/activate
 python -m pip install --require-hashes -r requirements.lock
 export AI_ARCHIVE_OPEN_BROWSER="${AI_ARCHIVE_OPEN_BROWSER:-1}"
-exec python -m uvicorn app.main:app --host 127.0.0.1 --port "${AI_ARCHIVE_PORT:-8765}"
+if [ "$AI_ARCHIVE_OPEN_BROWSER" = "0" ]; then
+  exec python -m app --no-window --port "${AI_ARCHIVE_PORT:-8765}"
+fi
+exec python -m app --port "${AI_ARCHIVE_PORT:-8765}"

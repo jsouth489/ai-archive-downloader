@@ -14,6 +14,7 @@ const state = {
   openSections: {},
   folderPath: "",
   folderTarget: "",
+  updatesBusy: false,
   installTimer: null,
   me: { username: "owner", role: "admin", enabled: false },
   view: "home",
@@ -2336,27 +2337,114 @@ async function loadGated() {
   });
 }
 
+function setUpdatesBusy(busy) {
+  state.updatesBusy = !!busy;
+  const apply = document.getElementById("updates-apply");
+  apply.disabled = !!busy;
+  document.querySelectorAll("#updates-list [data-action='add-update']").forEach((button) => {
+    button.disabled = !!busy;
+  });
+}
+
+function showUpdatesProgress(done, total, message) {
+  const wrap = document.getElementById("updates-progress-wrap");
+  const bar = document.getElementById("updates-progress");
+  wrap.hidden = false;
+  bar.max = Math.max(total, 1);
+  bar.value = Math.min(done, Math.max(total, 1));
+  document.getElementById("updates-status").textContent = message;
+}
+
 async function checkUpdates() {
   const drawer = document.getElementById("updates-drawer");
   drawer.hidden = false;
   document.getElementById("updates-summary").textContent = "Checking...";
-  const result = await api("/api/updates/check", { method: "POST" });
-  const total = (result.feed_count || 0) + (result.upstream_count || 0);
-  document.getElementById("update-badge").textContent = total ? String(total) : "";
-  document.getElementById("updates-summary").textContent = total + " new item(s). " + (result.error || "");
-  const list = document.getElementById("updates-list");
-  list.textContent = "";
-  state.pendingUpdates = (result.feed_new || []).concat(result.upstream_new || []);
-  state.pendingUpdates.forEach((item) => {
-    const row = el("article", { class: "manual-row" });
-    row.append(el("strong", { text: item.name || item.src }));
-    row.append(el("div", { class: "meta", text: (item.src || "") + " (" + (item.origin || "") + ")" }));
-    row.append(el("button", { type: "button", "data-action": "add-update", "data-src": item.src, text: "Add to Catalog" }));
-    list.append(row);
-  });
+  document.getElementById("updates-progress-wrap").hidden = true;
+  try {
+    const result = await api("/api/updates/check", { method: "POST" });
+    const total = (result.feed_count || 0) + (result.upstream_count || 0);
+    document.getElementById("update-badge").textContent = total ? String(total) : "";
+    document.getElementById("updates-summary").textContent = total + " new item(s). " + (result.error || "");
+    const list = document.getElementById("updates-list");
+    list.textContent = "";
+    state.pendingUpdates = (result.feed_new || []).concat(result.upstream_new || []);
+    state.pendingUpdates.forEach((item) => {
+      const row = el("article", { class: "manual-row" });
+      row.append(el("strong", { text: item.name || item.src }));
+      row.append(el("div", { class: "meta", text: (item.src || "") + " (" + (item.origin || "") + ")" }));
+      row.append(el("button", { type: "button", "data-action": "add-update", "data-src": item.src, text: "Add to Catalog" }));
+      list.append(row);
+    });
+    drawer.scrollTop = 0;
+  } catch (err) {
+    document.getElementById("updates-summary").textContent = err.message || "The catalog check failed.";
+    throw err;
+  }
+}
+
+async function applyCatalogUpdates(items) {
+  const pending = items || [];
+  const drawer = document.getElementById("updates-drawer");
+  drawer.hidden = false;
+  if (state.updatesBusy) return;
+  if (!pending.length) {
+    showUpdatesProgress(0, 1, "No new catalog items to add.");
+    document.getElementById("updates-summary").textContent = "No new catalog items to add.";
+    return;
+  }
+  setUpdatesBusy(true);
+  showUpdatesProgress(0, pending.length, "Applying catalog update...");
+  const added = [];
+  const skipped = [];
+  const errors = [];
+  try {
+    for (let index = 0; index < pending.length; index += 1) {
+      const item = pending[index];
+      showUpdatesProgress(index, pending.length, "Adding " + (item.name || item.src) + " (" + (index + 1) + " of " + pending.length + ")...");
+      const result = await api("/api/updates/apply", jsonOptions({ items: [item] }));
+      added.push.apply(added, result.added || []);
+      skipped.push.apply(skipped, result.skipped || []);
+      errors.push.apply(errors, result.errors || []);
+      showUpdatesProgress(index + 1, pending.length, "Added " + added.length + " of " + pending.length + ".");
+    }
+    await refreshItems();
+    const leftover = pending.filter((item) => errors.some((row) => row.src === item.src));
+    state.pendingUpdates = leftover;
+    if (errors.length) {
+      const detail = errors.map((row) => (row.name || row.src) + ": " + row.reason).join(" ");
+      showUpdatesProgress(pending.length, pending.length, "Catalog update finished with problems.");
+      document.getElementById("updates-summary").textContent = "Added " + added.length + " item(s). " + detail;
+      flash("Catalog update failed for " + errors.length + " item(s).");
+      return;
+    }
+    const skippedNote = skipped.length ? " Skipped " + skipped.length + "." : "";
+    const message = "Catalog update finished. Added " + added.length + " item(s)." + skippedNote;
+    showUpdatesProgress(pending.length, pending.length, message);
+    document.getElementById("updates-summary").textContent = message;
+    document.getElementById("update-badge").textContent = "";
+    flash(message);
+    window.setTimeout(() => {
+      if (!state.updatesBusy) drawer.hidden = true;
+    }, 1600);
+  } catch (err) {
+    const message = err.message || "The catalog update failed.";
+    showUpdatesProgress(added.length, pending.length, message);
+    document.getElementById("updates-summary").textContent = message;
+    flash(message);
+  } finally {
+    setUpdatesBusy(false);
+  }
 }
 
 document.getElementById("check-updates").addEventListener("click", () => checkUpdates().catch((err) => flash(err.message)));
+document.getElementById("open-in-browser").addEventListener("click", async () => {
+  try {
+    const result = await api("/api/app/open-browser", { method: "POST" });
+    flash("Opened " + (result.url || "the app") + " in the browser.");
+  } catch (err) {
+    flash(err.message);
+  }
+});
 
 async function pollRefresh() {
   const status = await api("/api/refresh");
@@ -2389,11 +2477,7 @@ async function startRefresh(confirmSpace) {
 document.getElementById("refresh-archive").addEventListener("click", () => startRefresh(false));
 document.getElementById("refresh-anyway").addEventListener("click", () => startRefresh(true));
 document.getElementById("updates-close").addEventListener("click", () => { document.getElementById("updates-drawer").hidden = true; });
-document.getElementById("updates-apply").addEventListener("click", async () => {
-  const result = await api("/api/updates/apply", jsonOptions({ items: state.pendingUpdates || [] }));
-  flash("Added " + result.added.length + " item(s) to the catalog.");
-  await refreshItems();
-});
+document.getElementById("updates-apply").addEventListener("click", () => applyCatalogUpdates(state.pendingUpdates || []));
 document.getElementById("pack-modal-close").addEventListener("click", () => { document.getElementById("pack-modal").hidden = true; });
 document.getElementById("verify-token").addEventListener("click", async () => {
   const result = await api("/api/auth/verify", { method: "POST" });
@@ -2401,8 +2485,8 @@ document.getElementById("verify-token").addEventListener("click", async () => {
 });
 document.querySelector('[data-tab="settings"]').addEventListener("click", () => loadGated().catch(() => {}));
 
-document.getElementById("header-choose-folder").addEventListener("click", () => openFolderBrowser(""));
-document.getElementById("folder-banner-choose").addEventListener("click", () => openFolderBrowser(""));
+document.getElementById("header-choose-folder").addEventListener("click", () => chooseFolder("").catch((err) => flash(err.message)));
+document.getElementById("folder-banner-choose").addEventListener("click", () => chooseFolder("").catch((err) => flash(err.message)));
 document.getElementById("folder-banner-default").addEventListener("click", async () => {
   const path = state.snapshot && state.snapshot.base_dir;
   if (!path) return;
@@ -2411,13 +2495,19 @@ document.getElementById("folder-banner-default").addEventListener("click", async
   flash("Archive folder saved.");
   await refreshSoon();
 });
-document.getElementById("browse-folder").addEventListener("click", () => openFolderBrowser(document.getElementById("base-dir").value));
+document.getElementById("browse-folder").addEventListener("click", () => chooseFolder(document.getElementById("base-dir").value).catch((err) => flash(err.message)));
 document.getElementById("folder-close").addEventListener("click", () => { document.getElementById("folder-modal").hidden = true; });
 document.getElementById("folder-search").addEventListener("input", () => loadFolder(state.folderPath));
+document.getElementById("folder-go-path").addEventListener("click", () => openTypedFolderPath().catch((err) => { document.getElementById("folder-message").textContent = err.message; }));
+document.getElementById("folder-path").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    openTypedFolderPath().catch((err) => { document.getElementById("folder-message").textContent = err.message; });
+  }
+});
 document.getElementById("folder-mkdir").addEventListener("click", createFolder);
 document.getElementById("folder-select").addEventListener("click", selectFolder);
-document.getElementById("folder-native").addEventListener("click", nativePicker);
-document.getElementById("settings-native-picker").addEventListener("click", nativePicker);
+document.getElementById("folder-native").addEventListener("click", () => nativePicker().catch((err) => flash(err.message)));
 document.getElementById("login-close").addEventListener("click", () => { document.getElementById("login-popover").hidden = true; });
 document.getElementById("login-use").addEventListener("click", async () => {
   const result = await api("/api/auth/token", jsonOptions({ token: document.getElementById("login-token").value }));
@@ -2431,12 +2521,35 @@ document.getElementById("login-recheck").addEventListener("click", async () => {
   document.getElementById("login-status").textContent = "Login check refreshed.";
 });
 
+async function chooseFolder(path, target) {
+  state.folderTarget = target || "";
+  const title = state.folderTarget ? "Choose a folder" : "Choose the archive folder";
+  const result = await api("/api/fs/native-picker", jsonOptions({ path: path || "", title }));
+  if (result.ok && result.path) {
+    await applyChosenFolder(result.path);
+    return;
+  }
+  if (result.cancelled) return;
+  await openFolderBrowser(path || "", target);
+  document.getElementById("folder-message").textContent = result.message || "Type or paste a folder path, or use the folder browser.";
+}
+
 async function openFolderBrowser(path, target) {
   state.folderTarget = target || "";
   document.getElementById("folder-title").textContent = state.folderTarget ? "Choose a folder" : "Choose archive folder";
   document.getElementById("folder-modal").hidden = false;
   document.getElementById("folder-message").textContent = "";
+  document.getElementById("folder-path").value = path || "";
   await loadFolder(path || "");
+}
+
+async function openTypedFolderPath() {
+  const typed = document.getElementById("folder-path").value.trim();
+  if (!typed) {
+    document.getElementById("folder-message").textContent = "Enter a folder path.";
+    return;
+  }
+  await loadFolder(typed);
 }
 
 async function loadFolder(path) {
@@ -2444,6 +2557,7 @@ async function loadFolder(path) {
   const query = document.getElementById("folder-search").value || "";
   const result = await api("/api/fs/browse?path=" + encodeURIComponent(state.folderPath) + "&q=" + encodeURIComponent(query));
   state.folderPath = result.path || "";
+  document.getElementById("folder-path").value = state.folderPath;
   const crumbs = document.getElementById("folder-crumbs");
   crumbs.textContent = "";
   (result.breadcrumbs || []).forEach((crumb) => {
@@ -2467,7 +2581,8 @@ async function loadFolder(path) {
 
 async function createFolder() {
   try {
-    const created = await api("/api/fs/mkdir", jsonOptions({ path: state.folderPath, name: document.getElementById("folder-new-name").value }));
+    const parent = (document.getElementById("folder-path").value || state.folderPath || "").trim();
+    const created = await api("/api/fs/mkdir", jsonOptions({ path: parent, name: document.getElementById("folder-new-name").value }));
     document.getElementById("folder-new-name").value = "";
     await loadFolder(created.path);
   } catch (err) {
@@ -2475,12 +2590,9 @@ async function createFolder() {
   }
 }
 
-async function selectFolder() {
-  const path = state.folderPath;
-  if (!path) {
-    document.getElementById("folder-message").textContent = "Open a folder first.";
-    return;
-  }
+async function applyChosenFolder(path) {
+  const ensured = await api("/api/fs/ensure", jsonOptions({ path }));
+  path = ensured.path || path;
   if (state.folderTarget) {
     const input = document.getElementById(state.folderTarget);
     if (input) input.value = path;
@@ -2497,19 +2609,18 @@ async function selectFolder() {
   if (typeof onFolderChosen === "function") onFolderChosen();
 }
 
-async function nativePicker() {
-  const result = await api("/api/fs/native-picker", { method: "POST" });
-  if (result.ok && result.path) {
-    state.folderPath = result.path;
-    document.getElementById("base-dir").value = result.path;
-    await api("/api/base-dir", jsonOptions({ path: result.path }));
-    document.getElementById("folder-modal").hidden = true;
-    flash("Archive folder saved.");
-    await refreshSoon();
+async function selectFolder() {
+  const typed = (document.getElementById("folder-path").value || "").trim();
+  const path = typed || state.folderPath;
+  if (!path) {
+    document.getElementById("folder-message").textContent = "Open a folder first, or paste a path.";
     return;
   }
-  await openFolderBrowser(document.getElementById("base-dir").value || "");
-  document.getElementById("folder-message").textContent = result.message || "Native picker is unavailable. Use the folder browser.";
+  await applyChosenFolder(path);
+}
+
+async function nativePicker() {
+  await chooseFolder(document.getElementById("folder-path").value || document.getElementById("base-dir").value || "", state.folderTarget);
 }
 
 async function startInstall(tool) {
@@ -2543,11 +2654,7 @@ document.body.addEventListener("click", async (event) => {
   try {
     if (action === "add-update") {
       const proposal = (state.pendingUpdates || []).find((item) => item.src === button.dataset.src);
-      if (proposal) {
-        const result = await api("/api/updates/apply", jsonOptions({ items: [proposal] }));
-        flash("Added " + result.added.length + " item(s).");
-        await refreshItems();
-      }
+      if (proposal) await applyCatalogUpdates([proposal]);
     } else if (action === "install-now") {
       await startInstall(button.dataset.tool);
     } else if (action === "open-login" || action === "prereq-click") {
@@ -3200,7 +3307,7 @@ byId("home-checklist").addEventListener("click", (event) => {
   const button = event.target.closest("[data-home-step]");
   if (!button) return;
   const step = button.dataset.homeStep;
-  if (step === "folder") openFolderBrowser("").catch((err) => flash(err.message));
+  if (step === "folder") chooseFolder("").catch((err) => flash(err.message));
   else showTab(step);
 });
 
@@ -3342,7 +3449,7 @@ byId("wizard").addEventListener("keydown", (event) => trapFocus(byId("wizard"), 
 byId("wizard-skip").addEventListener("click", () => closeWizard(true));
 byId("wizard-back").addEventListener("click", () => showWizardStep(Math.max(1, state.wizard.step - 1)));
 byId("wizard-next").addEventListener("click", () => showWizardStep(Math.min(3, state.wizard.step + 1)));
-byId("wizard-choose-folder").addEventListener("click", () => openFolderBrowser("").catch((err) => setText("wizard-status", err.message)));
+byId("wizard-choose-folder").addEventListener("click", () => chooseFolder("").catch((err) => setText("wizard-status", err.message)));
 byId("wizard-use-default").addEventListener("click", async () => {
   const path = state.snapshot && state.snapshot.base_dir;
   if (!path) return;
@@ -3971,7 +4078,7 @@ function needValue(id, statusId, message) {
   return value;
 }
 
-byId("mirror-browse").addEventListener("click", () => openFolderBrowser(byId("mirror-target").value, "mirror-target").catch((err) => flash(err.message)));
+byId("mirror-browse").addEventListener("click", () => chooseFolder(byId("mirror-target").value, "mirror-target").catch((err) => flash(err.message)));
 byId("restore-drill").addEventListener("click", () => {
   const dir = needValue("restore-mirror", "restore-status", "Enter the mirror folder first.");
   if (dir) startJob("restore", "/api/restore/drill", { mirror_dir: dir }, "/api/restore", renderRestore, "restore-status");
@@ -4007,7 +4114,7 @@ byId("transfer-verify").addEventListener("click", () => {
 });
 byId("transfer-cancel").addEventListener("click", () => startJob("transfer", "/api/transfer/cancel", undefined, "/api/transfer", renderTransfer, "transfer-status"));
 byId("drive-report-load").addEventListener("click", () => loadDriveReport().catch((err) => setText("drive-report-summary", err.message)));
-byId("drive-browse").addEventListener("click", () => openFolderBrowser(byId("drive-target").value, "drive-target").catch((err) => flash(err.message)));
+byId("drive-browse").addEventListener("click", () => chooseFolder(byId("drive-target").value, "drive-target").catch((err) => flash(err.message)));
 byId("drive-allow-restricted").addEventListener("change", (event) => {
   byId("drive-restricted-warning").hidden = !event.target.checked;
 });

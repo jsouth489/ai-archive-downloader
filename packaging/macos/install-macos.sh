@@ -22,7 +22,7 @@ PACKAGE="offline-ai-archive"
 PYTHON_FORMULA="python@3.13"
 BREW_FORMULAS="python@3.13 pipx git git-lfs aria2 par2"
 # Keep these in step with HF_PACKAGES in app/prereqs.py and the tray note in the README.
-EXTRA_PACKAGES=("huggingface_hub[cli]>=2.7,<3" "hf_xet>=1.8,<2" "pystray>=0.19,<1" "Pillow>=10,<13")
+EXTRA_PACKAGES=("huggingface_hub[cli]>=2.7,<3" "hf_xet>=1.8,<2" "pywebview>=5.0" "pystray>=0.19,<1" "Pillow>=10,<13")
 APP_DIR="$HOME/Applications/$APP_NAME.app"
 LOG_FILE="$HOME/Library/Logs/$APP_NAME.log"
 BREW_INSTALL_URL="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
@@ -202,7 +202,7 @@ if [ "$MAKE_APP" = "1" ]; then
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>launcher</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
-  <key>LSUIElement</key><true/>
+  <key>LSUIElement</key><false/>
 </dict>
 </plist>
 PLIST
@@ -221,9 +221,9 @@ for arg in "$@"; do
   case "$arg" in -psn_*) ;; *) args+=("$arg") ;; esac
 done
 mkdir -p "$(dirname "$LOG_FILE")"
-# The menu bar icon has Open, Pause queue and Quit. When this version already runs, the app opens it
-# in the browser instead; an older copy or another program on the port gets a message on screen.
-exec "$APP_BIN" ${args[@]+"${args[@]}"} tray >>"$LOG_FILE" 2>&1
+# A second start brings the running desktop window forward. An older copy or another program
+# on the port gets a message on screen.
+exec "$APP_BIN" ${args[@]+"${args[@]}"} >>"$LOG_FILE" 2>&1
 LAUNCHER
   } > "$APP_DIR/Contents/MacOS/launcher"
   chmod 755 "$APP_DIR/Contents/MacOS/launcher"

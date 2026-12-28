@@ -166,7 +166,7 @@ def test_release_ships_the_mac_install_script_and_a_startable_app_bundle():
     assert "packaging/macos/release-launcher.sh" in text
     assert "/usr/bin/python3 -m pip" not in text
     assert "sys.version_info >= (3, 11)" in launcher
-    assert "offline-ai-archive" in launcher and "tray" in launcher
+    assert "offline-ai-archive" in launcher
 
 
 def test_the_windows_app_has_no_console_window_and_a_command_beside_it():
@@ -178,8 +178,9 @@ def test_the_windows_app_has_no_console_window_and_a_command_beside_it():
     windows = release[release.index("\n  windows:"):release.index("\n  docker:")]
     install = next(line for line in windows.splitlines() if "pip install pyinstaller" in line)
     script = (ROOT / "packaging" / "macos" / "install-macos.sh").read_text(encoding="utf-8")
-    for package in ("pystray>=0.19,<1", "Pillow>=10,<13"):  # the same pins on both systems
+    for package in ("pywebview>=5.0", "pystray>=0.19,<1", "Pillow>=10,<13"):  # the same pins on both systems
         assert f'"{package}"' in install and f'"{package}"' in script
+    assert "webview.platforms.winforms" in spec and "clr_loader" in spec
     assert "offline-ai-archive.exe --version" in windows and "tray --check" in windows
 
 

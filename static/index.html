@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Offline AI Archive</title>
-  <link rel="stylesheet" href="/static/styles.css?v=16">
+  <link rel="stylesheet" href="/static/styles.css?v=17">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the main content</a>
@@ -68,6 +68,7 @@
         <div class="header-actions">
           <span id="user-badge" class="user-badge" data-testid="user-badge" hidden></span>
           <button type="button" id="sign-out" data-testid="sign-out" hidden>Sign out</button>
+          <button type="button" id="open-in-browser" data-testid="open-in-browser">Open in browser</button>
           <button type="button" id="check-updates" data-testid="check-updates">Check for Updates <span id="update-badge" class="count" data-testid="update-badge"></span></button>
           <button type="button" class="primary" id="refresh-archive" data-testid="refresh-archive" data-role-min="operator">Update</button>
           <button type="button" id="refresh-anyway" data-testid="refresh-anyway" data-role-min="operator" hidden>Queue anyway</button>
@@ -717,12 +718,12 @@
           <div class="card">
             <h3>Archive folder</h3>
             <label>Archive folder
-              <input id="base-dir" data-testid="base-dir" type="text">
+              <input id="base-dir" data-testid="base-dir" type="text" placeholder="D:\AI Archive or \\NAS\share\AI Archive">
             </label>
+            <p class="help">Browse opens the usual folder window for this computer, including Network, mapped drives and Quick Access. You can also paste a path, such as \\NAS\share\AI Archive.</p>
             <div class="row">
               <button type="button" class="primary" id="save-base" data-testid="save-base">Save folder</button>
               <button type="button" id="browse-folder" data-testid="browse-folder">Browse / Choose Folder</button>
-              <button type="button" id="settings-native-picker" data-testid="settings-native-picker">Native OS Picker</button>
             </div>
           </div>
           <div class="card">
@@ -1078,6 +1079,10 @@
       <div id="folder-crumbs" data-testid="folder-crumbs" class="crumbs"></div>
       <div id="folder-roots" data-testid="folder-roots" class="row"></div>
       <div class="row">
+        <input id="folder-path" data-testid="folder-path" type="text" placeholder="Paste a path, such as \\NAS\share\folder" aria-label="Folder path">
+        <button type="button" id="folder-go-path" data-testid="folder-go-path">Open path</button>
+      </div>
+      <div class="row">
         <input id="folder-search" data-testid="folder-search" type="search" placeholder="Filter folders" aria-label="Filter folders">
       </div>
       <div id="folder-list" data-testid="folder-list" class="folder-list"></div>
@@ -1088,7 +1093,7 @@
       </div>
       <div class="row">
         <button type="button" class="primary" id="folder-select" data-testid="folder-select">Select This Folder</button>
-        <button type="button" id="folder-native" data-testid="native-picker">Native OS Picker</button>
+        <button type="button" id="folder-native" data-testid="native-picker">Open system folder dialog</button>
       </div>
       <p id="folder-message" data-testid="folder-message" class="meta" role="status"></p>
     </div>
@@ -1118,14 +1123,20 @@
     </div>
   </div>
   <section id="updates-drawer" class="panel installer drawer" data-testid="updates-drawer" aria-labelledby="updates-title" hidden>
-    <div class="panel-head">
-      <h2 id="updates-title">Updates</h2>
-      <button type="button" id="updates-close" data-testid="updates-close">Close</button>
+    <div class="drawer-pin" data-testid="updates-pin">
+      <div class="panel-head">
+        <h2 id="updates-title">Updates</h2>
+        <button type="button" id="updates-close" data-testid="updates-close">Close</button>
+      </div>
+      <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
+      <div id="updates-progress-wrap" data-testid="updates-progress-wrap" hidden>
+        <progress id="updates-progress" data-testid="updates-progress" max="1" value="0" aria-label="Catalog update progress"></progress>
+        <p id="updates-status" data-testid="updates-status" role="status" aria-live="polite"></p>
+      </div>
+      <p id="updates-summary" data-testid="updates-summary" role="status"></p>
     </div>
-    <p id="updates-summary" data-testid="updates-summary" role="status"></p>
     <div id="updates-list" data-testid="updates-list"></div>
-    <button type="button" id="updates-apply" data-testid="updates-apply">Apply Catalog Update</button>
   </section>
-  <script src="/static/app.js?v=16"></script>
+  <script src="/static/app.js?v=17"></script>
 </body>
 </html>

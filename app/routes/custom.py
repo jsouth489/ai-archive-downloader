@@ -26,8 +26,9 @@ def register(app: FastAPI) -> None:
     def batch_save(body: BatchTextIn):
         from app.custom_items import inspect_batch_lines
 
-        if body.suite < 1 or body.suite > 10:
-            raise HTTPException(400, "Suite must be 1 through 10.")
+        known_suites = {int(row["n"]) for row in app.state.catalog.data.get("suites") or []}
+        if body.suite not in known_suites:
+            raise HTTPException(400, "Choose a suite from the catalog.")
         if body.tier not in ALLOWED_TIERS:
             raise HTTPException(400, "Tier must be core, crown, or opt.")
         from app.categories import CATEGORY_IDS

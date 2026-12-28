@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 
-from app.api import BrowseQuery, CustomIn, InstallIn, TokenIn, _save_custom
-from app.fsbrowse import browse, make_subdir, native_folder_dialog
+from app.api import BrowseQuery, CustomIn, InstallIn, NativePickerIn, TokenIn, _save_custom
+from app.fsbrowse import browse, ensure_folder, make_subdir, native_folder_dialog
+from app.security import is_proxied
 
 
 def register(app: FastAPI) -> None:
@@ -50,34 +51,57 @@ def register(app: FastAPI) -> None:
     @app.post("/api/updates/apply")
     def updates_apply(payload: dict):
         added = []
+        skipped = []
+        errors = []
         for proposal in payload.get("items") or []:
             if not isinstance(proposal, dict) or not proposal.get("name") or not proposal.get("src"):
+                skipped.append({
+                    "name": (proposal or {}).get("name") if isinstance(proposal, dict) else "",
+                    "reason": "The update row is missing a name or source.",
+                })
+                continue
+            name = str(proposal["name"])
+            method = proposal.get("method") or "hf_snapshot"
+            download_url = proposal.get("download_url")
+            if method == "http" and not str(download_url or "").startswith(("http://", "https://")):
+                skipped.append({
+                    "name": name,
+                    "src": proposal["src"],
+                    "reason": "This find is a release page, not a file download. Add it from Add model if you want it.",
+                })
                 continue
             body = CustomIn(
-                name=proposal["name"],
+                name=name,
                 suite=int(proposal.get("suite") or 1),
                 tier=proposal.get("tier") or "opt",
-                method=proposal.get("method") or "hf_snapshot",
+                method=method,
                 src=proposal["src"],
                 license=proposal.get("license") or "Unknown",
                 note=proposal.get("note") or "Added from catalog update.",
-                download_url=proposal.get("download_url"),
+                download_url=download_url,
                 category=proposal.get("category") or "open_weight_model",
                 gb=proposal.get("gb"),
             )
             try:
                 item = _save_custom(app, body, existing=None)
             except HTTPException as exc:
-                if isinstance(exc.detail, dict) and exc.detail.get("plain_http"):
-                    continue  # A feed never adds an unprotected http download on its own.
-                raise
+                detail = exc.detail
+                if isinstance(detail, dict) and detail.get("plain_http"):
+                    skipped.append({"name": name, "src": proposal["src"], "reason": "Plain http downloads are not added from a catalog update."})
+                    continue
+                if isinstance(detail, dict) and detail.get("duplicate_of"):
+                    skipped.append({"name": name, "src": proposal["src"], "reason": str(detail.get("message") or "Already in the catalog.")})
+                    continue
+                reason = detail if isinstance(detail, str) else (detail.get("message") if isinstance(detail, dict) else "Could not add this item.")
+                errors.append({"name": name, "src": proposal["src"], "reason": str(reason)})
+                continue
             item["maker"] = proposal.get("maker") or item.get("maker")
             item["section"] = proposal.get("section") or item.get("section")
             item["model_family"] = proposal.get("model_family") or proposal.get("name")
             item["added_from"] = proposal.get("origin") or "update"
             app.state.custom.replace_item(item["id"], item)
             added.append(item["id"])
-        return {"added": added}
+        return {"ok": not errors, "added": added, "skipped": skipped, "errors": errors, "added_count": len(added)}
 
     def token_store(provider: str):
         if provider == "hf":
@@ -115,6 +139,24 @@ def register(app: FastAPI) -> None:
     @app.post("/api/app/update/download")
     def app_update_download():
         return app.state.app_update.download()
+
+    @app.post("/api/app/show")
+    def show_app(request: Request):
+        host = request.client.host if request.client else ""
+        if host not in {"127.0.0.1", "::1", "localhost", "testclient"} and not str(host).startswith("127."):
+            raise HTTPException(403, "The desktop window can only be shown from this computer.")
+        from app.window import focus_window
+
+        return {"ok": focus_window()}
+
+    @app.post("/api/app/open-browser")
+    def open_app_browser():
+        from app.agent_access import local_url
+        from app.window import open_in_browser
+
+        url = local_url(app.state.config.host, app.state.config.port)
+        open_in_browser(url)
+        return {"ok": True, "url": url}
 
     @app.get("/api/prereqs")
     def prereqs():
@@ -161,6 +203,26 @@ def register(app: FastAPI) -> None:
             raise HTTPException(400, str(exc)) from exc
         return {"path": created}
 
+    @app.post("/api/fs/ensure")
+    def fs_ensure(body: BrowseQuery):
+        try:
+            created = ensure_folder(body.path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"path": created}
+
     @app.post("/api/fs/native-picker")
-    def fs_native():
-        return native_folder_dialog()
+    async def fs_native(request: Request):
+        path = ""
+        title = ""
+        try:
+            payload = await request.json()
+        except Exception:  # noqa: BLE001 - an empty POST from the page is allowed
+            payload = None
+        if isinstance(payload, dict):
+            body = NativePickerIn.model_validate(payload)
+            path = body.path
+            title = body.title
+        headers = {key.lower(): value for key, value in request.headers.items()}
+        host = request.client.host if request.client else None
+        return native_folder_dialog(path, title, client_host=host, proxied=is_proxied(headers))
