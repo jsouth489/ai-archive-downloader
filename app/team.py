@@ -44,7 +44,7 @@ DEFAULT_SESSION_HOURS = 12
 LOOPBACK_CLIENTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
 # Paths anyone may call while team mode is on, so the sign-in page works.
-PUBLIC_PATHS = frozenset({"/api/health", "/api/team/status", "/api/team/login"})
+PUBLIC_PATHS = frozenset({"/api/health", "/api/app/show", "/api/team/status", "/api/team/login"})
 # Signed-in users of any role.
 ANY_ROLE_PATHS = frozenset({"/api/team/logout", "/api/team/me"})
 # Reads that only an admin may make: they show settings, the filesystem or the audit trail.

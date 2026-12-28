@@ -1,6 +1,8 @@
 import os
 
 os.environ["AI_ARCHIVE_NO_DEFAULT_APP"] = "1"
+os.environ["AI_ARCHIVE_NO_NATIVE_PICKER"] = "1"
+os.environ["AI_ARCHIVE_NO_WINDOW"] = "1"
 
 from datetime import datetime, timedelta
 from pathlib import Path

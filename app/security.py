@@ -22,7 +22,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 TOKEN_HEADER = "x-archive-token"  # noqa: S105 - a header name, not a secret
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
-UNPROTECTED_PATHS = frozenset({"/api/health"})
+UNPROTECTED_PATHS = frozenset({"/api/health", "/api/app/show"})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 AGENT_PATH_PREFIX = "/api/agent/"
 SESSION_COOKIE = "archive_session"

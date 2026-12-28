@@ -15,6 +15,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-set AI_ARCHIVE_OPEN_BROWSER=1
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8765
+python -m app --port 8765
 if errorlevel 1 pause

@@ -133,6 +133,11 @@ class BrowseQuery(BaseModel):
     name: str = ""
 
 
+class NativePickerIn(BaseModel):
+    path: str = ""
+    title: str = ""
+
+
 class InstallIn(BaseModel):
     tool: str
 
@@ -364,8 +369,9 @@ def _save_custom(app: FastAPI, body: CustomIn, existing: dict | None) -> dict:
     name = body.name.strip()
     if not name:
         raise HTTPException(400, "Enter a name.")
-    if body.suite < 1 or body.suite > 10:
-        raise HTTPException(400, "Suite must be 1 through 10.")
+    known_suites = {int(row["n"]) for row in app.state.catalog.data.get("suites") or []}
+    if body.suite not in known_suites:
+        raise HTTPException(400, "Choose a suite from the catalog.")
     if body.tier not in ALLOWED_TIERS:
         raise HTTPException(400, "Tier must be core, crown, or opt.")
     if body.method not in ALLOWED_METHODS:

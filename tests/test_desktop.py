@@ -80,7 +80,8 @@ def test_a_second_start_of_the_same_version_opens_the_running_one(command, opene
     monkeypatch.setattr("app.tray.headless", lambda: False)
     monkeypatch.setattr("app.tray.load_pystray", lambda: (None, None, None))
     with answering({"/api/health": health(__version__)}) as port:
-        assert cli.main(["--port", str(port), *command]) == 0
+        monkeypatch.setattr("app.window.request_show", lambda host, port: False)
+        assert cli.main(["--port", str(port), "--browser", *command]) == 0
         assert opened == [f"http://127.0.0.1:{port}"]
         assert cli.main(["--port", str(port), "--no-browser", *command]) == 0
     assert len(opened) == 1 and alerts == []
@@ -134,7 +135,7 @@ def test_without_a_console_the_output_goes_to_the_log(no_console, monkeypatch):
 
     monkeypatch.setattr(cli, "main", main)
     assert desktop.run([]) == 0
-    assert seen == [["tray"]], "a double-click starts the tray icon"
+    assert seen == [[]], "a double-click starts the desktop window"
     text = no_console.read_text(encoding="utf-8")
     assert "hello from the app" in text and "a warning" in text
 

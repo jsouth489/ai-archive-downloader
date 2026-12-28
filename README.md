@@ -46,8 +46,10 @@ pipx install .                                                # or from a source
 Then:
 
 ```
-offline-ai-archive                    # start and open the browser
-offline-ai-archive --no-browser       # start without a browser
+offline-ai-archive                    # start in a desktop window
+offline-ai-archive --browser          # start and open the browser instead
+offline-ai-archive --no-browser       # start without a window or a browser
+offline-ai-archive --no-window        # same as --no-browser
 offline-ai-archive --port 9000
 offline-ai-archive mcp                # MCP server for AI agents, on stdin and stdout
 offline-ai-archive verify /path/to/archive
@@ -59,7 +61,7 @@ offline-ai-archive tray               # start with a tray icon: Open, Pause queu
 offline-ai-archive --version
 ```
 
-The tray icon needs the optional `pystray` and `Pillow` packages. Without them, or with no display, `tray` starts the app the usual way. The Windows build starts in tray mode when you double-click it, with no console window.
+The Windows and Mac apps open a desktop window. **Open in browser** in the header, or `--browser`, opens the same app in a web browser. Docker and other headless starts use `--no-window`. If the desktop window cannot start, the app falls back to the browser. The tray icon needs the optional `pystray` and `Pillow` packages. Closing the window hides it to the tray when the tray is running; Quit on the tray stops the app.
 
 **Settings, App version** shows the running version and checks the app's GitHub releases for a newer one. **Download and verify** saves the release file in the data folder after its SHA-256 matches `SHA256SUMS.txt`. The running app is not replaced, and the archive folder is not touched.
 
@@ -67,7 +69,7 @@ Put `--data-dir` before a subcommand: `offline-ai-archive --data-dir D:\archive-
 
 ### Windows installer
 
-Download `OfflineAIArchive-Setup-<version>.exe` from the GitHub release and run it. It installs for your user only, so it needs no administrator rights, and adds a Start Menu shortcut and an uninstaller. A portable zip of the same build is attached too. The app runs from its tray icon and writes its log to `offline-ai-archive.log` in the data folder. For the commands above, use `offline-ai-archive.exe`, which is in the same folder as the app and prints in the terminal. The uninstaller leaves the data folder alone, so a reinstall keeps your folder choice and your signing key. Until the build is code signed, SmartScreen warns that the publisher is unknown.
+Download `OfflineAIArchive-Setup-<version>.exe` from the GitHub release and run it. It installs for your user only, so it needs no administrator rights, and adds a Start Menu shortcut and an uninstaller. A portable zip of the same build is attached too. Double-clicking it opens a desktop window, and it writes its log to `offline-ai-archive.log` in the data folder. For the commands above, use `offline-ai-archive.exe`, which is in the same folder as the app and prints in the terminal. The uninstaller leaves the data folder alone, so a reinstall keeps your folder choice and your signing key. Until the build is code signed, SmartScreen warns that the publisher is unknown.
 
 ### macOS: one install script
 
@@ -93,7 +95,7 @@ The app runs the same way on macOS (Apple silicon and Intel) and Linux. On a Mac
 - **Python:** the `python3` that comes with the macOS command line tools is 3.9, which is too old. Install 3.11 or newer with `brew install python@3.13` or from python.org. `start.sh` looks for `python3.13`, `python3.12` and `python3.11` before `python3`, and `AI_ARCHIVE_PYTHON` picks one by path. On Debian and Ubuntu, also install `python3-venv`.
 - **pipx:** `brew install pipx` on macOS, `sudo apt install pipx` or `sudo dnf install pipx` on Linux.
 - **Archive on a NAS:** mount the share first. On macOS use Finder, Go, Connect to Server with `smb://nas/share`, and it appears under `/Volumes`. On Linux, mount it in your file manager or in `/etc/fstab`. The folder browser lists `/Volumes` on macOS, and `/media/<user>`, `/run/media/<user>`, `/mnt` and your desktop's network shares on Linux.
-- **Choose folder:** opens the macOS folder chooser. Linux uses `zenity` or `kdialog` when one is installed, and the app's own folder browser otherwise.
+- **Choose folder:** opens Finder on a Mac. Linux uses `zenity` or `kdialog` when one is installed, and the app's own folder browser otherwise.
 - **Commands to copy:** shown in sh form, such as `AI='/Volumes/share/AI Archive'` and `"$AI/01-llms/..."`, with `curl` in place of `curl.exe`. Items that only run on Windows say so.
 - **Installing tools:** the Setup page uses Homebrew on macOS, and apt, dnf or pacman on Linux. It never asks for a password: if sudo needs one, it shows the command to run in a terminal.
 - **Saved Hugging Face token:** kept in a file in the data folder that only your user account can read.
@@ -123,7 +125,7 @@ To build the Windows installer yourself:
 
 ```
 python -m pip install --require-hashes -r requirements.lock
-python -m pip install pyinstaller "pystray>=0.19,<1" "Pillow>=10,<13"
+python -m pip install pyinstaller "pywebview>=5.0" "pystray>=0.19,<1" "Pillow>=10,<13"
 python -m PyInstaller packaging/windows/offline-ai-archive.spec --noconfirm
 iscc /DAppVersion=9.0.2 packaging\windows\installer.iss
 ```
@@ -135,7 +137,7 @@ To sign and notarize the Mac app and DMG, add `MACOS_CERTIFICATE_P12`, `MACOS_CE
 ## Quick start
 
 1. Start the app. It opens on **Home**, and the first time it shows **Set up your archive**.
-2. **Choose a folder.** Pick the drive or folder where the archive will live, such as `D:\AI Archive` or `\\nas\share\AI Archive`. Nothing is written until you pick one. You can also set `AI_ARCHIVE_BASE` before starting. If Windows asks for the share's user name and password, that prompt comes from Windows, not from the app. Deep folders past the old 260 character limit work on Windows, and direct downloads only appear under their final name once the share has confirmed the whole file.
+2. **Choose a folder.** Pick the drive or folder where the archive will live, such as `D:\AI Archive` or `\\nas\share\AI Archive`. **Choose Folder** and **Browse** open the usual folder window for this computer: Windows Explorer (Network, mapped drives, Quick Access, and UNC paths), Finder on a Mac, or the desktop folder dialog on Linux. You can also paste a path, and a folder that is not there yet is created when the location allows it. In Docker, or when the page is opened from another computer, the app cannot show that desktop dialog, so paste the path or use the in-app folder browser. Nothing is written until you pick one. You can also set `AI_ARCHIVE_BASE` before starting. If Windows asks for the share's user name and password, that prompt comes from Windows, not from the app. Deep folders past the old 260 character limit work on Windows, and direct downloads only appear under their final name once the share has confirmed the whole file.
 3. **Pick what to get.** Choose a starter set (a survival kit, chat and coding on a GPU, images and video, a security lab, a workstation or the full archive), or open **Plan a drive** to size a plan to your drive, your GPU memory and your RAM.
 4. **Download.** Start the downloads and watch them in **Queue**. Downloads resume after a restart or a dropped connection.
 5. **Verify and prove.** When they finish, open **Verify and prove** and export the archive manifest, the AI bill of materials and the attestations. They are signed, so the archive can be checked on any computer, even one with no network.
@@ -299,8 +301,10 @@ Every item's `offline_restore` line in the manifest says exactly what to do with
 ## Command line
 
 ```
-offline-ai-archive                      Start the app and open it in a browser
-offline-ai-archive --no-browser         Start the app without opening a browser
+offline-ai-archive                      Start the app in a desktop window
+offline-ai-archive --browser            Start the app and open it in a browser
+offline-ai-archive --no-browser         Start the app without a window or a browser
+offline-ai-archive --no-window          Same as --no-browser
 offline-ai-archive --port 9000          Use another port (default 8765)
 offline-ai-archive --data-dir <folder>  Keep settings, keys and state somewhere else
 offline-ai-archive tray                 Start with a tray icon: Open, Pause queue, Quit

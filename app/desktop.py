@@ -90,7 +90,7 @@ def run(argv: list[str]) -> int:
     log = open_log(_data_dir(_data_dir_argument(argv)))
     hide_child_windows()
     try:
-        return main(argv or ["tray"])
+        return main(argv or [])
     except Exception:
         import traceback
 

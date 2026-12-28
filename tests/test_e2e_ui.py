@@ -205,6 +205,16 @@ def test_settings_manual_and_hashes(page):
     tab.get_by_test_id("pack-modal-close").click()
     tab.get_by_test_id("check-updates").click()
     expect(tab.get_by_test_id("updates-drawer")).to_contain_text("Brand New Model", timeout=10000)
+    apply_box = tab.get_by_test_id("updates-apply").bounding_box()
+    list_box = tab.get_by_test_id("updates-list").bounding_box()
+    assert apply_box and list_box and apply_box["y"] < list_box["y"]
+    tab.get_by_test_id("updates-apply").click()
+    expect(tab.get_by_test_id("updates-progress-wrap")).to_be_visible()
+    expect(tab.get_by_test_id("updates-status")).to_contain_text("Catalog update finished", timeout=10000)
+    expect(tab.get_by_test_id("updates-drawer")).to_be_hidden(timeout=5000)
+    tab.get_by_test_id("tab-catalog").click()
+    tab.get_by_test_id("search").fill("Brand New Model")
+    expect(tab.get_by_test_id("item-list")).to_contain_text("Brand New Model")
 
 
 def test_add_repo_inspect_save_queue_edit_delete(page):
@@ -389,8 +399,8 @@ def test_filters_tabs_and_modals(page):
     tab, _errors, _failed, ui = page
     script = tab.locator("script[src*='app.js']").get_attribute("src")
     style = tab.locator("link[href*='styles.css']").get_attribute("href")
-    assert script and "v=16" in script
-    assert style and "v=16" in style
+    assert script and "v=17" in script
+    assert style and "v=17" in style
 
     tab.get_by_test_id("tab-catalog").click()
     expect(tab.get_by_test_id("filter-count")).to_have_text("Showing 289 of 289")

@@ -108,11 +108,11 @@ def test_install_from_wheel_sets_up_tools_app_and_launcher(tmp_path):
     assert inject.startswith("pipx inject --force offline-ai-archive ")
     for package in HF_PACKAGES:
         assert package in inject
-    assert "pystray" in inject and "Pillow" in inject
+    assert "pywebview" in inject and "pystray" in inject and "Pillow" in inject
 
     app = world["home"] / "Applications" / "Offline AI Archive.app" / "Contents"
     info = plistlib.loads((app / "Info.plist").read_bytes())
-    assert info["CFBundleExecutable"] == "launcher" and info["CFBundleShortVersionString"] == "9.0.2" and info["LSUIElement"] is True
+    assert info["CFBundleExecutable"] == "launcher" and info["CFBundleShortVersionString"] == "9.0.2" and info["LSUIElement"] is False
     launcher = app / "MacOS" / "launcher"
     assert os.access(launcher, os.X_OK)
     assert subprocess.run(["bash", "-n", str(launcher)], check=False).returncode == 0
@@ -123,7 +123,7 @@ def test_install_from_wheel_sets_up_tools_app_and_launcher(tmp_path):
     env = dict(world["env"], AI_ARCHIVE_PORT="9")
     started = subprocess.run([str(launcher), "-psn_0_1234", "--no-browser"], env=env, capture_output=True, text=True, timeout=30)
     assert started.returncode == 0, started.stderr
-    assert "app --no-browser tray" in world["log"].read_text(encoding="utf-8")
+    assert "app --no-browser" in world["log"].read_text(encoding="utf-8")
 
 
 @posix_only

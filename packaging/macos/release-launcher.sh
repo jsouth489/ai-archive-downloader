@@ -54,8 +54,9 @@ if [ ! -x "$VENV/bin/python" ] || [ "$(cat "$STAMP" 2>/dev/null || true)" != "$(
   "$PY" -m venv "$VENV" >> "$LOG" 2>&1 || fail "Could not make a Python environment for Offline AI Archive. See $LOG"
   "$VENV/bin/python" -m pip install --upgrade pip >> "$LOG" 2>&1 || true
   "$VENV/bin/python" -m pip install "$WHEEL" >> "$LOG" 2>&1 || fail "Could not install Offline AI Archive from the app bundle. See $LOG"
+  "$VENV/bin/python" -m pip install "pywebview>=5.0" "pystray>=0.19,<1" "Pillow>=10,<13" >> "$LOG" 2>&1 || true
   basename "$WHEEL" > "$STAMP"
 fi
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-exec "$VENV/bin/offline-ai-archive" tray >> "$LOG" 2>&1
+exec "$VENV/bin/offline-ai-archive" >> "$LOG" 2>&1

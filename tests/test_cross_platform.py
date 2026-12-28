@@ -97,17 +97,19 @@ def test_linux_mount_points_show_in_the_folder_browser():
 
 
 def test_kdialog_is_used_when_zenity_is_missing(monkeypatch):
+    monkeypatch.delenv("AI_ARCHIVE_NO_NATIVE_PICKER", raising=False)
+    monkeypatch.setattr(fsbrowse, "in_container", lambda exists=None: False)
     monkeypatch.setattr(fsbrowse.sys, "platform", "linux")
     monkeypatch.setenv("DISPLAY", ":0")
     monkeypatch.setattr(fsbrowse.shutil, "which", lambda name: "/usr/bin/kdialog" if name == "kdialog" else None)
     calls = []
 
-    def run(argv, timeout):
+    def run(argv, timeout, hide_window=False):
         calls.append(argv)
         return 0, "/media/sam/archive\n", ""
 
     monkeypatch.setattr(fsbrowse, "_run", run)
-    assert fsbrowse.native_folder_dialog() == {"ok": True, "path": "/media/sam/archive", "fallback": False, "message": ""}
+    assert fsbrowse.native_folder_dialog() == {"ok": True, "path": "/media/sam/archive", "fallback": False, "cancelled": False, "message": ""}
     assert calls[0][:2] == ["kdialog", "--getexistingdirectory"]
     monkeypatch.setattr(fsbrowse.shutil, "which", lambda name: None)
     assert fsbrowse.native_folder_dialog()["fallback"] is True

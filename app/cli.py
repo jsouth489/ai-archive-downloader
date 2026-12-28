@@ -1,7 +1,9 @@
 """Command line entry point: `offline-ai-archive`.
 
-    offline-ai-archive                 start the app and open it in the browser
-    offline-ai-archive --no-browser    start without opening a browser
+    offline-ai-archive                 start the app in a desktop window
+    offline-ai-archive --browser       start the app and open it in the browser
+    offline-ai-archive --no-browser    start without opening a window or a browser
+    offline-ai-archive --no-window     same as --no-browser
     offline-ai-archive mcp             run the MCP server on stdin and stdout
     offline-ai-archive verify PATH     check an archive's manifest offline
     offline-ai-archive update          check every archived repo, download newer files, then exit
@@ -19,6 +21,7 @@ import argparse
 import json
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -36,7 +39,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"offline-ai-archive {__version__}")
     parser.add_argument("--host", default=os.environ.get("AI_ARCHIVE_HOST", "127.0.0.1"), help="Address to listen on (default 127.0.0.1)")
     parser.add_argument("--port", type=int, default=int(os.environ.get("AI_ARCHIVE_PORT", "8765")), help="Port to listen on (default 8765)")
-    parser.add_argument("--no-browser", action="store_true", help="Do not open the app in a browser")
+    parser.add_argument("--browser", action="store_true", help="Open the app in a web browser instead of a desktop window")
+    parser.add_argument("--no-browser", action="store_true", help="Do not open a desktop window or a browser")
+    parser.add_argument("--no-window", action="store_true", help="Do not open a desktop window or a browser")
     parser.add_argument("--data-dir", help="Folder for settings, keys and state (default: a per-user folder)")
     parser.add_argument("--allow-network", action="store_true", help="Allow listening on a non-loopback address")
     sub = parser.add_subparsers(dest="command")
@@ -134,10 +139,11 @@ def network_warning(host: str, data_dir: Path, allow_network: bool = True) -> st
     )
 
 
-def already_running(host: str, port: int, open_browser: bool) -> bool:
+def already_running(host: str, port: int, show_ui: bool, prefer_browser: bool = False) -> bool:
     """True when this same version already runs here, after showing it. A clash with anything else is an error."""
     from app.agent_access import local_url
     from app.desktop import port_owner
+    from app.window import open_in_browser, request_show
 
     owner, version = port_owner(host, port)
     if owner == "free":
@@ -154,16 +160,20 @@ def already_running(host: str, port: int, open_browser: bool) -> bool:
             "Quit the running one first (Quit on its tray or menu bar icon, or close its window), then start the app again."
         )
     print(f"Offline AI Archive {version} is already running at {url}")
-    if open_browser:
-        import webbrowser
-
-        webbrowser.open(url)
+    if show_ui:
+        shown = False if prefer_browser else request_show(host, port)
+        if not shown:
+            open_in_browser(url)
     return True
 
 
 def run_server(args) -> int:
+    from app.agent_access import local_url
+    from app.window import open_in_browser, run_window, ui_mode
+
     host = check_host(args.host, args.allow_network)
-    if already_running(host, args.port, not args.no_browser):
+    mode = ui_mode(args)
+    if already_running(host, args.port, mode != "none", prefer_browser=mode == "browser"):
         return 0
     data_dir = _data_dir(args.data_dir)
     allow_network = bool(args.allow_network or os.environ.get("AI_ARCHIVE_ALLOW_NETWORK") == "1")
@@ -175,7 +185,7 @@ def run_server(args) -> int:
     os.environ["AI_ARCHIVE_DATA_DIR"] = str(data_dir)
     os.environ["AI_ARCHIVE_HOST"] = host
     os.environ["AI_ARCHIVE_PORT"] = str(args.port)
-    os.environ["AI_ARCHIVE_OPEN_BROWSER"] = "0" if args.no_browser else "1"
+    os.environ["AI_ARCHIVE_OPEN_BROWSER"] = "1" if mode == "browser" else "0"
     os.environ["AI_ARCHIVE_NO_DEFAULT_APP"] = "1"  # build the app once, here
     import uvicorn
 
@@ -183,10 +193,58 @@ def run_server(args) -> int:
     from app.main import create_app
 
     app = create_app(AppConfig.from_env())
-    print(f"Offline AI Archive {__version__} at http://{'127.0.0.1' if host in {'0.0.0.0', '::'} else host}:{args.port}")  # noqa: S104  # nosec B104
+    url = local_url(host, args.port)
+    print(f"Offline AI Archive {__version__} at {url}")
     print(f"Settings and keys: {data_dir}")
+    if mode == "window":
+        tray_icon = _start_tray_icon(app, host, args.port)
+        if run_window(app, host, args.port, url, tray_icon=tray_icon):
+            return 0
+        print("The desktop window could not start, so the app is opening in the browser.", file=sys.stderr)
+        open_in_browser(url)
     uvicorn.run(app, host=host, port=args.port, log_level="info")
     return 0
+
+
+def _start_tray_icon(app, host: str, port: int):
+    """Show a tray icon beside the desktop window when the tray packages are installed."""
+    from app.tray import TrayApp, headless, load_pystray
+    from app.window import attach_tray, focus_window, open_in_browser, shutdown_from_tray
+
+    if headless():
+        return None
+    libs = load_pystray()
+    if libs is None:
+        return None
+    pystray, image_module, draw_module = libs
+    tray = TrayApp(app, host, port, server_factory=lambda _app: _WindowServer())
+    tray.open = lambda *_args: focus_window() or open_in_browser(tray.url)
+    tray.quit = lambda icon=None, *_args: shutdown_from_tray() or (icon.stop() if icon is not None else None)
+
+    def run_icon():
+        from app.tray import _icon_image
+
+        menu = pystray.Menu(
+            pystray.MenuItem("Open", tray.open, default=True),
+            pystray.MenuItem("Open in browser", lambda *_args: open_in_browser(tray.url)),
+            pystray.MenuItem("Pause queue", tray.pause),
+            pystray.MenuItem("Quit", lambda icon, *_args: tray.quit(icon)),
+        )
+        icon = pystray.Icon("offline-ai-archive", _icon_image(image_module, draw_module), "Offline AI Archive", menu)
+        attach_tray(icon)
+        icon.run()
+
+    threading.Thread(target=run_icon, name="archive-tray", daemon=True).start()
+    return True
+
+
+class _WindowServer:
+    """TrayApp expects a server object; the desktop window owns the real uvicorn server."""
+
+    should_exit = False
+
+    def run(self) -> None:
+        return None
 
 
 def run_mcp(args) -> int:
