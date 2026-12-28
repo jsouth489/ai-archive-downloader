@@ -12,6 +12,7 @@ from fastapi import FastAPI
 
 from app.agent_access import AgentAccess, local_url
 from app.api import register_routes
+from app.archive_space import ArchiveSpaceMeter
 from app.audit import AuditLog
 from app.auto_refresh import AutoRefresh
 from app.catalog import Catalog
@@ -128,6 +129,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         app.state.autosync.shutdown()
         app.state.auto_refresh.shutdown()
         app.state.llama_serve.shutdown()
+        app.state.archive_space.shutdown()
         agent.close()
         queue.shutdown()
 
@@ -188,6 +190,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.lists = Collections(config.data_dir, base_dir=config.base_dir, mirror=config.base_dir_chosen)
     app.state.installer_fetch = InstallerFetchJob(config.data_dir)
     app.state.installer_opener = urlopen
+    app.state.archive_space = ArchiveSpaceMeter()
     register_routes(app)
     app.state.plugins = load_plugins(app, app.state.edition)
     return app

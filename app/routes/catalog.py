@@ -86,6 +86,9 @@ def register(app: FastAPI) -> None:
         payload["token_remembered"] = app.state.tokens.remembered()
         payload["civitai_token_set"] = app.state.civitai_tokens.is_set()
         payload["civitai_token_remembered"] = app.state.civitai_tokens.remembered()
+        disk = dict(payload.get("disk") or {})
+        disk["archive_space"] = app.state.archive_space.status(app.state.state.base_dir)
+        payload["disk"] = disk
         return payload
 
     @app.get("/api/items")

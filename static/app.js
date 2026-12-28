@@ -3392,7 +3392,7 @@ function renderHome() {
   const downloading = queue.filter((row) => row.status === "downloading");
   const checklist = homeChecklist();
   const alerts = homeAlerts();
-  const key = JSON.stringify([checklist, alerts, totals, statuses, downloading.map((row) => [row.id, row.bytes_done, row.speed_bps]), snap.disk && snap.disk.free_bytes, state.me.role]);
+  const key = JSON.stringify([checklist, alerts, totals, statuses, downloading.map((row) => [row.id, row.bytes_done, row.speed_bps]), snap.disk && snap.disk.free_bytes, snap.disk && snap.disk.archive_space, state.me.role]);
   if (key === state.home.key) return;
   state.home.key = key;
 
@@ -3417,7 +3417,17 @@ function renderHome() {
   const meter = el("progress", { max: String(Math.max(selected, 1)), value: String(Math.min(done, Math.max(selected, 1))), "aria-label": "Downloaded so far" });
   storage.append(meter);
   const free = snap.disk && snap.disk.free_bytes;
-  storage.append(el("p", { class: "meta", text: formatBytes(done) + " downloaded of " + formatBytes(selected) + " picked. " + (free == null ? "Free space is not known yet." : formatBytes(free) + " free on the archive drive.") }));
+  storage.append(el("p", { class: "meta", text: formatBytes(done) + " downloaded of " + formatBytes(selected) + " picked." }));
+  const space = snap.disk && snap.disk.archive_space;
+  let used = "Archive space used is not measured yet.";
+  if (space && (space.measured || space.scanning || space.partial || space.bytes)) {
+    used = "Archive space used: " + formatBytes(space.bytes || 0);
+    if (space.scanning) used += " (still scanning)";
+    else if (space.partial || space.measured === false) used += " (partial)";
+    used += ".";
+  }
+  const freeText = free == null ? "Free on drive is not known yet." : "Free on drive: " + formatBytes(free) + ".";
+  storage.append(el("p", { class: "meta", "data-testid": "home-archive-space", text: used + " " + freeText }));
 
   const counts = byId("home-counts");
   counts.textContent = "";
