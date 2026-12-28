@@ -29,7 +29,8 @@ def test_space_counts_files_and_side_files(tmp_path):
     root = _write(tmp_path, "01-llms/small", ["a.bin", "b.bin"])
     (tmp_path / "01-llms" / "small.partial").write_text("12")
     space = item_space(str(tmp_path), ITEM)
-    assert space == {"bytes": 10, "files": 2, "measured": True, "exists": True}
+    assert space["bytes"] == 10 and space["files"] == 2 and space["measured"] is True and space["exists"] is True
+    assert space["path"].endswith("small")
     assert item_space(str(tmp_path), {**ITEM, "relpath": "nothing/here"})["exists"] is False
     assert root.exists()
 
@@ -178,15 +179,19 @@ def test_prune_only_touches_allowed_regular_files(tmp_path):
     assert not (root / "old.txt").exists() and (root / "keep.txt").exists() and outside.exists()
 
 
-def test_delete_route_needs_the_typed_id_and_forgets_the_record(tmp_path, clock, disk):
+def test_delete_route_needs_confirm_and_forgets_the_record(tmp_path, clock, disk):
     app, client = _client(tmp_path, clock, disk)
     _write(tmp_path / "nas", "01-llms/small", ["config.json"])
     app.state.state.update_record("custom-hf", status="completed", resolved_revision=OLD)
     assert client.get("/api/items/custom-hf/space").json()["files"] == 1
-    bad = client.post("/api/items/custom-hf/delete-files", json={"confirm": "wrong"})
-    assert bad.status_code == 400 and "Type the item id" in bad.json()["detail"]
+    preview = client.get("/api/items/custom-hf/delete-preview").json()
+    assert preview["name"]
+    assert preview["bytes"] == 4
+    bad = client.post("/api/items/custom-hf/delete-files", json={"confirm": False})
+    assert bad.status_code == 400 and "Confirm delete" in bad.json()["detail"]
+    assert "item id" not in bad.json()["detail"].lower()
     assert (tmp_path / "nas" / "01-llms" / "small" / "config.json").exists()
-    done = client.post("/api/items/custom-hf/delete-files", json={"confirm": "custom-hf"})
+    done = client.post("/api/items/custom-hf/delete-files", json={"confirm": True})
     assert done.status_code == 200 and done.json()["files"] == 1
     assert not (tmp_path / "nas" / "01-llms" / "small").exists()
     assert app.state.state.record("custom-hf")["status"] == "not_started"
@@ -195,7 +200,7 @@ def test_delete_route_needs_the_typed_id_and_forgets_the_record(tmp_path, clock,
 def test_delete_route_refuses_while_downloading(tmp_path, clock, disk):
     app, client = _client(tmp_path, clock, disk)
     app.state.state.update_record("custom-hf", status="downloading")
-    response = client.post("/api/items/custom-hf/delete-files", json={"confirm": "custom-hf"})
+    response = client.post("/api/items/custom-hf/delete-files", json={"confirm": True})
     assert response.status_code == 400 and "Cancel it first" in response.json()["detail"]
 
 

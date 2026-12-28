@@ -61,6 +61,7 @@ DEFAULT_SETTINGS = {
     "mirror_target": "",
     "wheel_python": "3.12",
     "wheel_platform": "win_amd64",
+    "auto_resolve_hf": True,
     "policy": {
         "block_license_kinds": [],
         "block_pickle": False,

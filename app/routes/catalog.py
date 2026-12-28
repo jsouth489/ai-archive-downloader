@@ -172,6 +172,12 @@ def register(app: FastAPI) -> None:
                     "user_tags": list((record or {}).get("user_tags") or []),
                     "favorite": item["id"] in favorites,
                     "lists": list(membership.get(item["id"], [])),
+                    "last_checked": (record or {}).get("last_checked") or "",
+                    "last_updated": (record or {}).get("last_updated") or "",
+                    "latest_version": (record or {}).get("latest_version") or "",
+                    "latest_size": (record or {}).get("latest_size"),
+                    "latest_message": (record or {}).get("latest_message") or "",
+                    "disk_bytes": (record or {}).get("disk_bytes"),
                 }
             )
         return {"items": rows, "count": len(rows)}

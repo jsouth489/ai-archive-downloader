@@ -61,7 +61,7 @@ offline-ai-archive tray               # start with a tray icon: Open, Pause queu
 offline-ai-archive --version
 ```
 
-The Windows and Mac apps open a desktop window. **Open in browser** in the header, or `--browser`, opens the same app in a web browser. Docker and other headless starts use `--no-window`. If the desktop window cannot start, the app falls back to the browser. The tray icon needs the optional `pystray` and `Pillow` packages. Closing the window hides it to the tray when the tray is running; Quit on the tray stops the app.
+The Windows and Mac apps open a desktop window. **Open in browser** in the header, or `--browser`, opens the same app in a web browser. Docker and other headless starts use `--no-window`. If the desktop window cannot start, the app falls back to the browser. The tray icon needs the optional `pystray` and `Pillow` packages. Closing the window, Alt+F4, tray Quit, or the Quit button stops the server and exits the app.
 
 **Settings, App version** shows the running version and checks the app's GitHub releases for a newer one. **Download and verify** saves the release file in the data folder after its SHA-256 matches `SHA256SUMS.txt`. The running app is not replaced, and the archive folder is not touched.
 
@@ -69,7 +69,7 @@ Put `--data-dir` before a subcommand: `offline-ai-archive --data-dir D:\archive-
 
 ### Windows installer
 
-Download `OfflineAIArchive-Setup-<version>.exe` from the GitHub release and run it. It installs for your user only, so it needs no administrator rights, and adds a Start Menu shortcut and an uninstaller. A portable zip of the same build is attached too. Double-clicking it opens a desktop window, and it writes its log to `offline-ai-archive.log` in the data folder. For the commands above, use `offline-ai-archive.exe`, which is in the same folder as the app and prints in the terminal. The uninstaller leaves the data folder alone, so a reinstall keeps your folder choice and your signing key. Until the build is code signed, SmartScreen warns that the publisher is unknown.
+Download `OfflineAIArchive-Setup-<version>.exe` from the GitHub release and run it. It installs for your user only, so it needs no administrator rights. The default folder is `%LOCALAPPDATA%\Programs\Offline AI Archive`. Setup adds a Desktop shortcut, a Start Menu shortcut, and an uninstaller, then offers to start the app. If an older copy is still running, including one left in the tray after its window was closed, Setup closes that copy and its child processes so the files can be replaced. A portable zip of the same build is attached too. Double-clicking the installed app opens a desktop window, and closing that window ends the app. It writes its log to `offline-ai-archive.log` in the data folder. For the commands above, use `offline-ai-archive.exe`, which is in the same folder as the app and prints in the terminal. The uninstaller leaves the data folder alone, so a reinstall keeps your folder choice and your signing key. Until the build is code signed, SmartScreen warns that the publisher is unknown.
 
 ### macOS: one install script
 
@@ -191,7 +191,7 @@ The sidebar groups the app the same way.
 
 - **Home** shows storage, what is downloading, what needs a look and quick actions. The page updates only what changed, slows down while its tab is hidden, and shows a banner when the app stops or restarts.
 - **Setup check.** Before a starter set or plan is queued, the app lists what this computer is missing for that selection: tools such as `hf`, git, Git LFS or Docker, gated models whose license you still need to accept on Hugging Face (with links), and a FAT32 drive that cannot hold the files over 4 GB. When free space cannot be measured, for example on a share that is offline, the queue asks before it goes ahead instead of assuming there is room.
-- **Plan a drive** picks the catalog items that fit a drive and the computer that will run them, with a plain reason for every item it picks or leaves out. It uses the memory read from a GGUF file's header or the model card when it has one, and only falls back to a guess from the file size. **Detect this computer** fills RAM, GPU memory and drive size when the system reports them. Each planned model is marked comfortable, tight, too large, or unknown. Starter sets are ready-made plans that keep working as the catalog changes.
+- **Plan a drive** picks the catalog items that fit a drive and the computer that will run them, with a plain reason for every item it picks or leaves out. It uses the memory read from a GGUF file's header or the model card when it has one, including a KV-cache estimate from the header's layer and head counts, and only falls back to a guess from the file size. **Detect this computer** fills RAM, GPU memory and drive size when the system reports them, including NVIDIA, AMD and Apple Silicon. Each planned model is marked comfortable, tight, too large, or unknown, and a model that fits only by spilling into system RAM is not marked as a comfortable GPU fit. Starter sets are ready-made plans that keep working as the catalog changes.
 
 ### Get models
 

@@ -16,6 +16,9 @@ const state = {
   folderTarget: "",
   updatesBusy: false,
   installTimer: null,
+  itemNotes: {},
+  dismissedBanners: {},
+  storageUsage: null,
   me: { username: "owner", role: "admin", enabled: false },
   view: "home",
 };
@@ -52,6 +55,49 @@ function el(tag, attrs, children) {
     if (child) node.append(child);
   });
   return node;
+}
+
+function formatLocalTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString();
+}
+
+function noteItem(id, text, tone) {
+  if (!id) return;
+  state.itemNotes[id] = { text: text || "", tone: tone || "" };
+  const card = document.querySelector('[data-testid="item-' + id + '"]');
+  if (!card) {
+    flash(text);
+    return;
+  }
+  let box = card.querySelector('[data-testid="item-feedback-' + id + '"]');
+  if (!box) {
+    box = el("div", { class: "item-feedback", "data-testid": "item-feedback-" + id });
+    card.append(box);
+  }
+  box.className = "item-feedback" + (tone ? " " + tone : "");
+  box.setAttribute("role", tone === "bad" ? "alert" : "status");
+  box.textContent = text || "";
+  box.hidden = !text;
+}
+
+function decorateBanner(banner) {
+  if (!banner) return;
+  if (state.dismissedBanners[banner.id]) {
+    banner.hidden = true;
+    return;
+  }
+  if (banner.querySelector("[data-dismiss-banner]")) return;
+  banner.append(el("button", {
+    type: "button",
+    class: "banner-close",
+    "data-dismiss-banner": banner.id,
+    "data-testid": "dismiss-" + banner.id,
+    "aria-label": "Dismiss notice",
+    text: "\u00d7",
+  }));
 }
 
 function formatBytes(n) {
@@ -189,10 +235,11 @@ function renderStats() {
     formatBytes(totals.bytes_downloaded) + " transferred",
     formatBytes(totals.bytes_selected) + " selected",
     formatBytes(totals.bytes_catalog) + " catalog",
+    state.storageUsage ? ("Archive uses " + formatBytes(state.storageUsage.used_bytes) + ", " + (state.storageUsage.free_bytes == null ? "free space unknown" : formatBytes(state.storageUsage.free_bytes) + " free")) : "",
     formatRate(totals.speed_bps),
     totals.eta_seconds != null ? "ETA " + formatEta(totals.eta_seconds) : "ETA calculating",
   ];
-  bits.forEach((text) => node.append(el("span", { class: "chip", text })));
+  bits.filter(Boolean).forEach((text) => node.append(el("span", { class: "chip", text })));
   document.getElementById("base-line").textContent = "Archive folder: " + snap.base_dir;
   const chosen = snap.base_dir_chosen !== false;
   if (!chosen) document.getElementById("base-line").textContent = "No archive folder chosen yet.";
@@ -202,6 +249,7 @@ function renderStats() {
   if (banner) {
     banner.hidden = chosen;
     document.getElementById("folder-banner-path").textContent = snap.base_dir;
+    if (!chosen) decorateBanner(banner);
   }
   const schedule = document.getElementById("schedule-line");
   if (schedule) schedule.textContent = (snap.schedule && snap.schedule.message) || "";
@@ -505,16 +553,19 @@ function renderBanners(visible) {
   if (show3 && state.meta && state.meta.warnings["3"]) {
     gguf.hidden = false;
     gguf.textContent = "Suite 3 GGUF trap. " + state.meta.warnings["3"];
+    decorateBanner(gguf);
   } else gguf.hidden = true;
   if (show7 && state.meta && state.meta.warnings["7"]) {
     companion.hidden = false;
     companion.textContent = "Companion files. " + state.meta.warnings["7"];
+    decorateBanner(companion);
   } else companion.hidden = true;
   const uncensoredBanner = document.getElementById("uncensored-banner");
   const showUncensored = suite === "11" || visible.some((item) => isUncensored(item));
   if (uncensoredBanner && showUncensored && state.meta && state.meta.warnings["11"]) {
     uncensoredBanner.hidden = false;
     uncensoredBanner.textContent = "Uncensored models. " + state.meta.warnings["11"];
+    decorateBanner(uncensoredBanner);
   } else if (uncensoredBanner) uncensoredBanner.hidden = true;
 }
 
@@ -616,6 +667,10 @@ function renderItemRow(item) {
     const hw = hardwareText(item.hardware);
     if (hw) title.append(el("div", { class: "meta", "data-testid": "hardware-" + item.id, title: item.hardware.source === "estimate" ? "Estimated from the name and download size." : "Read from " + item.hardware.source + ".", text: hw }));
     title.append(metaBlock(item));
+    if (item.last_checked) title.append(el("div", { class: "meta", "data-testid": "last-checked-" + item.id, text: "Last checked " + formatLocalTime(item.last_checked) }));
+    if (item.last_updated) title.append(el("div", { class: "meta", "data-testid": "last-updated-" + item.id, text: "Last updated " + formatLocalTime(item.last_updated) }));
+    if (item.latest_version) title.append(el("div", { class: "meta", text: "Latest " + item.latest_version + (item.latest_size ? " (" + formatBytes(item.latest_size) + ")" : "") }));
+    if (item.disk_bytes) title.append(el("div", { class: "meta", "data-testid": "disk-" + item.id, text: "On disk " + formatBytes(item.disk_bytes) }));
     row.append(title);
     row.append(el("div", { text: "Suite " + item.suite }));
     row.append(el("div", { text: item.tier }));
@@ -625,7 +680,9 @@ function renderItemRow(item) {
     row.append(revisionBlock(item, ""));
     const actions = el("div", { class: "actions" });
     if (item.method !== "manual") {
-      actions.append(el("button", { type: "button", "data-action": "queue-item", "data-id": item.id, text: "Queue" }));
+      actions.append(el("button", { type: "button", "data-action": "queue-item", "data-id": item.id, "data-testid": "queue-" + item.id, text: "Queue" }));
+    } else {
+      actions.append(el("button", { type: "button", "data-action": "queue-manual", "data-id": item.id, "data-testid": "queue-" + item.id, text: "Queue" }));
       const onNas = status === "on_nas";
       actions.append(el("button", {
         type: "button",
@@ -652,6 +709,18 @@ function renderItemRow(item) {
       }
     }
     row.append(actions);
+    const note = state.itemNotes[item.id];
+    const errorText = item.error || "";
+    const feedbackText = (note && note.text) || errorText;
+    const feedbackTone = (note && note.tone) || (errorText ? "bad" : "");
+    const feedback = el("div", {
+      class: "item-feedback" + (feedbackTone ? " " + feedbackTone : ""),
+      "data-testid": "item-feedback-" + item.id,
+      role: feedbackTone === "bad" ? "alert" : "status",
+      text: feedbackText,
+    });
+    if (!feedbackText) feedback.hidden = true;
+    row.append(feedback);
     return row;
 }
 
@@ -722,6 +791,7 @@ function renderOverlapBanner(visible) {
     "data-testid": "dismiss-overlap",
     text: "Keep both",
   }));
+  decorateBanner(banner);
 }
 
 function renderCatalog() {
@@ -750,7 +820,8 @@ function renderCatalog() {
       "data-testid": "section-" + section.id,
       "data-action": "toggle-section",
       "data-section": section.id,
-      text: (open ? "Hide " : "Show ") + section.label + " (" + rows.length + " items, " + gb.toFixed(1) + " GB)",
+      "aria-expanded": open ? "true" : "false",
+      text: (open ? "▾ " : "▸ ") + section.label + " (" + rows.length + " items, " + gb.toFixed(1) + " GB)",
     }));
     if (!open) return;
     const byMaker = new Map();
@@ -759,7 +830,8 @@ function renderCatalog() {
       if (!byMaker.has(maker)) byMaker.set(maker, []);
       byMaker.get(maker).push(item);
     });
-    byMaker.forEach((makerRows, maker) => {
+    Array.from(byMaker.keys()).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })).forEach((maker) => {
+      const makerRows = byMaker.get(maker).slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
       const makerKey = section.id + ":" + maker;
       const makerOpen = forceOpen || !!state.openSections[makerKey];
       const block = el("div", { class: "nested" });
@@ -769,7 +841,8 @@ function renderCatalog() {
         "data-testid": "maker-" + section.id + "-" + maker.replace(/\s+/g, "-"),
         "data-action": "toggle-section",
         "data-section": makerKey,
-        text: (makerOpen ? "Hide " : "Show ") + maker + " (" + makerRows.length + ")",
+        "aria-expanded": makerOpen ? "true" : "false",
+        text: (makerOpen ? "▾ " : "▸ ") + maker + " (" + makerRows.length + ")",
       }));
       if (makerOpen) makerRows.forEach((item) => block.append(renderItemRow(item)));
       list.append(block);
@@ -1024,6 +1097,8 @@ function fillSettingsOnce() {
   if (autoVerify) autoVerify.checked = settings.auto_verify_checksums !== false;
   const secondOpinion = document.getElementById("second-opinion-verify");
   if (secondOpinion) secondOpinion.checked = settings.second_opinion_verify !== false;
+  const autoResolve = document.getElementById("auto-resolve-hf");
+  if (autoResolve) autoResolve.checked = settings.auto_resolve_hf !== false;
   const checksumRetries = document.getElementById("checksum-max-retries");
   if (checksumRetries && settings.checksum_max_retries != null) checksumRetries.value = settings.checksum_max_retries;
   const desktop = document.getElementById("desktop-notifications");
@@ -1368,11 +1443,19 @@ function showSpace(detail) {
 }
 
 async function queueBody(body) {
+  const ids = body.item_ids || [];
   try {
     const result = await api("/api/queue", jsonOptions(body));
     document.getElementById("queue-anyway-row").hidden = true;
+    ids.forEach((id) => {
+      if ((result.queued || []).includes(id)) noteItem(id, "Queued.", "ok");
+      else {
+        const skip = (result.skipped || []).find((row) => row.id === id);
+        noteItem(id, skip ? ("Not queued: " + (skip.detail || skip.reason || "skipped") + ".") : "Nothing was queued.", "bad");
+      }
+    });
     if (result.warnings && result.warnings.length) flash(result.warnings.join(" "));
-    else flash("Queued " + result.queued.length + " item(s).");
+    else if (!ids.length) flash("Queued " + result.queued.length + " item(s).");
     notePolicySkips(result);
     await refreshSoon();
   } catch (err) {
@@ -1380,9 +1463,11 @@ async function queueBody(body) {
     if (err.status === 409 && detail && detail.preflight) {
       state.pendingQueue = Object.assign({}, body, { confirm_space: true });
       showSpace(detail);
+      ids.forEach((id) => noteItem(id, detail.message || "Not enough free space to queue this item.", "bad"));
       return;
     }
-    flash(err.message);
+    ids.forEach((id) => noteItem(id, err.message, "bad"));
+    if (!ids.length) flash(err.message);
   }
 }
 
@@ -1466,6 +1551,41 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+async function refreshStorageUsage() {
+  try {
+    state.storageUsage = await api("/api/storage/usage");
+  } catch (err) {
+    state.storageUsage = null;
+  }
+  renderStats();
+}
+
+async function queueManual(id) {
+  if (!(state.manual || []).some((row) => row.id === id)) {
+    try {
+      state.manual = (await api("/api/manual")).items || [];
+    } catch (err) {
+      state.manual = state.manual || [];
+    }
+  }
+  const item = (state.manual || []).find((row) => row.id === id) || state.items.find((row) => row.id === id) || {};
+  try {
+    if ((item.fetch_links || []).length || item.download_url) {
+      await api("/api/items/" + encodeURIComponent(id) + "/fetch-installer", { method: "POST" });
+      noteItem(id, "Downloading the installer into the archive.", "ok");
+      watchInstallerFetch();
+      return;
+    }
+    if (item.guided) {
+      noteItem(id, (item.guided.title || item.name) + " needs a link from the vendor page. Open Manual installs, paste the https download link, then use Download into archive.", "bad");
+      return;
+    }
+    noteItem(id, "Open the vendor page for " + (item.name || "this installer") + ", download the file, then copy it into the archive from Manual installs.", "bad");
+  } catch (err) {
+    noteItem(id, err.message, "bad");
+  }
+}
+
 async function refreshSoon(options) {
   const poll = !!(options && options.poll);
   const snap = await api("/api/snapshot");
@@ -1485,6 +1605,7 @@ async function refreshSoon(options) {
     renderManual();
   });
   fillSettingsOnce();
+  if (!poll) refreshStorageUsage().catch(() => {});
   if (typeof renderHome === "function") renderHome();
   const token = document.getElementById("token-status");
   if (document.activeElement !== document.getElementById("hf-token")) {
@@ -1635,6 +1756,7 @@ document.getElementById("save-settings").addEventListener("click", async () => {
     post_queue_command: document.getElementById("post-queue-command").value.trim(),
     post_queue_command_enabled: document.getElementById("post-queue-command-enabled").checked,
     scan_pickles: document.getElementById("scan-pickles").checked,
+    auto_resolve_hf: document.getElementById("auto-resolve-hf").checked,
     lmstudio_models_dir: document.getElementById("lmstudio-models-dir").value.trim(),
     team_session_hours: Number(document.getElementById("team-session-hours").value || 12),
     wheel_python: document.getElementById("wheel-python").value,
@@ -2364,7 +2486,7 @@ async function checkUpdates() {
     const result = await api("/api/updates/check", { method: "POST" });
     const total = (result.feed_count || 0) + (result.upstream_count || 0);
     document.getElementById("update-badge").textContent = total ? String(total) : "";
-    document.getElementById("updates-summary").textContent = total + " new item(s). " + (result.error || "");
+    document.getElementById("updates-summary").textContent = total + " new item(s). Last checked " + formatLocalTime(result.checked_at) + ". " + (result.error || "");
     const list = document.getElementById("updates-list");
     list.textContent = "";
     state.pendingUpdates = (result.feed_new || []).concat(result.upstream_new || []);
@@ -2437,6 +2559,22 @@ async function applyCatalogUpdates(items) {
 }
 
 document.getElementById("check-updates").addEventListener("click", () => checkUpdates().catch((err) => flash(err.message)));
+document.getElementById("quit-app").addEventListener("click", async () => {
+  try {
+    await api("/api/app/quit", { method: "POST" });
+    flash("Stopping Offline AI Archive.");
+  } catch (err) {
+    flash(err.message);
+  }
+});
+document.body.addEventListener("click", (event) => {
+  const close = event.target.closest("[data-dismiss-banner]");
+  if (!close) return;
+  const banner = document.getElementById(close.dataset.dismissBanner);
+  if (!banner) return;
+  state.dismissedBanners[banner.id] = true;
+  banner.hidden = true;
+});
 document.getElementById("open-in-browser").addEventListener("click", async () => {
   try {
     const result = await api("/api/app/open-browser", { method: "POST" });
@@ -2721,12 +2859,14 @@ document.body.addEventListener("click", async (event) => {
       await loadFolder(button.dataset.path || "");
     } else if (action === "check-latest") {
       const result = await api("/api/items/" + id + "/check-latest", { method: "POST" });
-      const box = document.getElementById("command-output");
-      box.hidden = false;
-      box.textContent = result.message || "";
-      flash(result.message || "");
+      const bits = [result.message || "Check finished."];
+      if (result.last_checked) bits.push("Last checked " + formatLocalTime(result.last_checked) + ".");
+      if (result.last_updated) bits.push("Last updated " + formatLocalTime(result.last_updated) + ".");
+      noteItem(id, bits.join(" "), result.ok === false || result.needs_token ? "bad" : "ok");
+      await refreshItems();
     } else if (action === "queue-pack") await queueBody({ pack_id: id });
     else if (action === "queue-item") await queueBody({ item_ids: [id] });
+    else if (action === "queue-manual") await queueManual(id);
     else if (action === "space-pack") {
       const result = await api("/api/preflight?pack_id=" + encodeURIComponent(id));
       showSpace({ message: result.message, preflight: result });
@@ -2814,21 +2954,25 @@ document.body.addEventListener("click", async (event) => {
       await refreshItems();
     } else if (action === "item-space") {
       const space = await api("/api/items/" + encodeURIComponent(id) + "/space");
-      if (!space.exists) flash("No files for this item are in the archive.");
-      else flash("This item uses " + formatBytes(space.bytes) + " in " + space.files + " files" + (space.measured ? "." : " so far. The count stopped before the end."));
+      if (!space.exists) noteItem(id, "No files for this item are in the archive.", "bad");
+      else noteItem(id, "This item uses " + formatBytes(space.bytes) + " in " + space.files + " files at " + (space.path || "the archive folder") + (space.measured ? "." : " so far. The count stopped before the end."), "ok");
+      await refreshStorageUsage();
     } else if (action === "delete-files") {
-      const typed = window.prompt("Deleting files cannot be undone. Type the item id to delete its files from the archive: " + id);
-      if (typed === null) return;
-      const result = await api("/api/items/" + encodeURIComponent(id) + "/delete-files", jsonOptions({ confirm: typed.trim() }));
-      flash("Deleted " + result.files + " files and freed " + formatBytes(result.freed_bytes) + ".");
+      const preview = await api("/api/items/" + encodeURIComponent(id) + "/delete-preview");
+      const ok = window.confirm("Delete files for " + (preview.name || "this item") + "?\n" + (preview.path || "") + "\nThis frees " + formatBytes(preview.bytes) + " from " + (preview.files || 0) + " file(s). This cannot be undone.");
+      if (!ok) return;
+      const result = await api("/api/items/" + encodeURIComponent(id) + "/delete-files", jsonOptions({ confirm: true }));
+      noteItem(id, "Deleted " + result.files + " files and freed " + formatBytes(result.freed_bytes) + ".", "ok");
       await refreshItems();
+      await refreshStorageUsage();
     } else if (action === "edit-custom") editCustom(id);
     else if (action === "delete-custom") {
       const slot = document.querySelector('[data-confirm-for="' + id + '"]');
       if (slot) slot.hidden = false;
     } else if (action === "delete-custom-confirm") await deleteCustom(id);
   } catch (err) {
-    flash(err.message);
+    if (id) noteItem(id, err.message, "bad");
+    else flash(err.message);
   }
 });
 
@@ -3076,6 +3220,7 @@ function applyRoles() {
     });
   }
   byId("settings-locked").hidden = admin;
+  if (!admin) decorateBanner(byId("settings-locked"));
 }
 
 // Viewers can look around but every change goes through an operator or admin.
@@ -4127,6 +4272,7 @@ byId("drive-report-load").addEventListener("click", () => loadDriveReport().catc
 byId("drive-browse").addEventListener("click", () => chooseFolder(byId("drive-target").value, "drive-target").catch((err) => flash(err.message)));
 byId("drive-allow-restricted").addEventListener("change", (event) => {
   byId("drive-restricted-warning").hidden = !event.target.checked;
+  if (event.target.checked) decorateBanner(byId("drive-restricted-warning"));
 });
 byId("drive-build").addEventListener("click", () => {
   const target = needValue("drive-target", "drive-status", "Choose the target folder first.");
