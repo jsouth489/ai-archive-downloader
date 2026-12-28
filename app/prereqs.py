@@ -1,4 +1,4 @@
-"""Startup checks for the Hugging Face downloader, git, curl, and Hugging Face login."""
+"""Startup checks for hf, git, curl, and Hugging Face login."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ class TokenStore:
 
 
 # Known-good ranges. Raise them after testing a new release, so a broken upstream release cannot break installs.
-HF_PACKAGES = ("huggingface_hub>=2.7,<3", "hf_xet>=1.8,<2")
+HF_PACKAGES = ("huggingface_hub[cli]>=2.7,<3", "hf_xet>=1.8,<2")
 HF_FIX = "python -m pip install -U " + " ".join(f'"{name}"' for name in HF_PACKAGES)
 GIT_FIX = "winget install --id Git.Git -e"
 CURL_FIX = "curl ships with Windows 11. If it is missing: winget install curl"
@@ -62,7 +62,7 @@ POSIX_FIXES = {
         "linux": "Install Docker Engine (sudo apt install docker.io) if you want the optional image packs.",
     },
 }
-LOGIN_FIX = "Paste a Hugging Face token in Settings, or run hf auth login if the hf command is installed."
+LOGIN_FIX = "hf auth login"
 DOCKER_FIX = "Install Docker Desktop if you want the optional image packs."
 GIT_LFS_FIX = "Git for Windows includes Git LFS. Elsewhere: brew install git-lfs, or apt install git-lfs. Then run git lfs install once."
 PAR2_FIX = "Optional, for repair files: brew install par2, or apt install par2. On Windows, put par2.exe from par2cmdline on your PATH."
@@ -106,44 +106,37 @@ class PrereqChecker:
         return result
 
     def install_hf(self) -> dict:
+        from app.hf_download import huggingface_hub_ready
         from app.util import pip_command
 
+        if huggingface_hub_ready():
+            self.invalidate()
+            return {
+                "ok": True,
+                "command": "bundled huggingface_hub",
+                "output": "Hugging Face downloads use the huggingface_hub library that ships with this app. No separate Python install is required.",
+            }
         try:
             argv = pip_command("install", "-U", *HF_PACKAGES)
         except RuntimeError as exc:
             return {"ok": False, "command": "", "output": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - never leak a raw Python traceback to the UI
+            return {"ok": False, "command": "", "output": f"Could not start the Hugging Face install ({exc.__class__.__name__})."}
         code, out, err = self._run(argv)
         self.invalidate()
         return {"ok": code == 0, "command": " ".join(argv), "output": (out + "\n" + err).strip()}
 
     def _tool(self, name: str, fix: str) -> dict:
         if name == "hf":
-            return self._hf_tool(fix)
-        path = shutil.which(name) or shutil.which(name + ".exe")
+            from app.hf_download import huggingface_hub_ready
+            from app.installers import find_hf_binary
+
+            path = find_hf_binary()
+            if huggingface_hub_ready():
+                return {"ok": True, "path": path or "huggingface_hub", "fix": fix, "optional": False, "library": True}
+        else:
+            path = shutil.which(name) or shutil.which(name + ".exe")
         return {"ok": bool(path), "path": path, "fix": fix, "optional": False}
-
-    def _hf_tool(self, fix: str) -> dict:
-        from app.hf_download import huggingface_hub_available, huggingface_hub_path
-        from app.installers import find_hf_binary
-
-        if huggingface_hub_available():
-            return {
-                "ok": True,
-                "path": huggingface_hub_path(),
-                "fix": fix,
-                "optional": False,
-                "detail": "The bundled huggingface_hub library is ready. Hugging Face downloads do not need a separate hf command.",
-            }
-        path = find_hf_binary()
-        if path:
-            return {
-                "ok": False,
-                "path": path,
-                "fix": fix,
-                "optional": False,
-                "detail": "The hf command is present, but this app downloads with the bundled huggingface_hub library, which is missing.",
-            }
-        return {"ok": False, "path": None, "fix": fix, "optional": False}
 
     def _login(self, hf_installed: bool) -> dict:
         if self.tokens.is_set():
@@ -155,53 +148,24 @@ class PrereqChecker:
         now = time.monotonic()
         if self._login_cache is not None and now - self._login_at < 15:
             return self._login_cache
-        if self.runner:
-            result = self._login_with_runner()
-        elif not hf_installed:
-            result = {"ok": False, "detail": "The Hugging Face downloader is missing. Reinstall the app, or install huggingface_hub.", "fix": LOGIN_FIX}
+        if not hf_installed:
+            result = {"ok": False, "detail": "Install the Hugging Face CLI, then run hf auth login.", "fix": LOGIN_FIX}
         else:
-            result = self._login_with_hub()
+            from app.installers import find_hf_binary
+
+            code, out, err = self._run([find_hf_binary() or "hf", "auth", "whoami"])
+            text = (out or "") + (err or "")
+            if code == 0 and text.strip() and "not logged" not in text.lower():
+                result = {"ok": True, "detail": "Hugging Face CLI is logged in.", "fix": LOGIN_FIX}
+            else:
+                result = {
+                    "ok": False,
+                    "detail": "Not logged in. Gated repos such as LTX-2.5 need this.",
+                    "fix": LOGIN_FIX,
+                }
         self._login_cache = result
         self._login_at = now
         return result
-
-    def _login_with_runner(self) -> dict:
-        from app.installers import find_hf_binary
-
-        binary = find_hf_binary() or "hf"
-        code, out, err = self._run([binary, "auth", "whoami"])
-        text = (out or "") + (err or "")
-        if code == 0 and text.strip() and "not logged" not in text.lower():
-            return {"ok": True, "detail": "Hugging Face is logged in.", "fix": LOGIN_FIX}
-        return {
-            "ok": False,
-            "detail": "Not logged in. Gated repos such as LTX-2.5 need this.",
-            "fix": LOGIN_FIX,
-        }
-
-    def _login_with_hub(self) -> dict:
-        from app.hf_download import saved_hub_token, whoami
-
-        token = saved_hub_token()
-        if not token:
-            return {
-                "ok": False,
-                "detail": "Not logged in. Gated repos such as LTX-2.5 need this.",
-                "fix": LOGIN_FIX,
-            }
-        try:
-            info = whoami(token)
-        except Exception:  # noqa: BLE001 - a failed whoami means the saved login is not usable
-            return {
-                "ok": False,
-                "detail": "Not logged in. Gated repos such as LTX-2.5 need this.",
-                "fix": LOGIN_FIX,
-            }
-        name = ""
-        if isinstance(info, dict):
-            name = str(info.get("name") or info.get("fullname") or "").strip()
-        detail = f"Hugging Face is logged in{(' as ' + name) if name else ''}."
-        return {"ok": True, "detail": detail, "fix": LOGIN_FIX}
 
     def invalidate(self) -> None:
         self._cache = None

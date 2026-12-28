@@ -22,7 +22,7 @@ PACKAGE="offline-ai-archive"
 PYTHON_FORMULA="python@3.13"
 BREW_FORMULAS="python@3.13 pipx git git-lfs aria2 par2"
 # Keep these in step with HF_PACKAGES in app/prereqs.py and the tray note in the README.
-EXTRA_PACKAGES=("huggingface_hub>=2.7,<3" "hf_xet>=1.8,<2" "pywebview>=5.0" "pystray>=0.19,<1" "Pillow>=10,<13")
+EXTRA_PACKAGES=("huggingface_hub[cli]>=2.7,<3" "hf_xet>=1.8,<2" "pywebview>=5.0" "pystray>=0.19,<1" "Pillow>=10,<13")
 APP_DIR="$HOME/Applications/$APP_NAME.app"
 LOG_FILE="$HOME/Library/Logs/$APP_NAME.log"
 BREW_INSTALL_URL="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"

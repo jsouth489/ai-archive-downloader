@@ -46,13 +46,19 @@ def test_pip_downloads_never_run_the_packaged_app(monkeypatch):
     assert "--platform" in argv and "--only-binary=:all:" in argv
 
 
-def test_hf_install_plan_without_python_needs_action(monkeypatch):
+def test_hf_install_plan_without_python_uses_the_bundled_library_or_explains(monkeypatch):
     import sys
 
     from app import installers
+    from app.hf_download import huggingface_hub_ready
 
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr("app.util.shutil.which", lambda name: None)
     plan = installers.install_plan("hf", {"os": "Windows", "managers": ["winget"]})
-    assert plan["argv"] is None
-    assert plan["next_action"] == NO_PYTHON
+    if huggingface_hub_ready():
+        assert plan.get("library_ok") is True
+        assert plan["argv"] == []
+    else:
+        assert plan["argv"] is None
+        assert "huggingface_hub" in plan["next_action"]
+        assert plan["next_action"] != NO_PYTHON

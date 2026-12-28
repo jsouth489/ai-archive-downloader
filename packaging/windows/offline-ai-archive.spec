@@ -1,5 +1,5 @@
 # PyInstaller spec for the Windows build: one folder with two programs that share everything.
-#     OfflineAIArchive.exe      the app: a double-click shows the tray icon and no console window
+#     OfflineAIArchive.exe      the app: a double-click opens the desktop window and no console window
 #     offline-ai-archive.exe    the same app as a command, for a terminal or a scheduled task
 # Build from the repository root:
 #     python -m pip install pyinstaller "pywebview>=5.0" "pystray>=0.19,<1" "Pillow>=10,<13"
@@ -31,8 +31,8 @@ TRAY_IMPORTS = ["pystray", "pystray._win32", "PIL.Image", "PIL.ImageDraw"] if HA
 WEBVIEW_DATAS, WEBVIEW_BINS, WEBVIEW_HIDDEN = collect_all("webview")
 PN_DATAS, PN_BINS, PN_HIDDEN = collect_all("pythonnet")
 CL_DATAS, CL_BINS, CL_HIDDEN = collect_all("clr_loader")
-# Hugging Face downloads run in-process, so the frozen app must carry huggingface_hub
-# and the hf_xet native library. Packaged builds then need neither system Python nor hf.
+# huggingface_hub is imported inside the download thread, and hf_xet is a native library.
+# collect_all pulls the package data and the xet binaries into the frozen folder.
 HUB_DATAS, HUB_BINS, HUB_HIDDEN = collect_all("huggingface_hub")
 XET_DATAS, XET_BINS, XET_HIDDEN = collect_all("hf_xet")
 datas += WEBVIEW_DATAS + PN_DATAS + CL_DATAS + HUB_DATAS + XET_DATAS + collect_data_files("webview")
@@ -66,8 +66,11 @@ a = Analysis(  # noqa: F821
 pyz = PYZ(a.pure)  # noqa: F821
 
 
+ICON = str(ROOT / "packaging" / "windows" / "app.ico")
+
+
 def program(name, console):
-    return EXE(pyz, a.scripts, [], exclude_binaries=True, name=name, console=console, icon=None)  # noqa: F821
+    return EXE(pyz, a.scripts, [], exclude_binaries=True, name=name, console=console, icon=ICON)  # noqa: F821
 
 
 window_app = program("OfflineAIArchive", console=not HAS_TRAY)

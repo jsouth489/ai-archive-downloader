@@ -149,6 +149,30 @@ def register(app: FastAPI) -> None:
 
         return {"ok": focus_window()}
 
+    @app.post("/api/app/quit")
+    def quit_app(request: Request):
+        from fastapi import BackgroundTasks
+
+        host = request.client.host if request.client else ""
+        if host not in {"127.0.0.1", "::1", "localhost", "testclient"} and not str(host).startswith("127."):
+            raise HTTPException(403, "The app can only be quit from this computer.")
+        server = getattr(app.state, "uvicorn_server", None)
+        if server is not None:
+            server.should_exit = True
+
+        def stop():
+            from app.window import shutdown_runtime
+
+            shutdown_runtime(timeout=3.0, force=True, destroy_window=True)
+
+        # TestClient runs background tasks before returning; a live server stops after the response.
+        request.state.quit_stop = stop
+        stop_later = BackgroundTasks()
+        stop_later.add_task(stop)
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse({"ok": True, "message": "Stopping Offline AI Archive."}, background=stop_later)
+
     @app.post("/api/app/open-browser")
     def open_app_browser():
         from app.agent_access import local_url

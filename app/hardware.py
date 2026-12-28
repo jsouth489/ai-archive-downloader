@@ -47,7 +47,7 @@ GGUF_FILE_TYPES = {
     31: "IQ1_M",
     32: "BF16",
 }
-HEADER_BYTES = 1_048_576
+HEADER_BYTES = 16_777_216
 
 _QUANT_LABEL = re.compile(
     r"(?<![A-Za-z0-9])(UD-Q[0-9]_K(?:_[A-Z]+)?|I?Q[1-8]_(?:K_[A-Z]+|K|[0-9]|[A-Z]+(?:_[A-Z]+)?)|AWQ|GPTQ|EXL2|NVFP4|FP4|FP8|INT4|INT8|MLX|BF16|FP16|F16|FP32)(?![A-Za-z0-9])",
@@ -166,7 +166,7 @@ def matches(hardware: dict, quant: str | None, vram_max: float | None) -> bool:
     return True
 
 
-# GGUF header reading. Only the first megabyte of a local file.
+# GGUF header reading. Metadata and tensor infos from a local file, never the weights.
 
 _GGUF_TYPES = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?", 10: "<Q", 11: "<q", 12: "<d"}
 
@@ -206,8 +206,49 @@ class _Reader:
         raise ValueError(f"unknown GGUF value type {kind}")
 
 
+def _keep_gguf_value(found: dict, key: str, value) -> None:
+    if key == "general.architecture":
+        found["architecture"] = value
+    elif key == "general.file_type":
+        found["file_type"] = int(value)
+    elif key.endswith(".block_count"):
+        found["block_count"] = int(value)
+    elif key.endswith(".attention.head_count_kv"):
+        found["head_count_kv"] = int(value)
+    elif key.endswith(".attention.head_count"):
+        found["head_count"] = int(value)
+    elif key.endswith(".embedding_length"):
+        found["embedding_length"] = int(value)
+    elif key.endswith(".context_length"):
+        found["context_length"] = int(value)
+    elif key.endswith(".attention.key_length"):
+        found["key_length"] = int(value)
+    elif key.endswith(".attention.value_length"):
+        found["value_length"] = int(value)
+    elif key == "general.size_label":
+        found["size_label"] = str(value)
+
+
+def _tensor_params(reader: _Reader, tensor_count: int) -> int | None:
+    if tensor_count <= 0 or tensor_count > 1_000_000:
+        return None
+    total = 0
+    for _ in range(tensor_count):
+        reader.string()
+        dims = reader.unpack("<I")
+        if dims > 8:
+            raise ValueError("too many tensor dimensions")
+        count = 1
+        for _ in range(dims):
+            count *= int(reader.unpack("<Q"))
+        reader.unpack("<I")  # ggml type
+        reader.unpack("<Q")  # offset
+        total += count
+    return total if total > 0 else None
+
+
 def read_gguf_header(path: str | Path, limit: int = HEADER_BYTES) -> dict:
-    """Architecture, file type and block count from a GGUF file's header. {} when unreadable."""
+    """Architecture, quant, attention metadata and parameter count from a GGUF header. {} when unreadable."""
     from app.paths import long_path
 
     try:
@@ -219,31 +260,30 @@ def read_gguf_header(path: str | Path, limit: int = HEADER_BYTES) -> dict:
         return {}
     reader = _Reader(data)
     found: dict = {}
+    tensor_count = 0
+    kv_complete = False
     try:
         reader.take(4)
         version = reader.unpack("<I")
         if version < 2:
             return {}
-        reader.unpack("<Q")  # tensor count
+        tensor_count = int(reader.unpack("<Q"))
         pairs = reader.unpack("<Q")
-        for _ in range(min(pairs, 4096)):
+        for _ in range(min(pairs, 100_000)):
             key = reader.string()
             kind = reader.unpack("<I")
             value = reader.value(kind)
-            if key == "general.architecture":
-                found["architecture"] = value
-            elif key == "general.file_type":
-                found["file_type"] = int(value)
-            elif key.endswith(".block_count"):
-                found["block_count"] = int(value)
-            elif key == "general.size_label":
-                found["size_label"] = str(value)
-            if {"architecture", "file_type", "block_count"} <= set(found) and "size_label" in found:
-                break
+            _keep_gguf_value(found, key, value)
+        kv_complete = True
+        params = _tensor_params(reader, tensor_count)
+        if params:
+            found["params"] = params
     except (ValueError, struct.error):
-        pass  # keep what was read before the header ran past the first megabyte
+        pass  # keep what was read before the header ran past the bytes read
     if "file_type" in found:
         found["quant"] = GGUF_FILE_TYPES.get(found["file_type"], f"type {found['file_type']}")
+    if kv_complete:
+        found["tensor_count"] = tensor_count
     return found
 
 
@@ -269,9 +309,14 @@ def scan_local(item: dict, base_dir: str) -> dict | None:
             gb = path.stat().st_size / 1e9
         except OSError:
             gb = 0
-        params = params_from_text(header.get("size_label") or "") or params_from_text(item.get("name") or "")
+        if header.get("params"):
+            params = round(int(header["params"]) / 1e9, 2)
+        else:
+            params = params_from_text(header.get("size_label") or "") or params_from_text(item.get("name") or "")
         block = _block(params, header["quant"], _estimate_vram(gb, header["quant"]), "gguf header")
         block["architecture"] = header.get("architecture") or ""
-        block["block_count"] = header.get("block_count")
+        for key in ("block_count", "head_count", "head_count_kv", "embedding_length", "context_length", "key_length", "value_length"):
+            if header.get(key) is not None:
+                block[key] = header[key]
         return block
     return None

@@ -4759,7 +4759,7 @@
       "gb": 200.9,
       "size_bytes_est": 200900000000,
       "tier": "core",
-      "note": "22B transformer, Gemma 4 text encoder and video and audio VAEs are all in this repo. The repo is gated: accept the terms on Hugging Face and paste a token in Settings first.",
+      "note": "22B transformer, Gemma 4 text encoder and video and audio VAEs are all in this repo. The repo is gated: accept the terms on Hugging Face and run hf auth login first.",
       "include": [],
       "exclude": [],
       "leaf": "LTX-2.5",
@@ -12876,7 +12876,7 @@
     }
   ],
   "unverified": [],
-  "setup_powershell": "$AI = \"{archive}\"\npython -m pip install -U \"huggingface_hub>=2.7,<3\" \"hf_xet>=1.8,<2\"\n# Gated repos such as LTX-2.5: accept the terms on Hugging Face, then paste a token in Settings.",
+  "setup_powershell": "$AI = \"{archive}\"\npython -m pip install -U \"huggingface_hub[cli]\" hf_xet\nhf auth login   # only for gated repos such as LTX-2.5; accept the terms on its Hugging Face page first",
   "folder_tree": "{archive}\\\n  01-llms\\               Suite 1 weights and GGUFs\n  02-coding-security\\    models, opencode\\, vsix\\\n  03-decision-jev\\       decider weights, AnyJev, CLM, jevos\n  04-ocr-vision\\\n  05-rag-embeddings\\\n  06-speech-music\\\n  07-image\\              comfyui\\, models, custom node clones\n  08-video\\\n  09-runtimes\\           llama.cpp\\, ollama\\, vllm\\, sglang\\, whisper.cpp\\, open-webui\\\n  10-glue\\\n    wheels\\  wheels-apps\\  kiwix\\  vs-buildtools-layout\\  installers\\\n  11-uncensored\\          uncensored and abliterated weights, OBLITERATUS and Heretic\n  12-cyber-security\\      security, pentest and threat analysis models\n  SHA256SUMS-INDEX.txt   hash of every per-folder SHA256SUMS file",
   "item_count": 289
 }
