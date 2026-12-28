@@ -1049,7 +1049,7 @@ class QueueManager:
         self._after_terminal()
 
     def _scan_hardware(self, item_id: str) -> None:
-        """Read the GGUF header of a finished model (first megabyte only) for its quant and size."""
+        """Read the GGUF header of a finished model for its quant, size and parameter count."""
         from app.hardware import scan_local
         from app.planner import is_model
 
