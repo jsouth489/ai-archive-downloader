@@ -833,7 +833,8 @@ function renderCatalog() {
       if (!byMaker.has(maker)) byMaker.set(maker, []);
       byMaker.get(maker).push(item);
     });
-    Array.from(byMaker.keys()).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })).forEach((maker) => {
+    const makers = Array.from(byMaker.keys()).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+    makers.forEach((maker) => {
       const makerRows = byMaker.get(maker).slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
       const makerKey = section.id + ":" + maker;
       const makerOpen = forceOpen || !!state.openSections[makerKey];

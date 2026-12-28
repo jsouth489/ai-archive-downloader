@@ -55,8 +55,10 @@ def test_collection_filter_shows_every_cyber_row(client):
 
 def test_rebuild_is_stable():
     from tools.add_cyber_suite import apply
+    from tools.refresh_catalog import sort_catalog_items
 
     again = apply(json.loads(CATALOG.read_text(encoding="utf-8")), SOURCES)
+    sort_catalog_items(again)
     assert again["items"] == ITEMS
     assert again["packs"] == DATA["packs"]
 

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.categories import assign_category, assign_taxonomy  # noqa: E402
+from tools.refresh_catalog import sort_catalog_items  # noqa: E402
 
 SUITE = 11
 DIR = "11-uncensored"
@@ -177,6 +178,7 @@ def apply(data: dict, sources: dict) -> dict:
         item["tags"] = tags
     new_items = build_rows(sources)
     data["items"].extend(new_items)
+    sort_catalog_items(data)
     data["packs"].extend(build_packs(new_items, len(data["packs"]) + 1))
     data["item_count"] = len(data["items"])
     tree = data.get("folder_tree") or ""

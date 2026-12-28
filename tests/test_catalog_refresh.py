@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from app.categories import assign_category, assign_taxonomy
-from tools.refresh_catalog import bump_version, main, refresh, validate_catalog
+from tools.refresh_catalog import bump_version, include_problems, main, refresh, sort_catalog_items, validate_catalog
 
 TODAY = "2026-12-23"
 
@@ -81,6 +81,8 @@ class FakeFetch:
 def test_shipped_catalog_validates():
     catalog = json.loads((Path(__file__).resolve().parents[1] / "data" / "catalog.json").read_text(encoding="utf-8"))
     assert validate_catalog(catalog) == []
+    assert catalog["version"] == "2026-12-28"
+    assert catalog["verified_on"] == "2026-12-28"
 
 
 def test_validate_catalog_catches_schema_and_metadata_problems():
@@ -92,6 +94,39 @@ def test_validate_catalog_catches_schema_and_metadata_problems():
     assert any("license" in problem for problem in problems)
     assert any("leaves the archive" in problem for problem in problems)
     assert any("item_count" in problem for problem in problems)
+
+
+def test_validate_catalog_catches_relpath_sort_and_collision_problems():
+    catalog = _catalog()
+    catalog["items"][0]["relpath"] = None
+    problems = validate_catalog(catalog)
+    assert any("no relpath" in problem for problem in problems)
+
+    catalog = _catalog()
+    twin = _item(id="s01-002", catalog_key="1:Twin", name="Twin", relpath="01-llms/demo-model")
+    catalog["items"].append(twin)
+    catalog["item_count"] = 2
+    catalog["packs"].append({"id": "p02", "number": 2, "title": "Twin", "suite": 1, "giant": False, "custom": False, "item_ids": ["s01-002"], "gb": 1.0})
+    problems = validate_catalog(catalog)
+    assert any("case-insensitive" in problem for problem in problems)
+
+    catalog = _catalog()
+    later = _item(id="s01-002", catalog_key="1:Alpha", name="Alpha Model", maker="Acme", relpath="01-llms/Alpha")
+    catalog["items"].append(later)
+    catalog["item_count"] = 2
+    catalog["packs"].append({"id": "p02", "number": 2, "title": "Alpha", "suite": 1, "giant": False, "custom": False, "item_ids": ["s01-002"], "gb": 1.0})
+    problems = validate_catalog(catalog)
+    assert any("sorted alphabetically" in problem for problem in problems)
+    sort_catalog_items(catalog)
+    assert validate_catalog(catalog) == []
+    assert [item["id"] for item in catalog["items"]] == ["s01-002", "s01-001"]
+
+
+def test_include_patterns_must_match_an_upstream_file():
+    item = _item(include=["*Q4_K_M*", "mmproj*"])
+    assert include_problems(item, ["model-Q4_K_M.gguf", "mmproj-BF16.gguf"]) == []
+    problems = include_problems(item, ["model-Q5_K_M.gguf"])
+    assert any("matches no upstream files" in problem for problem in problems)
 
 
 def test_bump_version_uses_today_then_a_suffix():
@@ -136,9 +171,11 @@ def test_refresh_adds_a_new_model_and_updates_license(tmp_path):
     updated, report = refresh(catalog, fetch, today=TODAY)
     assert report["ok"] and report["changed"]
     assert updated["version"] == TODAY
-    assert updated["items"][0]["license"] == "MIT"
-    assert updated["items"][0]["gb"] == 2.0
+    demo = next(item for item in updated["items"] if item["src"] == "Qwen/Demo-Model")
+    assert demo["license"] == "MIT"
+    assert demo["gb"] == 2.0
     assert any(row["src"] == "Qwen/Brand-New-8B" for row in updated["items"])
+    assert [item["name"] for item in updated["items"]] == sorted((item["name"] for item in updated["items"]), key=str.casefold)
     assert updated["item_count"] == 2
     assert validate_catalog(updated) == []
     path = tmp_path / "catalog.json"
@@ -158,6 +195,24 @@ def test_refresh_skips_models_without_a_license():
     assert report["ok"]
     assert all(item["src"] != "Qwen/No-License-Model" for item in updated["items"])
     assert any("no license" in row for row in report["skipped"])
+
+
+def test_refresh_fails_when_an_include_pattern_matches_nothing():
+    catalog = _catalog()
+    catalog["items"][0]["include"] = ["missing-Q4_K_M.gguf"]
+    catalog["items"][0]["method"] = "hf_files"
+    fetch = FakeFetch({
+        "https://huggingface.co/api/models/Qwen/Demo-Model": {
+            "id": "Qwen/Demo-Model",
+            "gated": False,
+            "cardData": {"license": "apache-2.0"},
+            "siblings": [{"rfilename": "model-Q5_K_M.gguf", "size": 1_000_000_000}],
+        },
+    })
+    updated, report = refresh(catalog, fetch, today=TODAY, add_new=False)
+    assert not report["ok"]
+    assert any("matches no upstream files" in problem for problem in report["problems"])
+    assert updated["version"] == "2026-12-12"
 
 
 def test_refresh_with_no_upstream_changes_keeps_the_version():
