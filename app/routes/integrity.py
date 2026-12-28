@@ -65,14 +65,20 @@ def register(app: FastAPI) -> None:
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(502, f"Could not check the latest release: {exc}") from exc
         checked = datetime.now(UTC).replace(microsecond=0).isoformat()
+        updated = result.get("last_updated") or result.get("updated_at") or ""
         result["id"] = item_id
         result["last_checked"] = checked
+        result["latest_checked_at"] = checked
+        result["latest_updated_at"] = updated
         fields = {
             "last_checked": checked,
-            "last_updated": result.get("last_updated") or "",
+            "last_updated": updated,
+            "latest_checked_at": checked,
+            "latest_updated_at": updated,
             "latest_version": result.get("version") or "",
             "latest_size": result.get("size"),
             "latest_message": result.get("message") or "",
+            "latest_download_url": result.get("download_url") or "",
         }
         app.state.state.update_record(item_id, **fields)
         app.state.state.save()

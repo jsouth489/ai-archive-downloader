@@ -175,7 +175,13 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         tokens.get,
         config.data_dir,
     )
-    app.state.auto_refresh = AutoRefresh(app.state.repo_refresh, state, config.data_dir)
+    app.state.auto_refresh = AutoRefresh(
+        app.state.repo_refresh,
+        state,
+        config.data_dir,
+        catalog_check=lambda: updater.check(catalog.all_items(custom.items())),
+        catalog_status=updater.status,
+    )
     app.state.team = TeamService(config.data_dir, settings=state.settings)
     app.state.audit = AuditLog(config.data_dir)
     app.state.search = SearchIndex(config.data_dir)

@@ -53,12 +53,14 @@ def most_recent_slot(now: datetime, hour: int, minute: int) -> datetime:
 
 
 class AutoRefresh:
-    def __init__(self, refresh, state, data_dir: Path, clock=time.time, now_local=None):
+    def __init__(self, refresh, state, data_dir: Path, clock=time.time, now_local=None, catalog_check=None, catalog_status=None):
         self.refresh = refresh
         self.state = state
         self.path = Path(data_dir) / STATE_NAME
         self.clock = clock
         self.now_local = now_local or datetime.now
+        self.catalog_check = catalog_check
+        self.catalog_status = catalog_status
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
@@ -71,6 +73,8 @@ class AutoRefresh:
             "last_slot": str(stored.get("last_slot") or ""),
             "last_stopped": float(stored.get("last_stopped") or 0),
             "failures": int(stored.get("failures") or 0),
+            "catalog_checked_at": str(stored.get("catalog_checked_at") or ""),
+            "catalog_error": str(stored.get("catalog_error") or ""),
         }
 
     def enabled(self) -> bool:
@@ -127,7 +131,36 @@ class AutoRefresh:
             "last_result": self._status.get("last_result") or "",
             "last_error": self._status.get("last_error") or "",
             "last_slot": self._status.get("last_slot") or "",
+            "catalog_checked_at": self._catalog_checked_at(),
+            "catalog_error": self._status.get("catalog_error") or "",
         }
+
+    def _catalog_checked_at(self) -> str:
+        stored = str(self._status.get("catalog_checked_at") or "")
+        if stored:
+            return stored
+        if self.catalog_status:
+            try:
+                return str((self.catalog_status() or {}).get("checked_at") or "")
+            except Exception:  # noqa: BLE001
+                return ""
+        return ""
+
+    def _check_catalog(self) -> dict:
+        if not self.catalog_check:
+            return {}
+        try:
+            result = self.catalog_check() or {}
+            checked_at = str(result.get("checked_at") or "")
+            if not checked_at and self.catalog_status:
+                checked_at = str((self.catalog_status() or {}).get("checked_at") or "")
+            self._status["catalog_checked_at"] = checked_at
+            self._status["catalog_error"] = str(result.get("error") or "")
+            return result
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("catalog metadata check failed")
+            self._status["catalog_error"] = str(exc) or type(exc).__name__
+            return {"checked": False, "error": self._status["catalog_error"], "checked_at": self._status.get("catalog_checked_at") or ""}
 
     def run_once(self, *, reason: str = "manual") -> dict:
         with self._lock:
@@ -162,8 +195,9 @@ class AutoRefresh:
                 self._status.update(last_error=str(exc) or type(exc).__name__, last_result="The refresh did not finish.")
                 self._status["failures"] += 1
                 result = {"status": "failed", "message": self._status["last_error"]}
+            catalog = self._check_catalog()
             self._save()
-            return {**self.status(), "reason": reason, "refresh": result}
+            return {**self.status(), "reason": reason, "refresh": result, "catalog": catalog}
 
     def tick(self) -> dict | None:
         if not self.due():

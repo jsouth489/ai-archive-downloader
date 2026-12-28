@@ -120,6 +120,13 @@ def register(app: FastAPI) -> None:
                 "checked": checked,
                 "license_group": license_group(item["license"]),
                 "guided": guided,
+                "latest_checked_at": record.get("latest_checked_at") or record.get("last_checked") or "",
+                "latest_updated_at": record.get("latest_updated_at") or record.get("last_updated") or "",
+                "last_checked": record.get("last_checked") or record.get("latest_checked_at") or "",
+                "last_updated": record.get("last_updated") or record.get("latest_updated_at") or "",
+                "latest_version": record.get("latest_version") or "",
+                "latest_size": record.get("latest_size"),
+                "latest_download_url": record.get("latest_download_url") or "",
             })
         return {"items": rows}
 

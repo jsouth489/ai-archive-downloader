@@ -2,23 +2,30 @@ name: Catalog refresh
 
 # Weekly look at Hugging Face and GitHub for new or updated catalog rows.
 # When the catalog changes, this workflow opens a pull request. It never pushes to main.
+# The cron minute is 17 so the job is less likely to be dropped at the top of the hour.
 on:
   schedule:
-    - cron: "0 14 * * 1"
+    - cron: "17 14 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
 
+concurrency:
+  group: catalog-refresh
+  cancel-in-progress: false
+
 jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - name: Install catalog refresh dependencies
+        run: python -m pip install cryptography
       - name: Validate the shipped catalog
         run: python tools/refresh_catalog.py --validate-only
       - name: Refresh from upstream
@@ -41,10 +48,19 @@ jobs:
           branch="catalog-refresh/${version}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            git fetch origin "$branch"
+            git checkout -B "$branch" "origin/$branch"
+          else
+            git checkout -b "$branch"
+          fi
           git add data/catalog.json
-          git commit -m "Refresh catalog to ${version}"
-          git push -u origin "$branch"
+          if git diff --cached --quiet; then
+            echo "Catalog refresh branch already matches the refreshed catalog."
+          else
+            git commit -m "Refresh catalog to ${version}"
+            git push -u origin "$branch"
+          fi
           body="$(python - <<'PY'
           import json
           from pathlib import Path
@@ -80,4 +96,9 @@ jobs:
           print("\n".join(lines))
           PY
           )"
-          gh pr create --title "Refresh catalog to ${version}" --body "$body" --base main --head "$branch"
+          existing="$(gh pr list --head "$branch" --base main --json url --jq '.[0].url')"
+          if [ -n "$existing" ]; then
+            echo "Pull request already open: $existing"
+          else
+            gh pr create --title "Refresh catalog to ${version}" --body "$body" --base main --head "$branch"
+          fi

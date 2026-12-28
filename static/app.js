@@ -667,8 +667,11 @@ function renderItemRow(item) {
     const hw = hardwareText(item.hardware);
     if (hw) title.append(el("div", { class: "meta", "data-testid": "hardware-" + item.id, title: item.hardware.source === "estimate" ? "Estimated from the name and download size." : "Read from " + item.hardware.source + ".", text: hw }));
     title.append(metaBlock(item));
-    if (item.last_checked) title.append(el("div", { class: "meta", "data-testid": "last-checked-" + item.id, text: "Last checked " + formatLocalTime(item.last_checked) }));
-    if (item.last_updated) title.append(el("div", { class: "meta", "data-testid": "last-updated-" + item.id, text: "Last updated " + formatLocalTime(item.last_updated) }));
+    const checkedAt = item.last_checked || item.latest_checked_at;
+    const updatedAt = item.last_updated || item.latest_updated_at;
+    if (checkedAt) title.append(el("div", { class: "meta", "data-testid": "last-checked-" + item.id, text: "Last checked " + formatLocalTime(checkedAt) }));
+    if (updatedAt) title.append(el("div", { class: "meta", "data-testid": "last-updated-" + item.id, text: "Last updated " + formatLocalTime(updatedAt) }));
+    if (!checkedAt && !updatedAt) title.append(el("div", { class: "meta", "data-testid": "freshness-" + item.id, text: freshnessText(item) }));
     if (item.latest_version) title.append(el("div", { class: "meta", text: "Latest " + item.latest_version + (item.latest_size ? " (" + formatBytes(item.latest_size) + ")" : "") }));
     if (item.disk_bytes) title.append(el("div", { class: "meta", "data-testid": "disk-" + item.id, text: "On disk " + formatBytes(item.disk_bytes) }));
     row.append(title);
@@ -876,6 +879,12 @@ function secondOpinionBadge(row, testPrefix) {
   return null;
 }
 
+function freshnessText(item) {
+  const checked = item && (item.last_checked || item.latest_checked_at) ? whenText(item.last_checked || item.latest_checked_at) : "never";
+  const updated = item && (item.last_updated || item.latest_updated_at) ? whenText(item.last_updated || item.latest_updated_at) : "never";
+  return "Last checked " + checked + ". Last updated " + updated + ".";
+}
+
 function revisionLabel(row) {
   if (!row) return "";
   if (row.pinned_revision) return "Pinned " + String(row.pinned_revision).slice(0, 12);
@@ -1000,6 +1009,7 @@ function renderManual() {
       row.append(el("div", { class: "meta", text: item.src }));
     }
     row.append(el("button", { type: "button", "data-action": "check-latest", "data-id": item.id, text: "Check Latest Version & Size" }));
+    row.append(el("div", { class: "meta", "data-testid": "freshness-" + item.id, text: freshnessText(item) }));
     const capture = el("div", { class: "capture" });
     const pathLabel = item.id === "s10-006" ? "Layout folder you made" : "Installer you downloaded";
     const field = el("input", { type: "text", id: "capture-path-" + item.id, "data-testid": "capture-path-" + item.id, placeholder: "Full path", "aria-label": pathLabel });
@@ -2592,6 +2602,8 @@ async function pollRefresh() {
   if (job.status === "running") line.push("Checking archived repos: " + (job.checked || 0) + " of " + (job.total || 0) + (job.current ? " (" + job.current + ")" : ""));
   else if (job.message) line.push(job.message);
   if (auto.enabled) line.push("Daily refresh at " + auto.time + (auto.last_success_at ? ", last ran " + auto.last_success_at : "") + ".");
+  if (auto.catalog_checked_at) line.push("Catalog metadata last checked " + whenText(auto.catalog_checked_at) + ".");
+  else line.push("Catalog metadata has not been checked yet.");
   if (auto.enabled && auto.last_error && auto.retry_at) line.push("The last daily refresh failed: " + auto.last_error + " Next try at " + auto.retry_at + ".");
   document.getElementById("refresh-anyway").hidden = job.status === "running" || !(job.held_for_space || []).length;
   setText("refresh-status", line.join(" "));
@@ -2859,9 +2871,15 @@ document.body.addEventListener("click", async (event) => {
       await loadFolder(button.dataset.path || "");
     } else if (action === "check-latest") {
       const result = await api("/api/items/" + id + "/check-latest", { method: "POST" });
+      const box = document.getElementById("command-output");
+      if (box) {
+        box.hidden = false;
+        box.textContent = result.message || "";
+      }
+      flash(result.message || "");
       const bits = [result.message || "Check finished."];
-      if (result.last_checked) bits.push("Last checked " + formatLocalTime(result.last_checked) + ".");
-      if (result.last_updated) bits.push("Last updated " + formatLocalTime(result.last_updated) + ".");
+      if (result.last_checked || result.latest_checked_at) bits.push("Last checked " + formatLocalTime(result.last_checked || result.latest_checked_at) + ".");
+      if (result.last_updated || result.latest_updated_at || result.updated_at) bits.push("Last updated " + formatLocalTime(result.last_updated || result.latest_updated_at || result.updated_at) + ".");
       noteItem(id, bits.join(" "), result.ok === false || result.needs_token ? "bad" : "ok");
       await refreshItems();
     } else if (action === "queue-pack") await queueBody({ pack_id: id });
@@ -3945,6 +3963,7 @@ function describeUpdateWatch(status) {
   if (!status) return "";
   const parts = [status.enabled ? "On, every " + (status.interval_hours || 24) + " hour(s)." : "Off. Turn it on in Settings, under Checks."];
   parts.push("Last check: " + whenText(status.last_run_at) + ".");
+  if (status.catalog_checked_at) parts.push("Catalog metadata last checked: " + whenText(status.catalog_checked_at) + ".");
   if (status.enabled && status.next_run_at) parts.push("Next check: " + whenText(status.next_run_at) + ".");
   if (status.found) parts.push("Found " + status.found + " new model(s) or update(s).");
   if (status.error) parts.push("Problem: " + status.error);
