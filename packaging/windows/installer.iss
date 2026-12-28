@@ -110,5 +110,5 @@ begin
   Result := StopRunningArchive = '';
 end;
 
-; Settings, keys and state live in %APPDATA%\Offline AI Archive and are kept on uninstall,
-; so a reinstall keeps the signing key and the chosen archive folder.
+// Settings, keys and state live in %APPDATA%\Offline AI Archive and are kept on uninstall,
+// so a reinstall keeps the signing key and the chosen archive folder.

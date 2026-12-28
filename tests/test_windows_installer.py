@@ -49,6 +49,10 @@ def test_installer_force_closes_running_copies_before_replacing_files():
     assert "/F /T /IM" in text
     # Restart Manager alone cannot close a tray or hidden window, so setup must kill the process tree.
     assert re.search(r"function PrepareToInstall\(var NeedsRestart: Boolean\): String;", text)
+    code = text[text.index("[Code]") :]
+    for line in code.splitlines():
+        stripped = line.strip()
+        assert not stripped.startswith(";"), "Pascal [Code] comments must use //, not ;"
 
 
 def test_windows_build_embeds_the_app_icon():
