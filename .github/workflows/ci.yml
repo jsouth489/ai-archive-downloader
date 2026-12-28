@@ -60,12 +60,20 @@ jobs:
       - name: Install, check shortcuts, upgrade over a running copy, then uninstall
         shell: pwsh
         run: |
+          function Invoke-Setup([string]$Path, [string[]]$SetupArgs, [string]$LogPath, [string]$Failure) {
+            if (Test-Path $LogPath) { Remove-Item $LogPath -Force }
+            $process = Start-Process -FilePath $Path -ArgumentList $SetupArgs -Wait -PassThru
+            if ($process.ExitCode -ne 0) {
+              if (Test-Path $LogPath) { Get-Content $LogPath }
+              throw "$Failure with exit $($process.ExitCode)"
+            }
+          }
           $setup = Get-ChildItem dist\installer\OfflineAIArchive-Setup-*.exe | Select-Object -First 1
           if (-not $setup) { throw "The installer was not built." }
           $dir = Join-Path $env:RUNNER_TEMP "Offline AI Archive"
           $setupLog = Join-Path $env:RUNNER_TEMP "setup.log"
-          & $setup.FullName /VERYSILENT /NORESTART /SUPPRESSMSGBOXES /DIR="$dir" /LOG="$setupLog"
-          if ($LASTEXITCODE -ne 0) { Get-Content $setupLog; throw "Silent install failed with exit $LASTEXITCODE" }
+          $setupArgs = @("/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$setupLog`"")
+          Invoke-Setup $setup.FullName $setupArgs $setupLog "Silent install failed"
           if (-not (Test-Path (Join-Path $dir "OfflineAIArchive.exe"))) { throw "OfflineAIArchive.exe was not installed to $dir" }
           $desktop = [Environment]::GetFolderPath("Desktop")
           $desktopLink = Join-Path $desktop "Offline AI Archive.lnk"
@@ -90,15 +98,19 @@ jobs:
               if ($health.app -eq "offline-ai-archive") { $ok = $true; break }
             } catch { Start-Sleep -Seconds 1 }
           }
-          if (-not $ok) { throw "The installed app did not start." }
-          & $setup.FullName /VERYSILENT /NORESTART /SUPPRESSMSGBOXES /DIR="$dir" /LOG="$setupLog"
-          if ($LASTEXITCODE -ne 0) { Get-Content $setupLog; throw "Upgrade over a running copy failed with exit $LASTEXITCODE" }
+          if (-not $ok) {
+            $appLog = Join-Path $data "offline-ai-archive.log"
+            if (Test-Path $appLog) { Get-Content $appLog }
+            throw "The installed app did not start."
+          }
+          Invoke-Setup $setup.FullName $setupArgs $setupLog "Upgrade over a running copy failed"
           Start-Sleep -Seconds 2
           if (Get-Process -Name "OfflineAIArchive" -ErrorAction SilentlyContinue) { throw "Setup left OfflineAIArchive.exe running." }
           if (-not $app.HasExited) { $app.Refresh(); if (-not $app.HasExited) { throw "The previous app process survived the upgrade." } }
           $uninstaller = Join-Path $dir "unins000.exe"
           if (-not (Test-Path $uninstaller)) { throw "Uninstaller missing." }
-          & $uninstaller /VERYSILENT /NORESTART /SUPPRESSMSGBOXES
+          $uninstallLog = Join-Path $env:RUNNER_TEMP "uninstall.log"
+          Invoke-Setup $uninstaller @("/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES", "/LOG=`"$uninstallLog`"") $uninstallLog "Uninstall failed"
           $deadline = (Get-Date).AddSeconds(30)
           while ((Test-Path (Join-Path $dir "OfflineAIArchive.exe")) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
           if (Test-Path (Join-Path $dir "OfflineAIArchive.exe")) { throw "Uninstall left OfflineAIArchive.exe behind." }
